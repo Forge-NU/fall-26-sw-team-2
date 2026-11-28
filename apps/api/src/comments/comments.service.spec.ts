@@ -21,8 +21,8 @@ const ownerId = 'user_owner';
 const viewerId = 'user_viewer';
 const replierId = 'user_replier';
 
-const published = { trip: { ownerId, status: 'published' } };
-const draft = { trip: { ownerId, status: 'draft' } };
+const published = { trip: { ownerId, status: 'published', members: [] } };
+const draft = { trip: { ownerId, status: 'draft', members: [] } };
 
 function user(id: string) {
   return {

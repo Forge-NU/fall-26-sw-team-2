@@ -1,7 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, Trip } from '../generated/prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { canViewTrip } from '../trips/trip-rules';
+import {
+  TripAccess,
+  assertCanEngage,
+  viewerMembership,
+} from '../trips/trip-rules';
 import type { SaveStatusResponse } from 'shared-types';
 
 // Saving and unsaving trips and posts. Both are idempotent. The Saved tab
@@ -11,7 +15,7 @@ export class SavesService {
   constructor(private readonly prisma: PrismaService) {}
 
   async saveTrip(userId: string, tripId: string): Promise<SaveStatusResponse> {
-    await this.assertCanView(userId, 'Trip', this.tripOf(tripId));
+    await this.assertCanView(userId, 'Trip', this.tripOf(userId, tripId));
     await insertIgnoringDuplicates('Trip', () =>
       this.prisma.tripSave.createMany({
         data: { userId, tripId },
@@ -25,13 +29,13 @@ export class SavesService {
     userId: string,
     tripId: string,
   ): Promise<SaveStatusResponse> {
-    await this.assertCanView(userId, 'Trip', this.tripOf(tripId));
+    await this.assertCanView(userId, 'Trip', this.tripOf(userId, tripId));
     await this.prisma.tripSave.deleteMany({ where: { userId, tripId } });
     return this.tripStatus(tripId, false);
   }
 
   async savePost(userId: string, postId: string): Promise<SaveStatusResponse> {
-    await this.assertCanView(userId, 'Post', this.postTripOf(postId));
+    await this.assertCanView(userId, 'Post', this.postTripOf(userId, postId));
     await insertIgnoringDuplicates('Post', () =>
       this.prisma.postSave.createMany({
         data: { userId, postId },
@@ -45,7 +49,7 @@ export class SavesService {
     userId: string,
     postId: string,
   ): Promise<SaveStatusResponse> {
-    await this.assertCanView(userId, 'Post', this.postTripOf(postId));
+    await this.assertCanView(userId, 'Post', this.postTripOf(userId, postId));
     await this.prisma.postSave.deleteMany({ where: { userId, postId } });
     return this.postStatus(postId, false);
   }
@@ -60,33 +64,39 @@ export class SavesService {
     return { saved, saveCount };
   }
 
-  private tripOf(tripId: string) {
+  private tripOf(viewerId: string, tripId: string) {
     return this.prisma.trip.findUnique({
       where: { id: tripId },
-      select: { ownerId: true, status: true },
+      select: tripAccessSelect(viewerId),
     });
   }
 
   // The trip a post is on, which decides who can see the post
-  private async postTripOf(postId: string) {
+  private async postTripOf(viewerId: string, postId: string) {
     const post = await this.prisma.post.findUnique({
       where: { id: postId },
-      select: { trip: { select: { ownerId: true, status: true } } },
+      select: { trip: { select: tripAccessSelect(viewerId) } },
     });
     return post?.trip ?? null;
   }
 
-  // Something you can't see is a 404, same as reading it
+  // Something you can't see is a 404, same as reading it. Saves on a draft
+  // are closed even to its collaborators (403).
   private async assertCanView(
     viewerId: string,
     kind: 'Trip' | 'Post',
-    tripLookup: Promise<Pick<Trip, 'ownerId' | 'status'> | null>,
+    tripLookup: Promise<TripAccess | null>,
   ) {
-    const trip = await tripLookup;
-    if (!trip || !canViewTrip(viewerId, trip)) {
-      throw new NotFoundException(`${kind} not found`);
-    }
+    assertCanEngage(viewerId, await tripLookup, kind);
   }
+}
+
+function tripAccessSelect(viewerId: string) {
+  return {
+    ownerId: true,
+    status: true,
+    members: viewerMembership(viewerId),
+  } as const;
 }
 
 // createMany with skipDuplicates is ON CONFLICT DO NOTHING, so saving twice

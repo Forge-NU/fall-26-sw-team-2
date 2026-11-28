@@ -10,8 +10,8 @@ const postId = '22222222-2222-4222-8222-222222222222';
 const ownerId = 'user_owner';
 const viewerId = 'user_viewer';
 
-const publishedPost = { trip: { ownerId, status: 'published' } };
-const draftPost = { trip: { ownerId, status: 'draft' } };
+const publishedPost = { trip: { ownerId, status: 'published', members: [] } };
+const draftPost = { trip: { ownerId, status: 'draft', members: [] } };
 
 function liker(id: string, isFollowed = false) {
   return {

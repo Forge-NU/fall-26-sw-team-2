@@ -23,8 +23,9 @@ export type TripResponse = {
   savedByMe: boolean;
   /**
    * The viewer's role on a shared trip (#131 COLLAB-1): 'owner',
-   * 'collaborator', or null for everyone else. Endpoints that don't look it up
-   * leave it out.
+   * 'collaborator', or null for everyone else. Set on every trip response
+   * since #133 COLLAB-2. Optional so other shapes that embed a trip don't
+   * have to send it.
    */
   myRole?: TripRole | null;
   createdAt: string;
@@ -81,6 +82,11 @@ export type PostResponse = {
   likedByMe: boolean;
   /** Whether the viewer has saved this post */
   savedByMe: boolean;
+  /**
+   * Whether the viewer can like, comment on and save this post. False for a
+   * collaborator on a draft: likes, comments and saves open once it's published.
+   */
+  canInteract: boolean;
   createdAt: string;
   updatedAt: string;
 };

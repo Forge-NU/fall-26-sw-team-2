@@ -27,12 +27,12 @@ async function sharedTrip() {
   return items.find((trip) => trip.memberCount > 1);
 }
 
-test('the Planning list is soonest first, with your role and counts', async () => {
+test('the Planning list is newest start first, with your role and counts', async () => {
   const { items, nextCursor } = await listPlanningTrips(null);
   assert.equal(nextCursor, null);
   assert.ok(items.length > 0);
   const starts = items.map((trip) => trip.startDate);
-  assert.deepEqual(starts, [...starts].sort());
+  assert.deepEqual(starts, [...starts].sort().reverse());
   for (const trip of items) {
     assert.equal(trip.myRole, 'owner');
     assert.equal(typeof trip.bucketCount, 'number');
@@ -78,11 +78,12 @@ test('invites: one pending per person, and the owner can cancel', async () => {
   await cancelTripInvite(again.id);
 });
 
-test("a trip you can see but aren't on is a 403, and you can't cancel an invite to you", async () => {
+test("a trip you can see but aren't on hides its members, and you can't cancel an invite to you", async () => {
   const planning = new Set((await listPlanningTrips(null)).items.map((trip) => trip.id));
   const { tripId, inviteId } = mockOthersSharedTrip();
   assert.ok(!planning.has(tripId));
-  await assert.rejects(listTripMembers(tripId), status(403));
+  await assert.rejects(listTripMembers(tripId), status(404));
+  await assert.rejects(removeTripMember(tripId, me.id), status(404));
   await assert.rejects(listTripInvites(tripId), status(403));
   await assert.rejects(cancelTripInvite(inviteId), status(403));
 });
@@ -93,6 +94,8 @@ test("the owner can remove a collaborator but can't leave", async () => {
   const [, collaborator] = (await listTripMembers(shared.id)).items;
   await removeTripMember(shared.id, collaborator.id);
   assert.equal((await listTripMembers(shared.id)).items.length, 1);
+  // Removing someone who isn't on the trip is a no-op
+  await removeTripMember(shared.id, collaborator.id);
 });
 
 test('bucket: a place once, your own notes, and the owner removes anything', async () => {
