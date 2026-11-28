@@ -1,9 +1,8 @@
 // Trip members, invites and the Planning list for #138 COLLAB-4 and #140
 // BUCKET-2, on #133 COLLAB-2's and #134 COLLAB-3's endpoints (contract in
-// #131 COLLAB-1, docs/architecture/shared-trips.md). Sending, listing and
-// cancelling invites are live (#134); the rest return mock data until #133
-// COLLAB-2 merges. Accepting and declining an invite are live, in
-// api/notifications.ts.
+// #131 COLLAB-1, docs/architecture/shared-trips.md). All live: members, leaving
+// and the Planning list (#133), and sending, listing and cancelling invites
+// (#134). Accepting and declining an invite are live, in api/notifications.ts.
 //
 // Rules (#129 DOC-3): a trip has one owner and up to 9 collaborators, 10 people
 // in all, counting pending invites. Only the owner invites, cancels invites and
@@ -30,25 +29,30 @@ export const MAX_TRIP_PEOPLE = 10;
 const tripPath = (id: string) => `/api/trips/${encodeURIComponent(id)}`;
 const invitePath = (id: string) => `/api/invites/${encodeURIComponent(id)}`;
 
-/** Everyone on a trip: the owner first, then collaborators by when they joined. Members only. */
+/**
+ * Everyone on a trip: the owner first, then collaborators by when they joined.
+ * Members only: anyone else gets 404, even on a published trip.
+ */
 export const listTripMembers = withMock<[tripId: string, signal?: AbortSignal], TripMembersResponse>({
-  live: false, // true once #133 COLLAB-2 merges
+  live: true, // #133 COLLAB-2
   real: (tripId, signal) => apiGet(`${tripPath(tripId)}/members`, undefined, { signal }),
   mock: async (tripId) => {
     await mockDelay();
     const path = `${tripPath(tripId)}/members`;
     const trip = tripOf(tripId, path);
-    if (!trip.members.some((m) => m.id === me.id)) mockError(403, "You're not on this trip", path);
+    if (!trip.members.some((m) => m.id === me.id)) mockError(404, 'Trip not found', path);
     return { items: trip.members.map((m) => ({ ...m })) };
   },
 });
 
 /**
  * The owner removes a collaborator, or a collaborator passes their own id to
- * leave. 403 for anyone else, 400 if the owner tries to leave their own trip.
+ * leave. 400 if the owner tries to leave their own trip, 403 for a
+ * collaborator removing someone else, 404 if you're not on the trip. Removing
+ * someone who isn't on it is a no-op.
  */
 export const removeTripMember = withMock<[tripId: string, userId: string], void>({
-  live: false, // true once #133 COLLAB-2 merges
+  live: true, // #133 COLLAB-2
   real: async (tripId, userId) => {
     await apiRequest('DELETE', `${tripPath(tripId)}/members/${encodeURIComponent(userId)}`);
   },
@@ -56,20 +60,21 @@ export const removeTripMember = withMock<[tripId: string, userId: string], void>
     await mockDelay();
     const path = `${tripPath(tripId)}/members/${userId}`;
     const trip = tripOf(tripId, path);
-    if (userId === trip.ownerId) mockError(400, "The owner can't leave their own trip", path);
-    if (userId !== me.id && trip.ownerId !== me.id) mockError(403, 'Only the owner can remove collaborators', path);
+    if (!trip.members.some((m) => m.id === me.id)) mockError(404, 'Trip not found', path);
+    const isOwner = trip.ownerId === me.id;
+    if (isOwner && userId === me.id) mockError(400, "The owner can't leave their own trip", path);
+    if (!isOwner && userId !== me.id) mockError(403, 'Only the owner can remove collaborators', path);
     const index = trip.members.findIndex((m) => m.id === userId);
-    if (index === -1) mockError(404, 'Member not found', path);
-    trip.members.splice(index, 1);
+    if (index !== -1) trip.members.splice(index, 1);
   },
 });
 
-/** Trips you own or joined, soonest first. */
+/** Trips you own or joined, drafts and published, newest start date first. */
 export const listPlanningTrips = withMock<
   [cursor: string | null, signal?: AbortSignal],
   PaginatedResponse<PlanningTripResponse>
 >({
-  live: false, // true once #133 COLLAB-2 merges
+  live: true, // #133 COLLAB-2
   real: (cursor, signal) => apiGet('/api/me/trips/planning', { cursor, limit: 20 }, { signal }),
   mock: async (cursor) => {
     await mockDelay();
@@ -80,7 +85,7 @@ export const listPlanningTrips = withMock<
         memberCount: tripOf(trip.id, '').members.length,
         bucketCount: mockBucketCount(trip.id),
       }))
-      .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.id.localeCompare(b.id));
+      .sort((a, b) => b.startDate.localeCompare(a.startDate) || b.id.localeCompare(a.id));
     return mockPage(trips, cursor);
   },
 });
@@ -160,7 +165,8 @@ export const cancelTripInvite = withMock<[inviteId: string], TripInviteResponse>
 
 // Mock data: each of the mock user's trips. The first has Maya as a
 // collaborator and a pending invite to Priya. There's also Maya's published
-// trip with Priya, which the mock user can see but isn't on (403), and a
+// trip with Priya, which the mock user can see but isn't on (404 for its
+// members, 403 for its invites), and a
 // pending invite from Maya to the mock user on it. Other trips are a 404, as
 // if you couldn't see them.
 
@@ -226,7 +232,7 @@ function seedTrips() {
   });
 }
 
-/** Maya's mock trip that the mock user can see but isn't on, and her invite to them, for the 403 states */
+/** Maya's mock trip that the mock user can see but isn't on, and her invite to them, for the 403 and 404 states */
 export function mockOthersSharedTrip(): { tripId: string; inviteId: string } {
   seedTrips();
   for (const [tripId, trip] of trips) {

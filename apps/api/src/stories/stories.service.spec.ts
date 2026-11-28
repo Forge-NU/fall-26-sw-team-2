@@ -38,6 +38,7 @@ function makeTrip(overrides: Record<string, unknown> = {}) {
     status: 'draft',
     startDate: daysFromToday(-1),
     endDate: daysFromToday(1),
+    members: [],
     ...overrides,
   };
 }
@@ -498,17 +499,28 @@ describe('StoriesService', () => {
 
   describe('linked trip', () => {
     const dbNow = new Date('2026-10-14T00:00:00Z');
-    const linked = (status: string) =>
+    // `members` is already filtered to the viewer, as in the query
+    const linked = (status: string, members: { userId: string }[] = []) =>
       makeStory({
         tripId,
-        trip: { id: tripId, title: 'Sintra and the coast', ownerId, status },
+        trip: {
+          id: tripId,
+          title: 'Sintra and the coast',
+          ownerId,
+          status,
+          members,
+        },
       });
 
-    async function feedTrip(viewerId: string, status: string) {
+    async function feedTrip(
+      viewerId: string,
+      status: string,
+      members: { userId: string }[] = [],
+    ) {
       prisma.$queryRaw.mockResolvedValue([
         { owner_id: ownerId, latest: dbNow, now: dbNow },
       ]);
-      prisma.story.findMany.mockResolvedValue([linked(status)]);
+      prisma.story.findMany.mockResolvedValue([linked(status, members)]);
       const page = await service.listFeed(viewerId, {});
       return page.items[0].stories[0];
     }
@@ -522,6 +534,11 @@ describe('StoriesService', () => {
       const story = await feedTrip(otherId, 'draft');
       expect(story.trip).toBeNull();
       expect(story.tripId).toBe(tripId);
+    });
+
+    it('shows a draft trip to its collaborators', async () => {
+      const story = await feedTrip(otherId, 'draft', [{ userId: otherId }]);
+      expect(story.trip).toEqual({ id: tripId, title: 'Sintra and the coast' });
     });
 
     it('shows a published trip to everyone', async () => {

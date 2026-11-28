@@ -9,8 +9,8 @@ const postId = '22222222-2222-4222-8222-222222222222';
 const ownerId = 'user_owner';
 const viewerId = 'user_viewer';
 
-const published = { ownerId, status: 'published' };
-const draft = { ownerId, status: 'draft' };
+const published = { ownerId, status: 'published', members: [] };
+const draft = { ownerId, status: 'draft', members: [] };
 
 describe('SavesService', () => {
   let service: SavesService;

@@ -11,7 +11,7 @@ import type {
 import { PrismaService } from '../prisma/prisma.service';
 import { TripsService } from '../trips/trips.service';
 import { PostsService } from '../posts/posts.service';
-import { visibleTripWhere } from '../trips/trip-rules';
+import { publishedOrOwnTripWhere } from '../trips/trip-rules';
 import { SearchQueryDto, assertSearchQuery } from './dto/search-query.dto';
 import {
   buildSearchPage,
@@ -72,9 +72,10 @@ export class SearchService {
       : undefined;
     if ([...query.q].length < 2) return { items: [], nextCursor: null };
     const limit = query.limit ?? 20;
-    // Search is stricter than ordinary visibility: even the viewer's own drafts
-    // stay out. Reuse the published branch of the shared visibility rule.
-    const published = visibleTripWhere(viewerId).OR?.find(
+    // Search is stricter than ordinary visibility: even the viewer's own drafts,
+    // and drafts they're a collaborator on, stay out. Reuse the published
+    // branch of the shared rule.
+    const published = publishedOrOwnTripWhere(viewerId).OR?.find(
       (branch) => branch.status === 'published',
     );
     if (!published || published.status !== 'published')
@@ -144,7 +145,9 @@ export class SearchService {
         by: ['locationId'],
         where: {
           locationId: { in: ids },
-          trip: { AND: [visibleTripWhere(viewerId), { status: 'published' }] },
+          trip: {
+            AND: [publishedOrOwnTripWhere(viewerId), { status: 'published' }],
+          },
         },
         _count: { _all: true },
       }),

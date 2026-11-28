@@ -16,7 +16,12 @@ import {
 } from '../common/pagination';
 import { toUserSummary, userSummarySelect } from '../common/user-summary';
 import { TRIP_POSTS, TripsService } from '../trips/trips.service';
-import { canViewTrip, visibleTripWhere } from '../trips/trip-rules';
+import {
+  canViewTrip,
+  isPublishedOrOwnTrip,
+  viewerMembership,
+  visibleTripWhere,
+} from '../trips/trip-rules';
 import { lockTripForShare } from '../trips/trip-locks';
 import { toLocation } from '../locations/locations.service';
 import { refreshLocationRatings } from '../locations/location-ratings';
@@ -26,8 +31,9 @@ import { MediaItemDto } from './dto/media-item.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
 import type { PaginatedResponse, PostResponse } from 'shared-types';
 
-// `viewerId` is who's reading, for likedByMe and savedByMe. Each of those
-// relations has at most one row for them (it's the primary key).
+// `viewerId` is who's reading, for likedByMe, savedByMe and whether they're
+// on the trip. Each of those relations has at most one row for them (it's the
+// primary key).
 function postInclude(viewerId: string) {
   return {
     trip: {
@@ -37,6 +43,7 @@ function postInclude(viewerId: string) {
         startDate: true,
         endDate: true,
         owner: { select: userSummarySelect },
+        members: viewerMembership(viewerId),
       },
     },
     location: true,
@@ -144,7 +151,7 @@ export class PostsService {
       }),
     );
 
-    return this.toResponse(post);
+    return this.toResponse(userId, post);
   }
 
   async findOne(viewerId: string, id: string): Promise<PostResponse> {
@@ -157,12 +164,13 @@ export class PostsService {
       throw new NotFoundException('Post not found');
     }
 
-    return this.toResponse(post);
+    return this.toResponse(viewerId, post);
   }
 
   // Several posts in one query, keyed by id, for callers that already have
-  // the ids (search). Posts the viewer can't see, or that no longer exist,
-  // are left out rather than thrown.
+  // the ids (search). Search never shows posts in someone else's draft, even
+  // one the viewer is on, so this is published-or-own. Posts the viewer can't
+  // see, or that no longer exist, are left out rather than thrown.
   async findManyForViewer(
     viewerId: string,
     ids: string[],
@@ -171,8 +179,12 @@ export class PostsService {
       where: { id: { in: ids } },
       include: postInclude(viewerId),
     });
-    const visible = posts.filter((post) => canViewTrip(viewerId, post.trip));
-    const items = await Promise.all(visible.map((p) => this.toResponse(p)));
+    const visible = posts.filter((post) =>
+      isPublishedOrOwnTrip(viewerId, post.trip),
+    );
+    const items = await Promise.all(
+      visible.map((p) => this.toResponse(viewerId, p)),
+    );
     return new Map(items.map((item) => [item.id, item]));
   }
 
@@ -299,7 +311,7 @@ export class PostsService {
     // Never throws: S3 failures are logged, and the edit still succeeds
     await this.storage.deleteObjects(removedKeys);
 
-    return this.toResponse(updated);
+    return this.toResponse(userId, updated);
   }
 
   // Hard delete. Media rows cascade, and a pin on the post is deleted by the
@@ -336,7 +348,11 @@ export class PostsService {
   ): Promise<PaginatedResponse<PostResponse>> {
     const trip = await this.prisma.trip.findUnique({
       where: { id: tripId },
-      select: { ownerId: true, status: true },
+      select: {
+        ownerId: true,
+        status: true,
+        members: viewerMembership(viewerId),
+      },
     });
     if (!trip || !canViewTrip(viewerId, trip)) {
       throw new NotFoundException('Trip not found');
@@ -358,14 +374,17 @@ export class PostsService {
       TRIP_POSTS.cursor(list, post),
     );
     return {
-      items: await Promise.all(page.items.map((post) => this.toResponse(post))),
+      items: await Promise.all(
+        page.items.map((post) => this.toResponse(viewerId, post)),
+      ),
       nextCursor: page.nextCursor,
     };
   }
 
   // A user's posts for the Posts tab on their profile, newest first. Same
-  // visibility as their trips list: other people only see posts in published
-  // trips, and the user also sees the posts in their own drafts.
+  // visibility as their trips list: posts in the trips they own that the
+  // viewer can see, so drafts only for the user and that draft's
+  // collaborators.
   async listForUser(
     viewerId: string,
     userId: string,
@@ -395,7 +414,9 @@ export class PostsService {
       USER_POSTS.cursor(list, post),
     );
     return {
-      items: await Promise.all(page.items.map((post) => this.toResponse(post))),
+      items: await Promise.all(
+        page.items.map((post) => this.toResponse(viewerId, post)),
+      ),
       nextCursor: page.nextCursor,
     };
   }
@@ -427,7 +448,7 @@ export class PostsService {
     );
     return {
       items: await Promise.all(
-        page.items.map((save) => this.toResponse(save.post)),
+        page.items.map((save) => this.toResponse(userId, save.post)),
       ),
       nextCursor: page.nextCursor,
     };
@@ -461,7 +482,8 @@ export class PostsService {
   }
 
   // Same rules as trips: 404 if the viewer can't see the post's trip, 403 if
-  // they can but don't own it.
+  // they can but don't own it (a collaborator, or anyone on a published
+  // trip).
   private async getOwnedPost(userId: string, id: string) {
     const post = await this.prisma.post.findUnique({
       where: { id },
@@ -532,7 +554,10 @@ export class PostsService {
     }
   }
 
-  private async toResponse(post: PostWithDetails): Promise<PostResponse> {
+  private async toResponse(
+    viewerId: string,
+    post: PostWithDetails,
+  ): Promise<PostResponse> {
     return {
       id: post.id,
       tripId: post.tripId,
@@ -557,6 +582,7 @@ export class PostsService {
       commentCount: post._count.comments,
       likedByMe: post.likes.length > 0,
       savedByMe: post.saves.length > 0,
+      canInteract: isPublishedOrOwnTrip(viewerId, post.trip),
       createdAt: post.createdAt.toISOString(),
       updatedAt: post.updatedAt.toISOString(),
     };

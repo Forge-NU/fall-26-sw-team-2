@@ -22,6 +22,7 @@ This is the contract for the whole batch: the tables, who can do what, and every
 | `tripRole`, `MAX_TRIP_PEOPLE`, `MAX_BUCKET_PLACES` | `apps/api/src/trips/trip-rules.ts` | This PR |
 | Notifications inbox: list, unread count, read-all | `apps/api/src/notifications/` | This PR (the main part of #132 NOTIF-1) |
 | Invites: send, list, cancel, accept and decline | `apps/api/src/invites/` | Built (accept and decline in #131 COLLAB-1, the rest in #134 COLLAB-3) |
+| Collaborators seeing drafts, `myRole`, members, leaving and the Planning list | `apps/api/src/trips/` | Built in #133 COLLAB-2 |
 | Everything else in [Endpoints](#endpoints) | | Mocked, built in the issue listed |
 
 ## Data Model
@@ -121,20 +122,30 @@ Every foreign key to `User` and `trips` is `ON DELETE CASCADE`, and every foreig
 |---|---|---|---|
 | See the trip, including a draft's posts and stories | Yes | Yes, read-only | Only once published (today's rule) |
 | Edit the trip's details, add or edit posts, publish, delete | Yes | No | No |
-| Like, comment on or save the trip and its posts | Once published | Once published | Once published |
+| Like, comment on or save the trip and its posts | Yes (today's rule) | Once published | Once published |
 | See members | Yes | Yes | No |
 | Invite, see pending invites, cancel an invite | Yes | No | No |
 | Remove a collaborator | Yes | Only themselves (leaving) | No |
 | Leave the trip | No | Yes | |
+| See the trip in search, the map and the feed | Yes (today's rule) | Once published | Once published |
 | See the bucket | Yes | Yes | No, before or after publishing |
 | Add a place to the bucket | Yes | Yes | No |
 | Edit a bucket place's note | Places they added | Places they added | No |
 | Remove a bucket place | Any place | Places they added | No |
 | Answer an invite | | | Only its invitee |
 
-Letting collaborators see drafts means changing `visibleTripWhere` and `canViewTrip`. #133 COLLAB-2 owns that change; this PR leaves them alone.
+### Visibility rules in code (#133 COLLAB-2)
 
-Errors follow the API's usual rule: something you can't see is a 404, the same as something that doesn't exist. Something you can see but can't change is a 403. So a stranger gets 404 for a draft's members, and 403 for a published trip's members.
+`trip-rules.ts` has two levels, and every service uses one of them:
+
+| Rule | Who passes | Used by |
+|---|---|---|
+| `visibleTripWhere` / `canViewTrip` | Published trips, and every trip you own or are a collaborator on | The trip page: `GET /api/trips/:id`, `/posts`, `/stories`, `GET /api/posts/:id`, a profile's trips and posts, the Saved tab's guard, a story's trip |
+| `publishedOrOwnTripWhere` / `isPublishedOrOwnTrip` | Published trips, and every trip you own | Search, likes, comments and saves. The feed (#157) should use it too. Place ratings (`location-ratings.ts`) only count published trips, in SQL. |
+
+`canViewTrip` needs the viewer's membership loaded with the trip: select `members: viewerMembership(viewerId)`, which is at most one row. `roleOnTrip` reads `myRole` off the same row, so a trip page costs no extra query. Liking, commenting and saving call `assertCanEngage`, which is a 404 for a trip you can't see and a 403 for a draft you're a collaborator on. Reading a post's comments, replies and likers only calls `assertCanSee` (404 if you can't see it), so collaborators can read what the owner left on their own draft.
+
+Errors follow the API's usual rule: something you can't see is a 404, the same as something that doesn't exist. Something you can see but can't change is a 403. So a collaborator gets 403 for editing, publishing or deleting the trip, adding, editing or deleting its posts, and liking, commenting on or saving it while it's a draft; a stranger gets 404 for all of those on a draft. Members are the exception: anyone who isn't on the trip gets 404 for them, even once it's published, so the list doesn't leak.
 
 ## Endpoints
 
@@ -152,18 +163,17 @@ All need a signed-in user. Errors use the [standard shape](api-conventions.md#er
 ### Members and the Planning list (#133 COLLAB-2)
 
 **`GET /api/trips/:id/members`** → 200 `TripMembersResponse`
-The owner first (`joinedAt` is when they created the trip), then collaborators by `joinedAt`.
-- 403 you can see the trip but aren't on it
-- 404 no such trip, or one you can't see
+The owner first (`joinedAt` is when they created the trip), then collaborators by `joinedAt`. Members only.
+- 404 no such trip, or you're not on it (even if it's published)
 
 **`DELETE /api/trips/:id/members/:userId`** → 204
-The owner removes a collaborator, or a collaborator passes their own id to leave. The places they added stay in the bucket. No notification.
+The owner removes a collaborator, or a collaborator passes their own id to leave. They lose access on their next request. The places they added stay in the bucket. No notification. Removing someone who isn't a collaborator is a no-op 204.
 - 400 the owner tries to remove themselves (they can't leave their own trip)
 - 403 a collaborator tries to remove someone else
-- 404 no such trip, one you can't see, or `userId` isn't a collaborator
+- 404 no such trip, or you're not on it
 
 **`GET /api/me/trips/planning`** → 200 paginated `PlanningTripResponse`
-Trips you own or joined, drafts and published, by `startDate` then `id`, soonest first. Each is a `TripResponse` plus `myRole`, `memberCount` (everyone, counting the owner) and `bucketCount`. Joined trips don't show on your profile.
+Trips you own or joined, drafts and published, by `startDate` then `id`, newest first. Each is a `TripResponse` plus `myRole`, `memberCount` (everyone, counting the owner) and `bucketCount`. Joined trips don't show on your profile's trips, though a collaborator sees the owner's draft there when they visit the owner's profile.
 
 ### Invites (#134 COLLAB-3, built)
 
@@ -247,7 +257,7 @@ For the save sheet: whether you saved the place, and each of your Planning trips
 
 ### `TripResponse.myRole`
 
-`TripResponse` has an optional `myRole: 'owner' | 'collaborator' | null`. Endpoints that look it up (the trip page once COLLAB-2 lands, the Planning list) set it; the rest leave it out, so nothing existing changes.
+`TripResponse` has an optional `myRole: 'owner' | 'collaborator' | null`. Since #133 COLLAB-2 every endpoint that returns a `TripResponse` sets it: the trip page, profiles, the Saved tab, active trips, search and the Planning list. It stays optional in the type so shapes that embed a trip don't have to send it.
 
 ## Mocks
 

@@ -229,7 +229,7 @@ function TripBody({ dayParam, trip, posts, stories, isOwner, refreshing, onRefre
           {trip.status === 'draft' && posts.length > 0 ? (
             <Button
               title="Publish trip"
-              variant="teal"
+              variant="secondary"
               onPress={() => router.push({ pathname: '/trips/[id]/publish', params: { id: trip.id } })}
               style={styles.fullWidth}
             />
@@ -259,7 +259,7 @@ function Cover({ trip }: { trip: TripResponse }) {
   }
   return (
     <View style={[styles.cover, styles.coverEmpty]}>
-      <Ionicons name="map-outline" size={24} color={Palette.teal} />
+      <Ionicons name="map-outline" size={24} color={Palette.coral600} />
       <AppText variant="caption" style={styles.muted}>
         {trip.destination}
       </AppText>
@@ -271,7 +271,7 @@ function statusPill(trip: TripResponse, active: boolean, today: string): { label
   if (trip.status === 'published') return { label: 'Published', state: 'default' };
   if (active) {
     const day = tripDayNumber(trip.startDate, today);
-    return { label: `Day ${day} of ${tripDayCount(trip.startDate, trip.endDate)}`, state: 'live' };
+    return { label: `Day ${day} of ${tripDayCount(trip.startDate, trip.endDate)}`, state: 'selected' };
   }
   return { label: 'In progress', state: 'default' };
 }
@@ -289,11 +289,11 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   title: { flex: 1 },
   muted: { color: Palette.placeholderGray },
-  description: { fontFamily: Typography.body.fontFamily },
+  description: { fontWeight: Typography.body.fontWeight },
   center: { textAlign: 'center' },
   cover: { width: '100%', height: 140, borderRadius: Radii.medium },
   coverEmpty: {
-    backgroundColor: Palette.lightTeal,
+    backgroundColor: Palette.neutral100,
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.one,
