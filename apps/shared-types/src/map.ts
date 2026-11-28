@@ -17,6 +17,10 @@ export interface MapFilterQuery {
   audience?: MapAudience;
   /** Only this person's posts (MAP-4 #95, a traveler's map) */
   userId?: string;
+  /**
+   * Pins only: places in this category. The location pages accept it and
+   * ignore it, so the app can send the tapped pin's filters unchanged.
+   */
   category?: LocationCategory;
 }
 

@@ -31,7 +31,7 @@ Every endpoint below takes the same filters, so a place's page matches the pin t
 |---|---|---|
 | `audience` | `everyone` (default), `friends`, `me` | Whose posts count. `friends` is people you follow, not you. `me` is the same as `userId=<you>`. The app's menu is Me, Friends (default), Global; Global sends `everyone`, and the app always sends `audience` (except with `userId`). |
 | `userId` | A user id | Only this person's posts (#95 MAP-4). Combines with `audience`, but the app sends one or the other. An unknown id gives no pins. |
-| `category` | `food`, `hotels`, `sightseeing`, `activities` | Pins only (not the location pages): places in this category. |
+| `category` | `food`, `hotels`, `sightseeing`, `activities` | Pins: places in this category. The location pages accept it and ignore it, since every post at a place shares the place's category, so the app can send the tapped pin's filters unchanged. |
 
 Ratings follow the filters. For `everyone` without `userId`, a place's rating is the same as its stored totals (`rating_sum`, `rating_count`, RATE-1), since both count every rated post in a published trip. For `friends`, `me` or `userId`, it's computed from just the matching posts. `location.rating` on a pin is always the stored, all-time rating; the pin's own `rating` is the filtered one.
 
@@ -97,7 +97,7 @@ On a laptop every case uses `map_locations_point`. A few streets takes under 1 m
 
 ## Location pages
 
-All take the `audience` and `userId` [filters](#filters), so the page matches the pin.
+All take the [filters](#filters), so the page matches the pin. `audience` and `userId` decide whose posts count; `category` is accepted and ignored.
 
 **`GET /api/locations/:id`** → `200` `LocationDetailResponse`: the `LocationResponse` (name, address, category and so on) plus `postCount`, with `rating` and `postCount` following the filters.
 - `404` no such location, or a dropped pin with no matching post (a pin is only as public as its post)

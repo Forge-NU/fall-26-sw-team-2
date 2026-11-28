@@ -359,6 +359,35 @@ describe('Map (e2e)', () => {
       });
     });
 
+    it("accepts the pin's category filter and ignores it", async () => {
+      // The app sends the tapped pin's filters as they are. Shared place has
+      // no category, so applying it would hide every post.
+      const detail = await get<LocationDetailResponse>(
+        me,
+        `/api/locations/${shared.id}`,
+        { category: 'food' },
+      );
+      expect(detail).toMatchObject({ postCount: 2 });
+      const posts = await get<PaginatedResponse<PostResponse>>(
+        me,
+        `/api/locations/${shared.id}/posts`,
+        { category: 'food' },
+      );
+      expect(posts.items).toHaveLength(2);
+      const trips = await get<PaginatedResponse<TripResponse>>(
+        me,
+        `/api/locations/${shared.id}/trips`,
+        { category: 'food' },
+      );
+      expect(trips.items).toHaveLength(2);
+      // Still validated like on the pins
+      await http()
+        .get(`/api/locations/${shared.id}`)
+        .query({ category: 'bars' })
+        .set(as(me))
+        .expect(400);
+    });
+
     it('lists its posts and trips newest first, across pages', async () => {
       const first = await get<PaginatedResponse<PostResponse>>(
         me,

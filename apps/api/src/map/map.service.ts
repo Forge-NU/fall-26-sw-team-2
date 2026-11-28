@@ -147,7 +147,7 @@ export class MapService {
     if (!location) {
       throw new NotFoundException('Location not found');
     }
-    return this.toDetail(viewerId, location, toFilter(query));
+    return this.toDetail(viewerId, location, toPageFilter(query));
   }
 
   // A Mapbox place someone has already tagged, so the app can tell a place
@@ -168,7 +168,7 @@ export class MapService {
     if (!location) {
       throw new NotFoundException('Location not found');
     }
-    return this.toDetail(viewerId, location, toFilter(query));
+    return this.toDetail(viewerId, location, toPageFilter(query));
   }
 
   async listPosts(
@@ -176,7 +176,7 @@ export class MapService {
     id: string,
     query: LocationListQueryDto,
   ): Promise<PaginatedResponse<PostResponse>> {
-    const filter = toFilter(query);
+    const filter = toPageFilter(query);
     await this.assertPageVisible(viewerId, id, filter);
     return this.posts.listForLocation(
       viewerId,
@@ -192,7 +192,7 @@ export class MapService {
     id: string,
     query: LocationListQueryDto,
   ): Promise<PaginatedResponse<TripResponse>> {
-    const filter = toFilter(query);
+    const filter = toPageFilter(query);
     await this.assertPageVisible(viewerId, id, filter);
     return this.trips.listForLocation(
       viewerId,
@@ -270,14 +270,19 @@ export class MapService {
   }
 }
 
-function toFilter(
-  query: LocationFilterQueryDto & { category?: MapFilter['category'] },
-): MapFilter {
+function toFilter(query: LocationFilterQueryDto): MapFilter {
   return {
     audience: query.audience ?? 'everyone',
     userId: query.userId,
     category: query.category,
   };
+}
+
+// A location's page ignores category: every post at a place shares the
+// place's category, so it would either change nothing or hide them all. The
+// app can still send the tapped pin's filters unchanged.
+function toPageFilter(query: LocationFilterQueryDto): MapFilter {
+  return { ...toFilter(query), category: undefined };
 }
 
 // The cursor's list names the filters too, so a cursor from one filter is
