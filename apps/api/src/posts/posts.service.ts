@@ -457,7 +457,9 @@ export class PostsService {
       LOCATION_POSTS.cursor(list, post),
     );
     return {
-      items: await Promise.all(page.items.map((post) => this.toResponse(post))),
+      items: await Promise.all(
+        page.items.map((post) => this.toResponse(viewerId, post)),
+      ),
       nextCursor: page.nextCursor,
     };
   }

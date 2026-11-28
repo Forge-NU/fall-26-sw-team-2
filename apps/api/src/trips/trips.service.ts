@@ -419,7 +419,9 @@ export class TripsService {
       USER_TRIPS.cursor(list, trip),
     );
     return {
-      items: await Promise.all(page.items.map((trip) => this.toResponse(trip))),
+      items: await Promise.all(
+        page.items.map((trip) => this.toResponse(viewerId, trip)),
+      ),
       nextCursor: page.nextCursor,
     };
   }
