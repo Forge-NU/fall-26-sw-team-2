@@ -220,9 +220,8 @@ export function placeSubtitle(place: {
   return place.address ?? place.city ?? '';
 }
 
-// Mapbox Search Box /category ids for places not yet on Yuji. restaurant and
-// lodging are confirmed in Mapbox's docs; tourist_attraction and entertainment
-// still need checking against GET /list/category with a token.
+// Mapbox Search Box /category ids for places not yet on Yuji, all checked
+// against GET /list/category (2026-11-28)
 export const MAPBOX_CATEGORY: Record<LocationCategory, string> = {
   food: 'restaurant',
   hotels: 'lodging',
