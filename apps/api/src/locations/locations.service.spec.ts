@@ -39,6 +39,7 @@ describe('LocationsService', () => {
     city: 'Lisbon',
     region: 'Lisbon',
     countryCode: 'PT',
+    category: null,
     ratingCount: 3,
     ratingSum: 13,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
@@ -56,6 +57,7 @@ describe('LocationsService', () => {
     city: 'Lisbon',
     region: 'Lisbon',
     countryCode: 'PT',
+    category: null,
     rating: { average: 4.3, count: 3 },
   };
 
@@ -95,9 +97,28 @@ describe('LocationsService', () => {
           city: 'Lisbon',
           region: 'Lisbon',
           countryCode: 'PT',
+          category: null,
         },
         update: {},
       });
+    });
+
+    it('stores the category when it creates the row', async () => {
+      mockPrismaService.location.upsert.mockResolvedValue({
+        ...mockRow,
+        category: 'food',
+      });
+      const result = await service.resolve(userId, {
+        ...mapboxDto,
+        category: 'food',
+      });
+      const [[args]] = mockPrismaService.location.upsert.mock.calls as [
+        [{ create: { category: unknown }; update: unknown }],
+      ];
+      expect(args.create.category).toBe('food');
+      // First write wins: an existing place's category never changes
+      expect(args.update).toEqual({});
+      expect(result).toMatchObject({ location: { category: 'food' } });
     });
 
     it('reuses one row when the same place is selected twice', async () => {
@@ -182,6 +203,7 @@ describe('LocationsService', () => {
       city: null,
       region: null,
       countryCode: null,
+      category: null,
       ratingCount: 0,
       ratingSum: 0,
       createdBy: userId,
@@ -208,6 +230,7 @@ describe('LocationsService', () => {
         name: 'Secret beach',
         latitude: 38.68,
         longitude: -9.32,
+        category: null,
         createdBy: userId,
       });
       expect(result).toEqual({
@@ -223,6 +246,7 @@ describe('LocationsService', () => {
           city: null,
           region: null,
           countryCode: null,
+          category: null,
           rating: null,
         },
       });

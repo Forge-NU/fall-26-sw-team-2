@@ -11,7 +11,13 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import type { SearchRequest, SearchSort, SearchType } from 'shared-types';
+import type {
+  LocationCategory,
+  SearchRequest,
+  SearchSort,
+  SearchType,
+} from 'shared-types';
+import { LOCATION_CATEGORIES } from '../../locations/location-category';
 
 // Query params arrive as strings. Number('') and Number(' ') are 0, so a blank
 // lat or lng would silently search around (0, 0); turn blanks into NaN instead
@@ -56,6 +62,8 @@ export class SearchQueryDto implements SearchRequest {
   @Min(0.001)
   @Max(40075)
   radiusKm?: number;
+  // Places only: other types ignore it (MAP-2)
+  @IsOptional() @IsIn(LOCATION_CATEGORIES) category?: LocationCategory;
   @IsOptional() @IsString() @MaxLength(2048) cursor?: string;
   @IsOptional() @NumberParam() @IsInt() @Min(1) @Max(50) limit?: number;
 }

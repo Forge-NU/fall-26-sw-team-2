@@ -1,7 +1,7 @@
 # Locations: Mapbox Places and the Resolve Endpoint
 
 Status: Built
-Issues: #37 (LOC-1), #94 (LOC-2, dropped pins)
+Issues: #37 (LOC-1), #94 (LOC-2, dropped pins), #46 (MAP-2, categories)
 
 ## Overview
 
@@ -41,7 +41,7 @@ Three kinds of location, or none:
 - **Public.** A pin is as public as its post or story. The app shows "Anyone can see this pin." before Confirm.
 - **Search.** Post and trip radius filters (#93 SRCH-3) join `locations`, so they include pins. Place search (`type=places`) filters `provider <> 'custom'`, since a pin is a personal spot, not a shared place.
 - **Ratings.** A post with a pin has a `location_id`, so it can be rated (RATE-1), and the pin's `rating` is that post's. A post with only a custom name, or no location, still can't be rated.
-- **Map (MAP-2, #46).** Not built yet. The viewport and location detail queries should treat pins like any other `locations` row: include `provider = 'custom'` rows, and label them with `name` (the typed name). A pin's location page only ever has its one post. Posts with only a custom name, or no location, have no coordinates and stay off the map.
+- **Map (MAP-2, #46).** Built; see [`map.md`](map.md). Pins are pins like any other `locations` row, labeled with `name` (the typed name). A pin's location page only ever has its one post, and it's a `404` when that post isn't visible, since a pin is only as public as its post. Posts with only a custom name, or no location, have no coordinates and stay off the map.
 
 ## `POST /api/locations/resolve`
 
@@ -76,6 +76,7 @@ Mapbox place: send the fields from the Search Box result the user tapped.
 | `longitude` | For `mapbox` and `pin` | Number, -180 to 180. Stored to 6 decimal places. |
 | `address`, `city`, `region` | No | Strings, trimmed. Blank becomes `null`. `address` at most 512 characters, `city` and `region` at most 256. |
 | `countryCode` | No | Two letters, ISO 3166-1 alpha-2. Uppercased, so Mapbox's lowercase `pt` is accepted. |
+| `category` | No, `mapbox` and `pin` only | `food`, `hotels`, `sightseeing` or `activities` (#46 MAP-2). The app prefills it from the Mapbox POI category and the person can change it. Only used when the request creates the row, so a place's category never changes after that. |
 
 Dropped pin: the typed name and the point under the pin.
 
@@ -109,6 +110,7 @@ A custom request that includes any Mapbox field, a pin with any field besides `n
     "city": "Lisbon" | null,
     "region": "Lisbon" | null,
     "countryCode": "PT" | null,
+    "category": "food" | null,
     "rating": { "average": 4.3, "count": 3 } | null
   }
 }
@@ -130,6 +132,7 @@ A custom request that includes any Mapbox field, a pin with any field besides `n
     "city": null,
     "region": null,
     "countryCode": null,
+    "category": null,
     "rating": null
   }
 }
@@ -151,7 +154,7 @@ A custom request that includes any Mapbox field, a pin with any field besides `n
 ### Behavior
 
 - **Deduplication.** Rows are unique on `(provider, provider_place_id)`, so resolving the same Mapbox place twice returns the same row. Pins are never deduplicated.
-- **First write wins.** If a Mapbox row already exists, it's returned unchanged. The fields in the request are only used to create the row.
+- **First write wins.** If a Mapbox row already exists, it's returned unchanged. The fields in the request, including `category`, are only used to create the row.
 - **Concurrency.** If two requests create the same Mapbox place at once, one hits the unique constraint and returns the row the other created.
 
 ## Starting point of the pin map (app)
@@ -167,7 +170,7 @@ The native screen is `components/location/drop-pin-sheet.tsx` with `pin-map.tsx`
 
 ## Seed data
 
-`apps/api/prisma/seed.ts` seeds 8 real places (Lisbon, Sintra, Copenhagen) that match the seeded posts. Their `provider_place_id`s are placeholders like `seed.belem-tower`. They get real Mapbox IDs once the storage terms are settled. It also seeds one pin Maya dropped, "Hidden cove below Praia da Ursa", on one of her Lisbon trip posts, rated 5.
+`apps/api/prisma/seed.ts` seeds 16 real places (Lisbon, Sintra, Copenhagen, and Porto and Tokyo for the map) that match the seeded posts, each with a category. Their `provider_place_id`s are placeholders like `seed.belem-tower`. They get real Mapbox IDs once the storage terms are settled. It also seeds one pin Maya dropped, "Hidden cove below Praia da Ursa", on one of her Lisbon trip posts, rated 5.
 
 ## Follow-ups
 
