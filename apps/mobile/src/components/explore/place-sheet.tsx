@@ -12,12 +12,15 @@ import { AppText } from '@/components/ui/app-text';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
+import { IconButton } from '@/components/ui/icon-button';
 import { LoadError } from '@/components/ui/load-error';
 import { Media } from '@/components/ui/media';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StarRating } from '@/components/ui/star-rating';
+import { ButtonTokens } from '@/constants/button-tokens';
 import { MapTokens } from '@/constants/map-tokens';
 import { Colors, Radii, Spacing } from '@/constants/theme';
+import { displayName } from '@/lib/display-name';
 import { personStats, placeSubtitle, ratingLine, savesLabel } from '@/lib/map/live-map';
 
 /**
@@ -142,8 +145,10 @@ function PlaceContent({ location, filters }: { location: LocationDetailResponse;
       ) : !people.data ? (
         [0, 1].map((i) => <Skeleton key={i} height={MapTokens.thumbnail} style={styles.personSkeleton} />)
       ) : (
+        // Not UserRow: this row puts the stats beside the name, adds the trip
+        // line and opens the trip, not the profile (frame 03b)
         people.data.items.map((person) => {
-          const fullName = `${person.user.firstName} ${person.user.lastName}`.trim();
+          const fullName = displayName(person.user);
           return (
             <Pressable
               key={person.user.id}
@@ -190,9 +195,16 @@ function TitleRow({ title, subtitle, onClose }: { title: string; subtitle: strin
           </AppText>
         ) : null}
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={Spacing.two} style={styles.close}>
-        <Icon name="x" size={MapTokens.closeGlyph} color="neutral500" />
-      </Pressable>
+      <IconButton
+        icon="x"
+        accessibilityLabel="Close"
+        color="neutral500"
+        iconSize={MapTokens.closeGlyph}
+        onPress={onClose}
+        // A 32 point gray circle (frame 03a), with the 44 point tap area kept
+        hitSlop={(ButtonTokens.minHeight - MapTokens.closeButton) / 2}
+        style={styles.close}
+      />
     </View>
   );
 }
@@ -257,9 +269,9 @@ const styles = StyleSheet.create({
   close: {
     width: MapTokens.closeButton,
     height: MapTokens.closeButton,
-    borderRadius: Radii.full,
-    alignItems: 'center',
-    justifyContent: 'center',
+    minWidth: MapTokens.closeButton,
+    minHeight: MapTokens.closeButton,
+    padding: 0,
     backgroundColor: Colors.light.backgroundElement,
   },
   ratingCard: {

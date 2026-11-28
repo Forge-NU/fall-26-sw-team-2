@@ -10,6 +10,8 @@ import type {
   MapTotals,
 } from 'shared-types';
 
+import { formatCount } from '@/utils/format-count';
+
 export interface LatLng {
   latitude: number;
   longitude: number;
@@ -161,8 +163,6 @@ export function aroundTitle(pins: MapPin[]): string {
   return city ? `Around ${city}` : 'Around here';
 }
 
-const formatNumber = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, '')}k` : String(n));
-
 const FROM: Record<MapAudience, string> = { me: 'from you', friends: 'from friends', everyone: 'from travelers' };
 
 const CATEGORY_NOUN: Record<LocationCategory, [one: string, many: string]> = {
@@ -181,27 +181,27 @@ export function aroundSubtitle(audience: MapAudience, category: LocationCategory
     const [one, many] = CATEGORY_NOUN[category];
     const n = totals.locationCount;
     if (n === 0) return `No ${many} ${FROM[audience]} here yet`;
-    return `${formatNumber(n)} ${n === 1 ? one : many} ${FROM[audience]}`;
+    return `${formatCount(n)} ${n === 1 ? one : many} ${FROM[audience]}`;
   }
   const n = totals.postCount;
   if (n === 0) return audience === 'me' ? 'You haven’t logged anything here yet' : `No travel logs ${FROM[audience]} here yet`;
-  return `${formatNumber(n)} travel ${n === 1 ? 'log' : 'logs'} ${FROM[audience]}`;
+  return `${formatCount(n)} travel ${n === 1 ? 'log' : 'logs'} ${FROM[audience]}`;
 }
 
 /** The place sheet's rating line: "4.6 · 12 friend ratings", "4.6 · 3 ratings" */
 export function ratingLine(audience: MapAudience, rating: LocationRating): string {
   const kind = audience === 'friends' ? 'friend rating' : 'rating';
-  return `${rating.average.toFixed(1)} · ${formatNumber(rating.count)} ${kind}${rating.count === 1 ? '' : 's'}`;
+  return `${rating.average.toFixed(1)} · ${formatCount(rating.count)} ${kind}${rating.count === 1 ? '' : 's'}`;
 }
 
 /** "18 saves · 6 reviews" */
 export function personStats(saveCount: number, reviewCount: number): string {
-  return `${formatNumber(saveCount)} ${saveCount === 1 ? 'save' : 'saves'} · ${formatNumber(reviewCount)} ${reviewCount === 1 ? 'review' : 'reviews'}`;
+  return `${formatCount(saveCount)} ${saveCount === 1 ? 'save' : 'saves'} · ${formatCount(reviewCount)} ${reviewCount === 1 ? 'review' : 'reviews'}`;
 }
 
 /** "1.2k saves" under a photo */
 export function savesLabel(n: number): string {
-  return `${formatNumber(n)} ${n === 1 ? 'save' : 'saves'}`;
+  return `${formatCount(n)} ${n === 1 ? 'save' : 'saves'}`;
 }
 
 /**

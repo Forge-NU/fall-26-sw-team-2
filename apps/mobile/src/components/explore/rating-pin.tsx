@@ -1,11 +1,12 @@
 import { memo, useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Marker } from 'react-native-maps';
 
 import { Icon } from '@/components/icon';
+import { AppText } from '@/components/ui/app-text';
 import { MapTokens } from '@/constants/map-tokens';
 import { ShadowTokens } from '@/constants/shadow-tokens';
-import { Colors, Radii, Spacing, Typography } from '@/constants/theme';
+import { Colors, Radii, Spacing } from '@/constants/theme';
 
 const P = MapTokens.pin;
 
@@ -66,9 +67,9 @@ function MapPinBase({ id, coordinate, pin, accessibilityLabel, onPress }: Props)
           <Label name={pin.name} />
           <View style={styles.bubble}>
             <Icon name="star" size={P.starSize} color="white" />
-            <Text allowFontScaling={false} style={styles.bubbleText}>
+            <AppText variant="label" color="onAccent" allowFontScaling={false}>
               {pin.rating.toFixed(1)}
-            </Text>
+            </AppText>
           </View>
           <View style={styles.tail} />
         </>
@@ -85,9 +86,9 @@ function MapPinBase({ id, coordinate, pin, accessibilityLabel, onPress }: Props)
     case 'cluster':
       body = (
         <View style={styles.cluster}>
-          <Text allowFontScaling={false} style={styles.bubbleText}>
+          <AppText variant="label" color="onAccent" allowFontScaling={false}>
             {pin.count}
-          </Text>
+          </AppText>
         </View>
       );
       break;
@@ -119,9 +120,10 @@ export const MapPin = memo(MapPinBase);
 
 function Label({ name }: { name: string }) {
   return (
-    <Text allowFontScaling={false} style={styles.label} numberOfLines={1}>
+    // Fixed size: the marker's frame doesn't grow with Dynamic Type
+    <AppText variant="caption" allowFontScaling={false} numberOfLines={1} style={styles.label}>
       {name}
-    </Text>
+    </AppText>
   );
 }
 
@@ -139,11 +141,9 @@ const white = Colors.light.onAccent;
 const styles = StyleSheet.create({
   frame: { alignItems: 'center', justifyContent: 'flex-end', padding: P.padding },
   label: {
-    ...Typography.caption,
     height: P.labelHeight,
     maxWidth: P.frameWidth - Spacing.two,
     marginBottom: P.labelGap,
-    color: Colors.light.text,
     textShadowColor: P.halo,
     textShadowRadius: Spacing.one,
     textShadowOffset: { width: 0, height: 0 },
@@ -159,7 +159,6 @@ const styles = StyleSheet.create({
     backgroundColor: coral,
     ...ShadowTokens.floating,
   },
-  bubbleText: { ...Typography.label, color: white },
   // A square turned 45°, half hidden under the bubble
   tail: {
     width: P.tailWidth,
