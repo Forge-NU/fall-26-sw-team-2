@@ -44,12 +44,11 @@ export function notificationParts(n: NotificationResponse): { name: string; verb
 }
 
 /**
- * Whether members can open a shared trip yet. Until #133 COLLAB-2, only the
- * owner can see a draft, and most shared trips are drafts while people plan
- * them, so an accepted invite would open "Trip not found". Set to true when
- * COLLAB-2 lets members see drafts.
+ * Whether members can open a shared trip. Most shared trips are drafts while
+ * people plan them, and only #133 COLLAB-2 let members see drafts, so before
+ * that an accepted invite would have opened "Trip not found".
  */
-export const MEMBERS_SEE_DRAFTS = false;
+export const MEMBERS_SEE_DRAFTS = true;
 
 /**
  * The trip a tap opens, or null when the row isn't tappable. You can only open

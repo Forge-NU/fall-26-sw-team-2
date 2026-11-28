@@ -265,7 +265,7 @@ Each UI issue edits its own file when it switches to `live: true`:
 
 | File | Endpoints | Live |
 |---|---|---|
-| `apps/mobile/src/api/collaboration.ts` | Members, leaving and removing, the Planning list, sending, listing and cancelling invites | No |
+| `apps/mobile/src/api/collaboration.ts` | Members, leaving and removing, the Planning list, sending, listing and cancelling invites | Yes (#133 COLLAB-2, #134 COLLAB-3) |
 | `apps/mobile/src/api/notifications.ts` (from #144 NOTIF-2) | The inbox, unread count, read-all, accept and decline | Yes |
 | `apps/mobile/src/api/places.ts` | Saving and unsaving places, saved places | No |
 | `apps/mobile/src/api/bucket.ts` | The bucket, adding, editing and removing places, saved-in | No |

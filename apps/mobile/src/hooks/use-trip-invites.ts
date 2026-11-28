@@ -10,10 +10,11 @@ import { withInvite, withoutInvite } from '@/lib/invites';
 const DEBOUNCE_MS = 300;
 
 /** The trip's pending invites, newest first. Owner only (403 for anyone else). */
-export function useTripInvites(tripId: string) {
+export function useTripInvites(tripId: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.tripInvites(tripId),
     queryFn: ({ signal }) => listTripInvites(tripId, signal),
+    enabled,
   });
 }
 
@@ -58,7 +59,13 @@ export function useSendInvite(tripId: string) {
         items: withInvite(data?.items, invite),
       }));
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.tripInvites(tripId), exact: true }),
+    // Members too: a 409 "already on this trip" means the cached list was
+    // stale, and refreshing it turns the row into Member
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.tripInvites(tripId), exact: true }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.tripMembers(tripId), exact: true }),
+      ]),
   });
 }
 

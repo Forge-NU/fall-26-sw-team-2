@@ -1,15 +1,19 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import type { PostResponse, StoryResponse, TripResponse } from 'shared-types';
 
+import { queryKeys } from '@/api/query-keys';
 import { StatRow } from '@/components/content/stat-row';
 import { UserRow } from '@/components/content/user-row';
 import { PostDraftsBanner } from '@/components/posts/post-drafts-banner';
 import { DayAtAGlance } from '@/components/trips/day-at-a-glance';
 import { DayPosts } from '@/components/trips/day-posts';
 import { DayStories } from '@/components/trips/day-stories';
+import { MembersRow } from '@/components/trips/members-row';
+import { MembersSheet } from '@/components/trips/members-sheet';
 import { leaveTrip, tripErrorState } from '@/components/trips/trip-error-state';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
@@ -22,8 +26,10 @@ import { ScreenHeader } from '@/components/ui/screen-header';
 import { Palette } from '@/constants/palette';
 import { Radii, Spacing, Typography } from '@/constants/theme';
 import { useTripStories } from '@/hooks/use-stories';
+import { useTripMembers } from '@/hooks/use-trip-members';
 import { useTrip, useTripPosts } from '@/hooks/use-trips';
 import { useCurrentUser } from '@/lib/current-user';
+import { displayName } from '@/lib/display-name';
 import { countPlaces } from '@/lib/post-location';
 import { shareTrip } from '@/lib/share-trip';
 import { storiesOnDay } from '@/lib/stories';
@@ -51,10 +57,13 @@ export default function TripScreen() {
   const data = trip.data;
   const isOwner = data?.owner.id === user.id;
   const error = trip.error ?? posts.error;
+  const queryClient = useQueryClient();
   const refetch = () => {
     void trip.refetch();
     void posts.refetch();
     void stories.refetch();
+    // The members row's list, if it's loaded (members only)
+    void queryClient.invalidateQueries({ queryKey: queryKeys.tripMembers(id), exact: true });
   };
 
   return (
@@ -118,6 +127,10 @@ type TripBodyProps = {
 };
 
 function TripBody({ dayParam, trip, posts, stories, isOwner, refreshing, onRefresh }: TripBodyProps) {
+  // Owner or collaborator (#133 COLLAB-2). Only they see who's on the trip.
+  const isMember = trip.myRole != null;
+  const members = useTripMembers(trip.id, isMember);
+  const [membersOpen, setMembersOpen] = useState(false);
   const today = todayLocalIso();
   const days = tripDays(trip.startDate, trip.endDate);
   const active = isActiveTrip(trip, today);
@@ -160,6 +173,8 @@ function TripBody({ dayParam, trip, posts, stories, isOwner, refreshing, onRefre
             outside the tabs, so linking there either stacks a second tab bar or
             closes this page. Needs profiles pushable from any screen first. */}
         <UserRow user={trip.owner} />
+        {/* Hidden if the list fails: the page works without it */}
+        {members.data ? <MembersRow members={members.data.items} onPress={() => setMembersOpen(true)} /> : null}
         <AppText variant="label" style={styles.muted}>
           {trip.destination} · {formatDateRange(trip.startDate, trip.endDate)}
         </AppText>
@@ -177,7 +192,9 @@ function TripBody({ dayParam, trip, posts, stories, isOwner, refreshing, onRefre
             description={
               isOwner
                 ? "This trip is saved and shows as in progress on your profile. Add posts to each day, then publish when you're ready."
-                : 'Nothing has been posted to this trip yet.'
+                : isMember
+                  ? `You're planning this trip with ${displayName(trip.owner)}. Their posts show here as they add them.`
+                  : 'Nothing has been posted to this trip yet.'
             }
             style={styles.empty}
           />
@@ -222,6 +239,15 @@ function TripBody({ dayParam, trip, posts, stories, isOwner, refreshing, onRefre
           </>
         )}
       </ScrollView>
+
+      {isMember ? (
+        <MembersSheet
+          visible={membersOpen}
+          onClose={() => setMembersOpen(false)}
+          trip={trip}
+          isOwner={isOwner}
+        />
+      ) : null}
 
       {isOwner ? (
         <View style={styles.actions}>

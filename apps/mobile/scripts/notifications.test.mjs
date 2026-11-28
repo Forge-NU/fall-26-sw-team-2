@@ -74,10 +74,11 @@ test('only a trip you can see opens: someone joining yours, or an invite you acc
     assert.equal(notificationTripId(invite('i1', status), true), null, status);
   }
   assert.equal(notificationTripId({ ...joined, trip: null }, true), null);
-  // Until COLLAB-2, members can't see drafts, so an accepted invite doesn't
-  // open its trip. The owner can always open theirs.
-  assert.equal(notificationTripId(invite('i1', 'accepted')), null);
-  assert.equal(notificationTripId(joined), 't1');
+  // Members see drafts since COLLAB-2, so by default an accepted invite opens
+  // its trip. Without that, only the owner's "joined" row would.
+  assert.equal(notificationTripId(invite('i1', 'accepted')), 't1');
+  assert.equal(notificationTripId(invite('i1', 'accepted'), false), null);
+  assert.equal(notificationTripId(joined, false), 't1');
 });
 
 test('types this version of the app does not know stay hidden', () => {
