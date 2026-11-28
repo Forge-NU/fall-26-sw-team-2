@@ -33,6 +33,7 @@ function makeTrip(overrides: Record<string, unknown> = {}) {
     updatedAt: new Date('2026-10-01T00:00:00Z'),
     owner,
     _count: { posts: 0, saves: 0 },
+    members: [],
     posts: [],
     saves: [],
     ...overrides,
@@ -431,22 +432,23 @@ describe('TripsService', () => {
   });
 
   describe('listForUser', () => {
-    it('includes drafts on your own profile', async () => {
-      prisma.user.findUnique.mockResolvedValue({ id: owner.id });
-      prisma.trip.findMany.mockResolvedValue([]);
-      await service.listForUser(owner.id, owner.id, {});
-      expect(prisma.trip.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { ownerId: owner.id } }),
-      );
+    // The user's own trips that the viewer can see: published ones, and
+    // drafts the viewer owns or is a collaborator on
+    const visibleTo = (viewerId: string) => ({
+      OR: [
+        { status: 'published' },
+        { ownerId: viewerId },
+        { members: { some: { userId: viewerId } } },
+      ],
     });
 
-    it("only includes published trips on someone else's profile", async () => {
+    it("lists the user's own trips that the viewer can see", async () => {
       prisma.user.findUnique.mockResolvedValue({ id: owner.id });
       prisma.trip.findMany.mockResolvedValue([]);
       await service.listForUser('user_other', owner.id, {});
       expect(prisma.trip.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { ownerId: owner.id, status: 'published' },
+          where: { ownerId: owner.id, AND: [visibleTo('user_other'), {}] },
         }),
       );
     });
@@ -483,9 +485,14 @@ describe('TripsService', () => {
         expect.objectContaining({
           where: {
             ownerId: owner.id,
-            OR: [
-              { startDate: { lt: startDate } },
-              { startDate, id: { lt: lastId } },
+            AND: [
+              visibleTo(owner.id),
+              {
+                OR: [
+                  { startDate: { lt: startDate } },
+                  { startDate, id: { lt: lastId } },
+                ],
+              },
             ],
           },
           orderBy: [{ startDate: 'desc' }, { id: 'desc' }],
@@ -561,7 +568,11 @@ describe('TripsService', () => {
           where: {
             userId: 'user_saver',
             trip: {
-              OR: [{ status: 'published' }, { ownerId: 'user_saver' }],
+              OR: [
+                { status: 'published' },
+                { ownerId: 'user_saver' },
+                { members: { some: { userId: 'user_saver' } } },
+              ],
             },
           },
           orderBy: [{ createdAt: 'desc' }, { tripId: 'desc' }],

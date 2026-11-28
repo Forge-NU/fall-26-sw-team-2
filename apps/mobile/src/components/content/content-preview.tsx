@@ -85,6 +85,7 @@ const post: PostResponse = {
   commentCount: 4,
   likedByMe: false,
   savedByMe: false,
+  canInteract: true,
   createdAt: "2026-09-12T18:00:00Z",
   updatedAt: "2026-09-12T18:00:00Z",
 };

@@ -113,6 +113,7 @@ function mockPost(
     commentCount: 0,
     likedByMe: false,
     savedByMe: false,
+    canInteract: true,
     createdAt: now,
     updatedAt: now,
   };
@@ -424,6 +425,7 @@ export async function mockCreatePost(body: CreatePostRequest): Promise<PostRespo
     commentCount: 0,
     likedByMe: false,
     savedByMe: false,
+    canInteract: true,
     createdAt: now,
     updatedAt: now,
   };

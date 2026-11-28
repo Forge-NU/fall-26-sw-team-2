@@ -14,7 +14,11 @@ import {
 } from '../common/pagination';
 import { toUserSummary, userSummarySelect } from '../common/user-summary';
 import { StorageService } from '../storage/storage.service';
-import { canViewTrip } from '../trips/trip-rules';
+import {
+  assertCanEngage,
+  assertCanSee,
+  viewerMembership,
+} from '../trips/trip-rules';
 import type { CommentResponse, PaginatedResponse } from 'shared-types';
 import { CreateCommentDto } from './dto/create-comment.dto';
 
@@ -39,9 +43,18 @@ const COMMENTS = keyset<
   { field: 'id', direction: 'asc', type: 'uuid' },
 ]);
 
-const tripVisibilitySelect = {
-  trip: { select: { ownerId: true, status: true } },
-} as const;
+// Who can see the post's trip, and whether the viewer is on it
+function tripAccessSelect(viewerId: string) {
+  return {
+    trip: {
+      select: {
+        ownerId: true,
+        status: true,
+        members: viewerMembership(viewerId),
+      },
+    },
+  } as const;
+}
 
 @Injectable()
 export class CommentsService {
@@ -55,7 +68,7 @@ export class CommentsService {
     postId: string,
     dto: CreateCommentDto,
   ): Promise<CommentResponse> {
-    await this.assertCanViewPost(userId, postId);
+    await this.assertCanViewPost(userId, postId, 'write');
 
     let parentCommentId: string | null = null;
     let replyToUserId: string | null = null;
@@ -123,7 +136,7 @@ export class CommentsService {
     postId: string,
     query: PaginationQueryDto,
   ): Promise<PaginatedResponse<CommentResponse>> {
-    await this.assertCanViewPost(viewerId, postId);
+    await this.assertCanViewPost(viewerId, postId, 'read');
 
     return this.page(
       { postId, parentCommentId: null },
@@ -138,7 +151,7 @@ export class CommentsService {
     commentId: string,
     query: PaginationQueryDto,
   ): Promise<PaginatedResponse<CommentResponse>> {
-    const comment = await this.getVisibleComment(viewerId, commentId);
+    const comment = await this.getVisibleComment(viewerId, commentId, 'read');
     if (comment.parentCommentId) {
       throw new BadRequestException(
         'Only top-level comments have replies; list the parent comment instead',
@@ -178,38 +191,49 @@ export class CommentsService {
   // Only the author can delete a comment. Deleting a top-level comment
   // deletes its replies (ON DELETE CASCADE).
   async remove(userId: string, commentId: string): Promise<void> {
-    const comment = await this.getVisibleComment(userId, commentId);
+    const comment = await this.getVisibleComment(userId, commentId, 'write');
     if (comment.authorId !== userId) {
       throw new ForbiddenException('You can only delete your own comments');
     }
     await this.prisma.comment.deleteMany({ where: { id: commentId } });
   }
 
-  // A comment on a post you can't see is a 404, so drafts don't leak
-  private async getVisibleComment(viewerId: string, commentId: string) {
+  // A comment on a post you can't see is a 404, so drafts don't leak. A
+  // draft's collaborators can read its comments, but writing is a 403.
+  private async getVisibleComment(
+    viewerId: string,
+    commentId: string,
+    access: 'read' | 'write',
+  ) {
     const comment = await this.prisma.comment.findUnique({
       where: { id: commentId },
       select: {
         authorId: true,
         parentCommentId: true,
-        post: { select: tripVisibilitySelect },
+        post: { select: tripAccessSelect(viewerId) },
       },
     });
-    if (!comment || !canViewTrip(viewerId, comment.post.trip)) {
+    if (!comment) {
       throw new NotFoundException('Comment not found');
     }
+    if (access === 'read') assertCanSee(viewerId, comment.post.trip, 'Comment');
+    else assertCanEngage(viewerId, comment.post.trip, 'Comment');
     return comment;
   }
 
-  // A deleted post, or one you can't see, is a 404 "Post not found"
-  private async assertCanViewPost(viewerId: string, postId: string) {
+  // A deleted post, or one you can't see, is a 404 "Post not found". A
+  // draft's collaborators can read its comments, but commenting is a 403.
+  private async assertCanViewPost(
+    viewerId: string,
+    postId: string,
+    access: 'read' | 'write',
+  ) {
     const post = await this.prisma.post.findUnique({
       where: { id: postId },
-      select: tripVisibilitySelect,
+      select: tripAccessSelect(viewerId),
     });
-    if (!post || !canViewTrip(viewerId, post.trip)) {
-      throw new NotFoundException('Post not found');
-    }
+    if (access === 'read') assertCanSee(viewerId, post?.trip, 'Post');
+    else assertCanEngage(viewerId, post?.trip, 'Post');
   }
 
   private async toResponse(
