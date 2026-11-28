@@ -299,6 +299,37 @@ describe('Trip members and roles (e2e)', () => {
         .send({ body: 'Hi' })
         .expect(404);
     });
+
+    it('can still be read by a collaborator, since the owner can like and comment on their own draft', async () => {
+      const comment = await prisma.comment.create({
+        data: {
+          postId: draftPost.id,
+          authorId: owner.id,
+          body: 'Note to self',
+        },
+      });
+      await prisma.postLike.create({
+        data: { postId: draftPost.id, userId: owner.id },
+      });
+      try {
+        for (const path of [
+          `/api/posts/${draftPost.id}/comments`,
+          `/api/posts/${draftPost.id}/likes`,
+          `/api/comments/${comment.id}/replies`,
+        ]) {
+          await http().get(path).set(as(collab)).expect(200);
+          await http().get(path).set(as(stranger)).expect(404);
+        }
+        // Deleting is a write, so it's closed like commenting
+        await http()
+          .delete(`/api/comments/${comment.id}`)
+          .set(as(collab))
+          .expect(403);
+      } finally {
+        await prisma.comment.deleteMany({ where: { postId: draftPost.id } });
+        await prisma.postLike.deleteMany({ where: { postId: draftPost.id } });
+      }
+    });
   });
 
   describe('GET /api/trips/:id/members', () => {

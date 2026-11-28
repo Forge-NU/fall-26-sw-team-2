@@ -1,7 +1,8 @@
 // Trip members, invites and the Planning list for #138 COLLAB-4 and #140
 // BUCKET-2, on #133 COLLAB-2's and #134 COLLAB-3's endpoints (contract in
-// #131 COLLAB-1, docs/architecture/shared-trips.md). Not built yet, so these
-// return mock data. Set `live: true` as each issue merges. Accepting and
+// #131 COLLAB-1, docs/architecture/shared-trips.md). Members, leaving and the
+// Planning list are live; invites return mock data until #134 COLLAB-3 merges.
+// Set `live: true` as each issue merges. Accepting and
 // declining an invite are live, in api/notifications.ts.
 //
 // Rules (#129 DOC-3): a trip has one owner and up to 9 collaborators, 10 people
@@ -34,7 +35,7 @@ const invitePath = (id: string) => `/api/invites/${encodeURIComponent(id)}`;
  * Members only: anyone else gets 404, even on a published trip.
  */
 export const listTripMembers = withMock<[tripId: string, signal?: AbortSignal], TripMembersResponse>({
-  live: false, // true once #133 COLLAB-2 merges
+  live: true, // #133 COLLAB-2
   real: (tripId, signal) => apiGet(`${tripPath(tripId)}/members`, undefined, { signal }),
   mock: async (tripId) => {
     await mockDelay();
@@ -52,7 +53,7 @@ export const listTripMembers = withMock<[tripId: string, signal?: AbortSignal], 
  * someone who isn't on it is a no-op.
  */
 export const removeTripMember = withMock<[tripId: string, userId: string], void>({
-  live: false, // true once #133 COLLAB-2 merges
+  live: true, // #133 COLLAB-2
   real: async (tripId, userId) => {
     await apiRequest('DELETE', `${tripPath(tripId)}/members/${encodeURIComponent(userId)}`);
   },
@@ -74,7 +75,7 @@ export const listPlanningTrips = withMock<
   [cursor: string | null, signal?: AbortSignal],
   PaginatedResponse<PlanningTripResponse>
 >({
-  live: false, // true once #133 COLLAB-2 merges
+  live: true, // #133 COLLAB-2
   real: (cursor, signal) => apiGet('/api/me/trips/planning', { cursor, limit: 20 }, { signal }),
   mock: async (cursor) => {
     await mockDelay();

@@ -9,7 +9,11 @@ import {
 } from '../common/pagination';
 import { toUserSummary, userSummarySelect } from '../common/user-summary';
 import { StorageService } from '../storage/storage.service';
-import { assertCanEngage, viewerMembership } from '../trips/trip-rules';
+import {
+  assertCanEngage,
+  assertCanSee,
+  viewerMembership,
+} from '../trips/trip-rules';
 import type {
   LikeStatusResponse,
   PaginatedResponse,
@@ -35,7 +39,7 @@ export class LikesService {
 
   // Idempotent: liking a post you already like keeps the one row.
   async like(userId: string, postId: string): Promise<LikeStatusResponse> {
-    await this.assertCanViewPost(userId, postId);
+    await this.assertCanViewPost(userId, postId, 'write');
 
     try {
       // ON CONFLICT DO NOTHING, so a double tap (or two requests at once)
@@ -60,7 +64,7 @@ export class LikesService {
 
   // Idempotent: unliking a post you don't like is a no-op.
   async unlike(userId: string, postId: string): Promise<LikeStatusResponse> {
-    await this.assertCanViewPost(userId, postId);
+    await this.assertCanViewPost(userId, postId, 'write');
     await this.prisma.postLike.deleteMany({ where: { userId, postId } });
     return this.status(postId, false);
   }
@@ -71,7 +75,7 @@ export class LikesService {
     postId: string,
     query: PaginationQueryDto,
   ): Promise<PaginatedResponse<PostLikerResponse>> {
-    await this.assertCanViewPost(viewerId, postId);
+    await this.assertCanViewPost(viewerId, postId, 'read');
 
     const list = `likers:${postId}`;
     const limit = pageLimit(query);
@@ -116,9 +120,13 @@ export class LikesService {
     return { liked, likeCount };
   }
 
-  // A post you can't see is a 404, same as GET /api/posts/:id. Likes on a
-  // draft are closed even to its collaborators (403).
-  private async assertCanViewPost(viewerId: string, postId: string) {
+  // A post you can't see is a 404, same as GET /api/posts/:id. A draft's
+  // collaborators can see who liked it, but liking is a 403.
+  private async assertCanViewPost(
+    viewerId: string,
+    postId: string,
+    access: 'read' | 'write',
+  ) {
     const post = await this.prisma.post.findUnique({
       where: { id: postId },
       select: {
@@ -131,6 +139,7 @@ export class LikesService {
         },
       },
     });
-    assertCanEngage(viewerId, post?.trip, 'Post');
+    if (access === 'read') assertCanSee(viewerId, post?.trip, 'Post');
+    else assertCanEngage(viewerId, post?.trip, 'Post');
   }
 }

@@ -72,19 +72,34 @@ export function isPublishedOrOwnTrip(
   return trip.status === 'published' || trip.ownerId === viewerId;
 }
 
+type EngageKind = 'Trip' | 'Post' | 'Comment';
+
 /**
- * For likes, comments and saves. A trip the viewer can't see is a 404, so
+ * For reading a trip's likes and comments: a 404 if the viewer can't see the
+ * trip, so drafts don't leak. Collaborators can read a draft's (the owner can
+ * like and comment on their own draft).
+ */
+export function assertCanSee(
+  viewerId: string,
+  trip: TripAccess | null | undefined,
+  kind: EngageKind,
+): asserts trip is TripAccess {
+  if (!trip || !canViewTrip(viewerId, trip)) {
+    throw new NotFoundException(`${kind} not found`);
+  }
+}
+
+/**
+ * For liking, commenting and saving. A trip the viewer can't see is a 404, so
  * drafts don't leak. A draft they're a collaborator on is a 403: they can see
  * it, but likes, comments and saves only open once it's published.
  */
 export function assertCanEngage(
   viewerId: string,
   trip: TripAccess | null | undefined,
-  kind: 'Trip' | 'Post' | 'Comment',
+  kind: EngageKind,
 ): asserts trip is TripAccess {
-  if (!trip || !canViewTrip(viewerId, trip)) {
-    throw new NotFoundException(`${kind} not found`);
-  }
+  assertCanSee(viewerId, trip, kind);
   if (!isPublishedOrOwnTrip(viewerId, trip)) {
     throw new ForbiddenException(
       'Likes, comments and saves open once the trip is published',
