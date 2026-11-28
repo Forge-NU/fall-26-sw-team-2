@@ -151,7 +151,7 @@ export class PostsService {
       }),
     );
 
-    return this.toResponse(post);
+    return this.toResponse(userId, post);
   }
 
   async findOne(viewerId: string, id: string): Promise<PostResponse> {
@@ -164,7 +164,7 @@ export class PostsService {
       throw new NotFoundException('Post not found');
     }
 
-    return this.toResponse(post);
+    return this.toResponse(viewerId, post);
   }
 
   // Several posts in one query, keyed by id, for callers that already have
@@ -182,7 +182,9 @@ export class PostsService {
     const visible = posts.filter((post) =>
       isPublishedOrOwnTrip(viewerId, post.trip),
     );
-    const items = await Promise.all(visible.map((p) => this.toResponse(p)));
+    const items = await Promise.all(
+      visible.map((p) => this.toResponse(viewerId, p)),
+    );
     return new Map(items.map((item) => [item.id, item]));
   }
 
@@ -309,7 +311,7 @@ export class PostsService {
     // Never throws: S3 failures are logged, and the edit still succeeds
     await this.storage.deleteObjects(removedKeys);
 
-    return this.toResponse(updated);
+    return this.toResponse(userId, updated);
   }
 
   // Hard delete. Media rows cascade, and a pin on the post is deleted by the
@@ -372,7 +374,9 @@ export class PostsService {
       TRIP_POSTS.cursor(list, post),
     );
     return {
-      items: await Promise.all(page.items.map((post) => this.toResponse(post))),
+      items: await Promise.all(
+        page.items.map((post) => this.toResponse(viewerId, post)),
+      ),
       nextCursor: page.nextCursor,
     };
   }
@@ -410,7 +414,9 @@ export class PostsService {
       USER_POSTS.cursor(list, post),
     );
     return {
-      items: await Promise.all(page.items.map((post) => this.toResponse(post))),
+      items: await Promise.all(
+        page.items.map((post) => this.toResponse(viewerId, post)),
+      ),
       nextCursor: page.nextCursor,
     };
   }
@@ -442,7 +448,7 @@ export class PostsService {
     );
     return {
       items: await Promise.all(
-        page.items.map((save) => this.toResponse(save.post)),
+        page.items.map((save) => this.toResponse(userId, save.post)),
       ),
       nextCursor: page.nextCursor,
     };
@@ -548,7 +554,10 @@ export class PostsService {
     }
   }
 
-  private async toResponse(post: PostWithDetails): Promise<PostResponse> {
+  private async toResponse(
+    viewerId: string,
+    post: PostWithDetails,
+  ): Promise<PostResponse> {
     return {
       id: post.id,
       tripId: post.tripId,
@@ -573,6 +582,7 @@ export class PostsService {
       commentCount: post._count.comments,
       likedByMe: post.likes.length > 0,
       savedByMe: post.saves.length > 0,
+      canInteract: isPublishedOrOwnTrip(viewerId, post.trip),
       createdAt: post.createdAt.toISOString(),
       updatedAt: post.updatedAt.toISOString(),
     };

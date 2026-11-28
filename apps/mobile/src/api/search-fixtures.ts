@@ -36,7 +36,7 @@ export function createSearchFixtures(): SearchPreview {
       city: 'Lisbon', region: 'Lisbon', countryCode: 'PT',
     },
     rating: null, customLocationName: null, media: [],
-    likeCount: 0, saveCount: 0, commentCount: 0, likedByMe: false, savedByMe: false,
+    likeCount: 0, saveCount: 0, commentCount: 0, likedByMe: false, savedByMe: false, canInteract: true,
     createdAt: trip.createdAt, updatedAt: trip.updatedAt,
   }));
   return { people, places, trips, posts };

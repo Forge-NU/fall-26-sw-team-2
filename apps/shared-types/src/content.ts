@@ -82,6 +82,11 @@ export type PostResponse = {
   likedByMe: boolean;
   /** Whether the viewer has saved this post */
   savedByMe: boolean;
+  /**
+   * Whether the viewer can like, comment on and save this post. False for a
+   * collaborator on a draft: likes, comments and saves open once it's published.
+   */
+  canInteract: boolean;
   createdAt: string;
   updatedAt: string;
 };
