@@ -213,6 +213,12 @@ Cut from the MVP: interest tags, tagging other users in posts, several locations
 
 - The map shows posts from published trips that have coordinates (a Mapbox place or a dropped pin), within the visible area.
 - Tapping a location shows the published posts and trips tagged there.
+- **Audience** (proposed in #46 MAP-2, matching MAP-1's toggle; confirm with the team): the map's menu is **Me, Friends (default), Global**.
+  - **Global** is every published post, with each place's overall rating.
+  - **Friends** is posts by people you follow (not you), and each place's rating counts only their posts.
+  - **Me** is your own posts, including your drafts. Your drafts never show on anyone else's map, or on your Friends or Global map.
+  - A traveler's map (#95 MAP-4) shows one person's posts the same way: their published posts, plus their drafts when it's your own map.
+- **Category** (proposed in #46 MAP-2; confirm with the team): every place is one of **food, hotels, sightseeing, activities**. It's set when the place is first created on Yuji (its first post or save), prefilled from Mapbox's category, and the person can change it then. After that it never changes. The map and place search can filter by it.
 - Search covers people, places, published trips and posts (#93 SRCH-3, #96 SRCH-4):
   - **People** match on username and first and last name.
   - **Places** are locations with posts in published trips, with their post count and rating. Dropped pins are left out.
@@ -229,6 +235,7 @@ Cut from the MVP: interest tags, tagging other users in posts, several locations
   | Dates | Trips, posts | The trip's dates overlap the range, or the post's date is inside it |
   | Minimum rating | Places, posts | The place's average rating is at least this |
   | Distance | Places, posts, trips | The location is within the distance. A trip matches if any of its posts' locations is. |
+  | Category | Places | The place's category is this one (#46 MAP-2) |
 
 - Results sort by relevance (the default) or newest.
 - Searches need at least 2 characters.

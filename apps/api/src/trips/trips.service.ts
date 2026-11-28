@@ -390,6 +390,42 @@ export class TripsService {
     };
   }
 
+  // The trips with posts at a place, for its location page (MAP-2), newest
+  // start date first. `tripWhere` is the map's filter (map/map-filter.ts),
+  // and `list` names the place and the filter, so a cursor can't be reused
+  // with different filters.
+  async listForLocation(
+    viewerId: string,
+    locationId: string,
+    tripWhere: Prisma.TripWhereInput,
+    list: string,
+    query: PaginationQueryDto,
+  ): Promise<PaginatedResponse<TripResponse>> {
+    const limit = pageLimit(query);
+    const trips = await this.prisma.trip.findMany({
+      where: {
+        AND: [
+          tripWhere,
+          { posts: { some: { locationId } } },
+          USER_TRIPS.after(USER_TRIPS.decode(query.cursor, list)),
+        ],
+      },
+      orderBy: USER_TRIPS.orderBy,
+      include: tripInclude(viewerId),
+      take: limit + 1,
+    });
+
+    const page = buildPage(trips, limit, (trip) =>
+      USER_TRIPS.cursor(list, trip),
+    );
+    return {
+      items: await Promise.all(
+        page.items.map((trip) => this.toResponse(viewerId, trip)),
+      ),
+      nextCursor: page.nextCursor,
+    };
+  }
+
   // The trips in the Saved tab, most recently saved first. Only ever the
   // current user's own saves.
   async listSaved(

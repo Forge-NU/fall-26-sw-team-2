@@ -13,6 +13,13 @@ export type LocationRating = {
  */
 export type LocationProvider = 'mapbox' | 'custom';
 
+/**
+ * What kind of place it is (MAP-2 #46). Set when the place is first created
+ * on Yuji, prefilled from the Mapbox POI category mapped to these four, and
+ * never changed after that.
+ */
+export type LocationCategory = 'food' | 'hotels' | 'sightseeing' | 'activities';
+
 /** A locations row, as returned on posts, stories and POST /api/locations/resolve */
 export type LocationResponse = {
   id: string;
@@ -27,6 +34,8 @@ export type LocationResponse = {
   city: string | null;
   region: string | null;
   countryCode: string | null;
+  /** null for places created before categories existed, or sent without one */
+  category: LocationCategory | null;
   /** null until a post in a published trip rates the place */
   rating: LocationRating | null;
 };
@@ -53,6 +62,8 @@ export type ResolveLocationRequest =
       city?: string | null;
       region?: string | null;
       countryCode?: string;
+      /** Only used when this request creates the row (first write wins) */
+      category?: LocationCategory | null;
     }
   | {
       kind: 'custom';
@@ -65,6 +76,7 @@ export type ResolveLocationRequest =
       name: string;
       latitude: number;
       longitude: number;
+      category?: LocationCategory | null;
     };
 
 /**

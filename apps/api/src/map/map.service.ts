@@ -1,0 +1,296 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Location } from '../generated/prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { PostsService } from '../posts/posts.service';
+import { TripsService } from '../trips/trips.service';
+import { toLocation } from '../locations/locations.service';
+import { toLocationRating } from '../locations/location-ratings';
+import { CUSTOM_PROVIDER } from '../locations/custom-locations';
+import { PaginationQueryDto } from '../common/pagination';
+import type {
+  LocationDetailResponse,
+  MapClusterPin,
+  MapPinsResponse,
+  MapPlacePin,
+  PaginatedResponse,
+  PostResponse,
+  TripResponse,
+} from 'shared-types';
+import { MapFilter, mapFilterSql, mapTripWhere } from './map-filter';
+import { MAX_MAP_PINS, gridFor } from './map-viewport';
+import {
+  CellRow,
+  PlaceRow,
+  buildClustersSql,
+  buildPlacesSql,
+} from './map-query';
+import {
+  LocationFilterQueryDto,
+  LocationListQueryDto,
+  MapPinsQueryDto,
+} from './dto/map-query.dto';
+
+const ratingOf = (row: { rated: number; rating_sum: number }) =>
+  toLocationRating({ ratingCount: row.rated, ratingSum: row.rating_sum });
+
+// The map (MAP-2 #46). Rules: docs/architecture/map.md. The rules for which
+// posts count are in map-filter.ts, and the viewport and grid in
+// map-viewport.ts.
+@Injectable()
+export class MapService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly posts: PostsService,
+    private readonly trips: TripsService,
+  ) {}
+
+  /**
+   * The pins in a viewport: one per place with matching posts, or grid
+   * clusters once there are more places than MAX_MAP_PINS. Either way at
+   * most MAX_MAP_PINS pins, and the counting and clustering happen in SQL.
+   */
+  async pins(
+    viewerId: string,
+    query: MapPinsQueryDto,
+  ): Promise<MapPinsResponse> {
+    if (query.north < query.south) {
+      throw new BadRequestException("north can't be below south");
+    }
+    const filter = toFilter(query);
+    const bounds = {
+      north: query.north,
+      south: query.south,
+      east: query.east,
+      west: query.west,
+    };
+    // One more than the cap, to tell whether it's over
+    const places = await this.prisma.$queryRaw<PlaceRow[]>(
+      buildPlacesSql(viewerId, filter, bounds),
+    );
+
+    if (places.length <= MAX_MAP_PINS) {
+      return {
+        pins: await this.placePins(places),
+        clustered: false,
+        totals: {
+          locationCount: places.length,
+          postCount: places.reduce((sum, row) => sum + row.post_count, 0),
+        },
+      };
+    }
+
+    // Too many places: group them by grid cell instead
+    const { zoom, cell } = gridFor(bounds);
+    const cells = await this.prisma.$queryRaw<CellRow[]>(
+      buildClustersSql(viewerId, filter, bounds, cell),
+    );
+
+    // A cell with one place is shown as that place
+    const singles = cells.filter((c) => c.location_count === 1);
+    const placePins = new Map(
+      (
+        await this.placePins(
+          singles.map((c) => ({
+            id: c.first_id,
+            post_count: c.post_count,
+            rated: c.rated,
+            rating_sum: c.rating_sum,
+          })),
+        )
+      ).map((pin) => [pin.location.id, pin]),
+    );
+    const pins = cells.flatMap((c): (MapPlacePin | MapClusterPin)[] => {
+      if (c.location_count === 1) {
+        const pin = placePins.get(c.first_id);
+        return pin ? [pin] : [];
+      }
+      return [
+        {
+          kind: 'cluster',
+          id: `${zoom}:${c.cx}:${c.cy}`,
+          latitude: c.latitude,
+          longitude: c.longitude,
+          locationCount: c.location_count,
+          postCount: c.post_count,
+          rating: ratingOf(c),
+          bounds: {
+            north: c.north,
+            south: c.south,
+            east: c.east,
+            west: c.west,
+          },
+        },
+      ];
+    });
+
+    return {
+      pins,
+      clustered: true,
+      totals: {
+        locationCount: cells[0]?.total_locations ?? 0,
+        postCount: cells[0]?.total_posts ?? 0,
+      },
+    };
+  }
+
+  // A place's page. rating and postCount follow the filters, like its pin.
+  async detail(
+    viewerId: string,
+    id: string,
+    query: LocationFilterQueryDto,
+  ): Promise<LocationDetailResponse> {
+    const location = await this.prisma.location.findUnique({ where: { id } });
+    if (!location) {
+      throw new NotFoundException('Location not found');
+    }
+    return this.toDetail(viewerId, location, toPageFilter(query));
+  }
+
+  // A Mapbox place someone has already tagged, so the app can tell a place
+  // that's already on Yuji from a new one. Never creates a row.
+  async lookup(
+    viewerId: string,
+    mapboxId: string,
+    query: LocationFilterQueryDto,
+  ): Promise<LocationDetailResponse> {
+    const location = await this.prisma.location.findUnique({
+      where: {
+        provider_providerPlaceId: {
+          provider: 'mapbox',
+          providerPlaceId: mapboxId,
+        },
+      },
+    });
+    if (!location) {
+      throw new NotFoundException('Location not found');
+    }
+    return this.toDetail(viewerId, location, toPageFilter(query));
+  }
+
+  async listPosts(
+    viewerId: string,
+    id: string,
+    query: LocationListQueryDto,
+  ): Promise<PaginatedResponse<PostResponse>> {
+    const filter = toPageFilter(query);
+    await this.assertPageVisible(viewerId, id, filter);
+    return this.posts.listForLocation(
+      viewerId,
+      id,
+      mapTripWhere(viewerId, filter),
+      listName('location-posts', id, filter),
+      pageQuery(query),
+    );
+  }
+
+  async listTrips(
+    viewerId: string,
+    id: string,
+    query: LocationListQueryDto,
+  ): Promise<PaginatedResponse<TripResponse>> {
+    const filter = toPageFilter(query);
+    await this.assertPageVisible(viewerId, id, filter);
+    return this.trips.listForLocation(
+      viewerId,
+      id,
+      mapTripWhere(viewerId, filter),
+      listName('location-trips', id, filter),
+      pageQuery(query),
+    );
+  }
+
+  private async placePins(rows: PlaceRow[]): Promise<MapPlacePin[]> {
+    if (rows.length === 0) return [];
+    const locations = await this.prisma.location.findMany({
+      where: { id: { in: rows.map((row) => row.id) } },
+    });
+    const byId = new Map(locations.map((l) => [l.id, l]));
+    // In the query's order. A place deleted in between is skipped.
+    return rows.flatMap((row) => {
+      const location = byId.get(row.id);
+      if (!location) return [];
+      return [
+        {
+          kind: 'place' as const,
+          location: toLocation(location),
+          postCount: row.post_count,
+          rating: ratingOf(row),
+        },
+      ];
+    });
+  }
+
+  private async toDetail(
+    viewerId: string,
+    location: Location,
+    filter: MapFilter,
+  ): Promise<LocationDetailResponse> {
+    const [counts] = await this.prisma.$queryRaw<Omit<PlaceRow, 'id'>[]>`
+      SELECT count(*)::int AS post_count, count(p.rating)::int AS rated,
+        coalesce(sum(p.rating), 0)::int AS rating_sum
+      FROM posts p
+      JOIN trips t ON t.id = p.trip_id
+      JOIN locations l ON l.id = p.location_id
+      WHERE p.location_id = ${location.id}::uuid AND ${mapFilterSql(viewerId, filter)}`;
+    // A dropped pin is only as public as its post
+    if (location.provider === CUSTOM_PROVIDER && counts.post_count === 0) {
+      throw new NotFoundException('Location not found');
+    }
+    return {
+      ...toLocation(location),
+      rating: ratingOf(counts),
+      postCount: counts.post_count,
+    };
+  }
+
+  // 404 for a place that doesn't exist, or a dropped pin with no matching
+  // post. A Mapbox place with none just has empty lists.
+  private async assertPageVisible(
+    viewerId: string,
+    id: string,
+    filter: MapFilter,
+  ): Promise<void> {
+    const location = await this.prisma.location.findUnique({
+      where: { id },
+      select: { provider: true },
+    });
+    const hidden =
+      !location ||
+      (location.provider === CUSTOM_PROVIDER &&
+        (await this.prisma.post.count({
+          where: { locationId: id, trip: mapTripWhere(viewerId, filter) },
+        })) === 0);
+    if (hidden) {
+      throw new NotFoundException('Location not found');
+    }
+  }
+}
+
+function toFilter(query: LocationFilterQueryDto): MapFilter {
+  return {
+    audience: query.audience ?? 'everyone',
+    userId: query.userId,
+    category: query.category,
+  };
+}
+
+// A location's page ignores category: every post at a place shares the
+// place's category, so it would either change nothing or hide them all. The
+// app can still send the tapped pin's filters unchanged.
+function toPageFilter(query: LocationFilterQueryDto): MapFilter {
+  return { ...toFilter(query), category: undefined };
+}
+
+// The cursor's list names the filters too, so a cursor from one filter is
+// rejected on another (common/pagination.ts)
+function listName(kind: string, id: string, filter: MapFilter): string {
+  return `${kind}:${id}:${filter.audience}:${filter.userId ?? ''}`;
+}
+
+function pageQuery(query: LocationListQueryDto): PaginationQueryDto {
+  return { cursor: query.cursor, limit: query.limit };
+}

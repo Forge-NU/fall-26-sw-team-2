@@ -74,6 +74,7 @@ const post: PostResponse = {
     city: "Lisbon",
     region: "Lisbon",
     countryCode: "PT",
+    category: "sightseeing",
     rating: { average: 4.3, count: 12 },
   },
   customLocationName: null,

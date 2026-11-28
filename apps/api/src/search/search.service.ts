@@ -66,6 +66,7 @@ export class SearchService {
       query.lat ?? null,
       query.lng ?? null,
       query.radiusKm ?? null,
+      query.category ?? null,
     ]);
     const cursor = query.cursor
       ? decodeSearchCursor(query.cursor, scope)

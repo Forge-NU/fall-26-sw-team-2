@@ -79,6 +79,16 @@ const USER_POSTS = keyset<
   { field: 'id', direction: 'desc', type: 'uuid' },
 ]);
 
+// A place's posts on its location page (MAP-2), newest first
+const LOCATION_POSTS = keyset<
+  Post,
+  Prisma.PostWhereInput,
+  Prisma.PostOrderByWithRelationInput
+>([
+  { field: 'createdAt', direction: 'desc', type: 'date' },
+  { field: 'id', direction: 'desc', type: 'uuid' },
+]);
+
 // A rating is for the post's place, so it needs a locationId. A dropped pin is
 // a locations row, so a post there can be rated. A custom name or no location
 // has no place to rate.
@@ -412,6 +422,39 @@ export class PostsService {
 
     const page = buildPage(posts, limit, (post) =>
       USER_POSTS.cursor(list, post),
+    );
+    return {
+      items: await Promise.all(
+        page.items.map((post) => this.toResponse(viewerId, post)),
+      ),
+      nextCursor: page.nextCursor,
+    };
+  }
+
+  // A place's posts for its location page (MAP-2), newest first. `tripWhere`
+  // is the map's filter (map/map-filter.ts), and `list` names the place and
+  // the filter, so a cursor can't be reused with different filters.
+  async listForLocation(
+    viewerId: string,
+    locationId: string,
+    tripWhere: Prisma.TripWhereInput,
+    list: string,
+    query: PaginationQueryDto,
+  ): Promise<PaginatedResponse<PostResponse>> {
+    const limit = pageLimit(query);
+    const posts = await this.prisma.post.findMany({
+      where: {
+        locationId,
+        trip: tripWhere,
+        ...LOCATION_POSTS.after(LOCATION_POSTS.decode(query.cursor, list)),
+      },
+      orderBy: LOCATION_POSTS.orderBy,
+      include: postInclude(viewerId),
+      take: limit + 1,
+    });
+
+    const page = buildPage(posts, limit, (post) =>
+      LOCATION_POSTS.cursor(list, post),
     );
     return {
       items: await Promise.all(

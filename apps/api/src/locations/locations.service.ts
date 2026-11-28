@@ -38,6 +38,7 @@ export class LocationsService {
           name: req.name,
           latitude: req.latitude,
           longitude: req.longitude,
+          category: req.category ?? null,
           createdBy: userId,
         },
       });
@@ -67,6 +68,7 @@ export class LocationsService {
           city: req.city,
           region: req.region,
           countryCode: req.countryCode,
+          category: req.category ?? null,
         },
         update: {},
       });
@@ -87,7 +89,8 @@ export class LocationsService {
   }
 }
 
-// The one LocationResponse shape, used by resolve, posts and stories.
+// The one LocationResponse shape, used by resolve, posts, stories, search and
+// the map.
 // created_by stays private.
 export function toLocation(row: LocationRow): LocationResponse {
   return {
@@ -101,6 +104,7 @@ export function toLocation(row: LocationRow): LocationResponse {
     city: row.city,
     region: row.region,
     countryCode: row.countryCode,
+    category: row.category,
     rating: toLocationRating(row),
   };
 }

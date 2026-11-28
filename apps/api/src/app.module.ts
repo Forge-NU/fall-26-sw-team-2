@@ -16,6 +16,7 @@ import { SearchModule } from './search/search.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { InvitesModule } from './invites/invites.module';
 
+import { MapModule } from './map/map.module';
 @Module({
   imports: [
     UsersModule,
@@ -32,6 +33,7 @@ import { InvitesModule } from './invites/invites.module';
     SearchModule,
     NotificationsModule,
     InvitesModule,
+    MapModule,
   ],
   controllers: [AppController],
   providers: [AppService],

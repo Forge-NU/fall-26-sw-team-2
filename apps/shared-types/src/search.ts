@@ -1,5 +1,5 @@
 import type { PostResponse, TripResponse } from "./content.js";
-import type { LocationResponse } from "./locations.js";
+import type { LocationCategory, LocationResponse } from "./locations.js";
 import type { PaginatedResponse, UserResponse } from "./index.js";
 
 export type SearchType = "people" | "places" | "trips" | "posts";
@@ -13,6 +13,8 @@ export interface SearchRequest {
   lat?: number;
   lng?: number;
   radiusKm?: number;
+  /** Places only (type=places, or the All preview's places): one category (MAP-2) */
+  category?: LocationCategory;
   sort?: SearchSort;
   cursor?: string;
   limit?: number;

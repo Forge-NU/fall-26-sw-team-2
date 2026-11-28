@@ -65,6 +65,36 @@ describe('Locations (e2e)', () => {
     expect(idOf(second)).toBe(idOf(first));
   });
 
+  it('sets a category on the first resolve and never changes it (MAP-2)', async () => {
+    const id = `${mapboxId}.category`;
+    const resolve = (category: string) =>
+      request(app.getHttpServer())
+        .post('/api/locations/resolve')
+        .set(as(user))
+        .send({ ...mapboxPlace(), mapboxId: id, category })
+        .expect(200);
+    try {
+      const first = await resolve('food');
+      expect(first.body).toMatchObject({ location: { category: 'food' } });
+      const second = await resolve('hotels');
+      expect(second.body).toMatchObject({ location: { category: 'food' } });
+
+      // Only the four categories, and a custom name has no row to put one on
+      await request(app.getHttpServer())
+        .post('/api/locations/resolve')
+        .set(as(user))
+        .send({ ...mapboxPlace(), category: 'nightlife' })
+        .expect(400);
+      await request(app.getHttpServer())
+        .post('/api/locations/resolve')
+        .set(as(user))
+        .send({ kind: 'custom', name: 'Tia Rosa', category: 'food' })
+        .expect(400);
+    } finally {
+      await prisma.location.deleteMany({ where: { providerPlaceId: id } });
+    }
+  });
+
   it('resolves a custom location without storing a row', async () => {
     await request(app.getHttpServer())
       .post('/api/locations/resolve')

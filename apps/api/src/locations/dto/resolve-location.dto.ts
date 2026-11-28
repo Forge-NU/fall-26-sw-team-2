@@ -13,6 +13,8 @@ import {
   ValidationArguments,
   registerDecorator,
 } from 'class-validator';
+import type { LocationCategory } from 'shared-types';
+import { LOCATION_CATEGORIES } from '../location-category';
 
 const MAPBOX_FIELDS = [
   'mapboxId',
@@ -22,10 +24,12 @@ const MAPBOX_FIELDS = [
   'city',
   'region',
   'countryCode',
+  'category',
 ] as const;
 
-// A pin is a name and a point; the rest of the Mapbox fields are for places
-const PIN_FIELDS = ['latitude', 'longitude'] as const;
+// A pin is a name, a point and a category; the rest of the Mapbox fields are
+// for places
+const PIN_FIELDS = ['latitude', 'longitude', 'category'] as const;
 
 // Kinds whose name follows the custom name rule. A pin uses the same rule as
 // posts.custom_location_name, so picking "Drop a pin" or "Just the name"
@@ -72,7 +76,7 @@ function OnlyFieldsForKind() {
         defaultMessage: (args: ValidationArguments) => {
           const fields = notAllowed(args.value).join(', ');
           return args.value === 'pin'
-            ? `pins only take a name, latitude and longitude; remove ${fields}`
+            ? `pins only take a name, latitude, longitude and category; remove ${fields}`
             : `custom locations only take a name; remove ${fields}`;
         },
       },
@@ -168,4 +172,10 @@ export class ResolveLocationDto {
   )
   @Matches(/^[A-Z]{2}$/)
   countryCode?: string;
+
+  // Only used when this request creates the row: first write wins, so a
+  // place's category never changes after that (MAP-2)
+  @IsOptional()
+  @IsIn(LOCATION_CATEGORIES)
+  category?: LocationCategory | null;
 }
