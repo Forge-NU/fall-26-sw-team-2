@@ -1,0 +1,92 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { MapBounds, MapPinsResponse } from 'shared-types';
+
+import { searchMapboxCategory, type MapboxPlace } from '@/api/locations';
+import { getMapPins, type MapFilters } from '@/api/map';
+import { queryKeys } from '@/api/query-keys';
+import { regionToBounds, roundBounds, type MapRegion } from '@/lib/map/live-map';
+import { showToast } from '@/lib/toast';
+
+// The map waits this long after it settles before asking, so a pan that
+// stops and starts again sends one request
+const SETTLE_MS = 350;
+
+const EMPTY: MapPinsResponse = { pins: [], clustered: false, totals: { locationCount: 0, postCount: 0 } };
+
+/**
+ * The pins for the map's region and filters (MAP-3 #47). One request per
+ * settled viewport, keyed on the rounded bounds, and the last pins stay up
+ * while the next ones load or if they fail. With a category on, also the
+ * Mapbox places of that category that aren't on Yuji yet.
+ */
+export function useMapPins(region: MapRegion | null, filters: MapFilters) {
+  const [bounds, setBounds] = useState<MapBounds | null>(null);
+
+  useEffect(() => {
+    if (!region) return;
+    const timer = setTimeout(() => {
+      const next = roundBounds(regionToBounds(region));
+      // Same rounded box: keep the old object so the query key doesn't change
+      setBounds((current) => (current && sameBounds(current, next) ? current : next));
+    }, SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [region]);
+
+  const pins = useQuery({
+    queryKey: queryKeys.mapPins(bounds, filters.audience, filters.category),
+    queryFn: ({ signal }) => getMapPins(bounds!, filters, signal),
+    enabled: bounds !== null,
+    placeholderData: keepPreviousData,
+    // The screen shows its own toast with Try again
+    meta: { toast: false },
+  });
+
+  const category = filters.category;
+  const mapbox = useQuery({
+    queryKey: queryKeys.mapboxCategory(bounds, category),
+    queryFn: ({ signal }) => searchMapboxCategory(category!, bounds!, signal),
+    enabled: bounds !== null && category !== null,
+    staleTime: 10 * 60_000,
+    placeholderData: (previous, previousQuery) =>
+      // Only keep the last places while panning in the same category
+      previousQuery?.queryKey[3] === category ? previous : undefined,
+    meta: { toast: false },
+    retry: false,
+  });
+
+  // Toast once per failure, keeping whatever pins are already up
+  const failedAt = useRef(0);
+  const { errorUpdatedAt, isError, refetch } = pins;
+  useEffect(() => {
+    if (!isError || errorUpdatedAt === failedAt.current) return;
+    failedAt.current = errorUpdatedAt;
+    showToast({
+      message: 'Couldn’t load the map',
+      variant: 'error',
+      action: { label: 'Try again', onPress: () => void refetch() },
+    });
+  }, [isError, errorUpdatedAt, refetch]);
+
+  const data = pins.data ?? EMPTY;
+
+  // Mapbox places already on Yuji show as Yuji pins instead
+  const newPlaces = useMemo<MapboxPlace[]>(() => {
+    if (!category || !mapbox.data) return [];
+    const onYuji = new Set(
+      data.pins.flatMap((pin) => (pin.kind === 'place' && pin.location.provider === 'mapbox' ? [pin.location.providerPlaceId] : [])),
+    );
+    return mapbox.data.filter((place) => !onYuji.has(place.mapboxId));
+  }, [category, mapbox.data, data.pins]);
+
+  return {
+    ...data,
+    newPlaces,
+    loading: pins.isFetching,
+    refetch: pins.refetch,
+  };
+}
+
+function sameBounds(a: MapBounds, b: MapBounds): boolean {
+  return a.north === b.north && a.south === b.south && a.east === b.east && a.west === b.west;
+}

@@ -1,14 +1,14 @@
 # Map: Pins, Clusters and Location Pages
 
 Status: Built
-Issue: #46 (MAP-2)
+Issue: #46 (MAP-2); the app and the place sheet's photos and people are #47 (MAP-3)
 Unblocks: #47 MAP-3 (live map), #95 MAP-4 (a traveler's map), #139 PLACE-2 (the map's Save button needs real location ids)
 
 ## Overview
 
 The endpoints behind the Map tab: the pins in a viewport, a place's page, and looking up a Mapbox place by its id. Product rules are in [`mvp-decisions.md`](../product/mvp-decisions.md#map-and-search). Locations themselves, dropped pins and ratings are in [`locations.md`](locations.md).
 
-Code: `apps/api/src/map/`. Types: `apps/shared-types/src/map.ts` (`MapPin`, `MapPinsQuery`, `MapPinsResponse`, `LocationDetailResponse`) and `LocationCategory` in `locations.ts`.
+Code: `apps/api/src/map/`. Types: `apps/shared-types/src/map.ts` (`MapPin`, `MapPinsQuery`, `MapPinsResponse`, `LocationDetailResponse`, `LocationPhotosResponse`, `LocationPeopleResponse`) and `LocationCategory` in `locations.ts`. The app: `apps/mobile/src/components/explore/`, `src/api/map.ts`, `src/hooks/use-map-pins.ts` and `src/lib/map/live-map.ts`.
 
 ## What's on the map
 
@@ -109,11 +109,26 @@ All take the [filters](#filters), so the page matches the pin. `audience` and `u
 
 Both lists use the [API-2 cursor helper](api-conventions.md#cursor-based-pagination) (`?cursor=&limit=`, 1-50, default 20). The cursor names the place and the filters, so a cursor from one filter is a `400` on another. Same `404`s as the detail.
 
+**`GET /api/locations/:id/photos`** (MAP-3) → `200` `{ items: PostResponse[] }`: the place's most-saved matching posts, at most 10, most saves first, then newest. The sheet shows each post's first photo and its `saveCount`. Not paginated.
+
+**`GET /api/locations/:id/people?sort=saves|reviews`** (MAP-3) → `200` `{ items: LocationPerson[] }`: at most 20 people with matching posts here, each with `saveCount` (saves on their matching posts here), `reviewCount` (their rated matching posts here), `postCount`, and the trip of their newest matching post here. Ordered by the sort's count, then the other count, then posts. `sort` defaults to `saves`; anything else is a `400`. Saves are counted per post before grouping, so they can't multiply the other counts.
+
+Both take the [filters](#filters) and have the same `404`s as the detail.
+
 **`GET /api/locations/lookup?mapboxId=`** → `200` `LocationDetailResponse` if someone has already put this Mapbox place on Yuji (posted there, saved it or added it to a bucket), or `404`. It never creates a row. Map search shows Mapbox's world results (decided 2026-11-24), and this is how the app tells a place that's already on Yuji from a new one. Dropped pins aren't Mapbox places, so they're never found here.
 
 ## Categories
 
 `locations.category` is `food`, `hotels`, `sightseeing` or `activities`, or null for places created before it existed. `POST /api/locations/resolve` takes an optional `category` for Mapbox places and pins. The app prefills it from the Mapbox POI category mapped to these four, and the person can change it. It's only used when the request creates the row (first write wins), so a place's category never changes after that. Place search takes `category` too (`type=places`, and the All preview's places).
+
+## The app (MAP-3 #47)
+
+- **Pins.** `useMapPins` asks once the map has settled for 350 ms, with the viewport rounded outward to a grid about an eighth of its height (`roundBounds`), so small pans reuse the request and its cache. The last pins stay up while the next load, and a failure is a toast with Try again. A rated place is a coral bubble with its average; an unrated place, a dropped pin or a Mapbox place not on Yuji is a coral dot under its name; a cluster is a count that zooms to its `bounds` on tap.
+- **Filters.** The Friends ▾ menu is Me, Friends (the default) and Global (`everyone`). One category chip at a time; tapping it again shows everything.
+- **Places not on Yuji.** With a category chip on, the map also shows Mapbox's places of that category in view (Search Box `/category/{id}` with `bbox`, up to 25, billed per request, none across the antimeridian). The ids are in `MAPBOX_CATEGORY`; `restaurant` and `lodging` are confirmed in Mapbox's docs, `tourist_attraction` and `entertainment` still need checking with `/list/category`. Tapping one, or a Mapbox search result, calls `lookup` first: a place already on Yuji opens its own sheet, a new one opens a sheet that stores nothing.
+- **Log a visit** opens the composer with the place picked (`place` route param, `lib/composer-place.ts`). A new Mapbox place is only resolved (`POST /api/locations/resolve`, with its category from Mapbox's `poi_category_ids`) when the post is submitted, so backing out leaves no row. A dropped pin has no Log a visit, since a pin belongs to its one post.
+- **The Around card** names the visible place pins' most common city, or "Around here", and counts `totals`: "15 travel logs from friends", or with a category, "3 food places from friends".
+- **Location.** The map starts on the user's location, or the whole world without it. Near me recenters; with location off it's the system alert (Not now, Open Settings), and a failed fix is an info toast.
 
 ## Seed data
 
@@ -122,5 +137,5 @@ Both lists use the [API-2 cursor helper](api-conventions.md#cursor-based-paginat
 ## Follow-ups
 
 - The audience and category rules are in `mvp-decisions.md` as proposed; the team still needs to confirm them.
-- The app's mapping from Mapbox POI categories to the four is MAP-3's (#47).
+- The app maps Mapbox POI categories to the four in `categoryFromMapbox` (`lib/map/live-map.ts`).
 - The pins query counts posts for every place in view before clustering. That's fine at thousands of places per city. At much larger scale, the totals could move to a materialized table per place.

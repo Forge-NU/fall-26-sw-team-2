@@ -7,6 +7,7 @@ import { Chip, GlassChip, MenuButton } from '@/components/ui/chip';
 import { DateField } from '@/components/ui/date-field';
 import { LoadError } from '@/components/ui/load-error';
 import { Material } from '@/components/ui/material';
+import { MenuPopover } from '@/components/ui/menu-popover';
 import { PlaceSave } from '@/components/ui/place-save';
 import { IconButton } from '@/components/ui/icon-button';
 import { Pill } from '@/components/ui/pill';
@@ -42,6 +43,7 @@ export function PrimitivesPreview() {
   const [side, setSide] = useState<'posts' | 'bucket'>('posts');
   const [scope, setScope] = useState<'all' | 'people' | 'places' | 'trips' | 'posts'>('all');
   const [saved, setSaved] = useState(false);
+  const [menuValue, setMenuValue] = useState<'me' | 'friends' | 'everyone'>('friends');
 
   return (
     <View style={styles.section}>
@@ -138,6 +140,18 @@ export function PrimitivesPreview() {
         <AppText variant="headline">Time Out Market</AppText>
         <PlaceSave saved={saved} placeName="Time Out Market" onPress={() => setSaved(!saved)} />
       </View>
+
+      <AppText variant="title">Menu popover</AppText>
+      <MenuPopover
+        accessibilityLabel="Whose places"
+        options={[
+          { value: 'me', label: 'Me' },
+          { value: 'friends', label: 'Friends' },
+          { value: 'everyone', label: 'Global' },
+        ]}
+        value={menuValue}
+        onSelect={setMenuValue}
+      />
 
       <AppText variant="title">Nav headers</AppText>
       <View style={styles.full}>

@@ -1,3 +1,5 @@
+import type { LocationCategory, LocationPeopleSort, MapAudience, MapBounds } from 'shared-types';
+
 // React Query keys, so screens that change a trip or a follow know what to refresh
 export const queryKeys = {
   trip: (id: string) => ['trips', id] as const,
@@ -24,6 +26,18 @@ export const queryKeys = {
   // and previews (useFollow).
   searchPeople: ['search', 'people'] as const,
   searchPreview: ['search', 'all'] as const,
+  // The map (MAP-3 #47): pins for a rounded viewport and filters, Mapbox's
+  // places of a category in view, and a place's sheet for the filters it was
+  // opened with
+  mapPins: (bounds: MapBounds | null, audience: MapAudience, category: LocationCategory | null) =>
+    ['map', 'pins', bounds, audience, category] as const,
+  mapboxCategory: (bounds: MapBounds | null, category: LocationCategory | null) =>
+    ['map', 'mapbox', bounds, category] as const,
+  location: (id: string, audience: MapAudience) => ['locations', id, audience, 'detail'] as const,
+  locationPhotos: (id: string, audience: MapAudience) => ['locations', id, audience, 'photos'] as const,
+  locationPeople: (id: string, audience: MapAudience, sort: LocationPeopleSort) =>
+    ['locations', id, audience, 'people', sort] as const,
+  mapboxLookup: (mapboxId: string, audience: MapAudience) => ['locations', 'lookup', mapboxId, audience] as const,
   search: (tab: 'all' | 'people' | 'places' | 'trips' | 'posts', q: string, filters: string) =>
     ['search', tab, q, filters] as const,
 };

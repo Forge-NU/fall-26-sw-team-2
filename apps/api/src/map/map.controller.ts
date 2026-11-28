@@ -13,6 +13,7 @@ import {
   LocationFilterQueryDto,
   LocationListQueryDto,
   LocationLookupQueryDto,
+  LocationPeopleQueryDto,
   MapPinsQueryDto,
 } from './dto/map-query.dto';
 
@@ -62,5 +63,24 @@ export class MapController {
     @Query() query: LocationListQueryDto,
   ) {
     return this.mapService.listTrips(userId, id, query);
+  }
+
+  // The place sheet's photos and people (MAP-3 #47)
+  @Get('locations/:id/photos')
+  photos(
+    @CurrentUser() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: LocationFilterQueryDto,
+  ) {
+    return this.mapService.photos(userId, id, query);
+  }
+
+  @Get('locations/:id/people')
+  people(
+    @CurrentUser() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: LocationPeopleQueryDto,
+  ) {
+    return this.mapService.people(userId, id, query);
   }
 }

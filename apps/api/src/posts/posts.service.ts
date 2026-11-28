@@ -464,6 +464,27 @@ export class PostsService {
     };
   }
 
+  // A place's most-saved posts, for the place sheet's photos (MAP-3 #47).
+  // Not paginated: the sheet only shows the first few.
+  async topForLocation(
+    viewerId: string,
+    locationId: string,
+    tripWhere: Prisma.TripWhereInput,
+    limit: number,
+  ): Promise<PostResponse[]> {
+    const posts = await this.prisma.post.findMany({
+      where: { locationId, trip: tripWhere },
+      orderBy: [
+        { saves: { _count: 'desc' } },
+        { createdAt: 'desc' },
+        { id: 'desc' },
+      ],
+      include: postInclude(viewerId),
+      take: limit,
+    });
+    return Promise.all(posts.map((post) => this.toResponse(viewerId, post)));
+  }
+
   // The posts in the Saved tab, most recently saved first. Only ever the
   // current user's own saves.
   async listSaved(

@@ -12,6 +12,7 @@ const Icons = {
   'arrow-right': { glyph: 'arrow-forward' },
   // Ionicons has no plain diagonal arrow, so the forward arrow is turned 45°.
   'arrow-up-right': { glyph: 'arrow-forward', rotate: '-45deg' },
+  bed: { glyph: 'bed-outline' },
   'badge-check': { glyph: 'checkmark-circle-outline' },
   bell: { glyph: 'notifications-outline' },
   bookmark: { glyph: 'bookmark-outline' },
@@ -23,6 +24,7 @@ const Icons = {
   'chevron-down': { glyph: 'chevron-down' },
   'chevron-left': { glyph: 'chevron-back' },
   'chevron-right': { glyph: 'chevron-forward' },
+  'chevron-up': { glyph: 'chevron-up' },
   'circle-minus': { glyph: 'remove-circle-outline' },
   ellipsis: { glyph: 'ellipsis-horizontal' },
   heart: { glyph: 'heart-outline' },
@@ -53,6 +55,8 @@ const Icons = {
   trophy: { glyph: 'trophy-outline' },
   type: { glyph: 'text-outline' },
   'user-round': { glyph: 'person-outline' },
+  utensils: { glyph: 'restaurant-outline' },
+  users: { glyph: 'people-outline' },
   x: { glyph: 'close' },
 } satisfies Record<string, { glyph: IoniconName; rotate?: string }>;
 

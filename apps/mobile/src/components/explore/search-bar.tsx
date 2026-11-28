@@ -1,57 +1,55 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { colors, radius, shadow } from '@/components/explore/explore-theme';
+import { Icon } from '@/components/icon';
+import { Chip } from '@/components/ui/chip';
+import { MapTokens } from '@/constants/map-tokens';
+import { ShadowTokens } from '@/constants/shadow-tokens';
+import { Colors, Radii, Spacing, Typography } from '@/constants/theme';
 
 interface Props {
   value: string;
   onChangeText: (text: string) => void;
-  filtersHighlighted: boolean;
-  /** Whether a filters menu is open, for screen readers */
-  filtersExpanded: boolean;
-  filterCount?: number;
   onFocus?: () => void;
-  onPressFilters: () => void;
+  /**
+   * The search results' Filters button (#166). Hidden on the idle map, where
+   * the category chips under the bar do the filtering (MAP-3 #47).
+   */
+  filters?: { count: number; open: boolean; onPress: () => void };
 }
 
-export function SearchBar({
-  value,
-  onChangeText,
-  filtersHighlighted,
-  filtersExpanded,
-  onPressFilters,
-  filterCount = 0,
-  onFocus,
-}: Props) {
+/** The white search bar floating over the map */
+export function SearchBar({ value, onChangeText, onFocus, filters }: Props) {
   return (
     <View style={styles.bar}>
-      <MaterialCommunityIcons name="magnify" size={26} color={colors.coral} />
-      <TextInput
-        style={styles.input}
-        value={value}
-        onChangeText={onChangeText}
-        onFocus={onFocus}
-        placeholder="Search people, places, trips, posts"
-        // The API rejects longer queries (SRCH-3), so Retry could never succeed
-        maxLength={200}
-        placeholderTextColor={colors.textMuted}
-        returnKeyType="search"
-        autoCorrect={false}
-      />
-      {value.length > 0 && (
-        <Pressable onPress={() => onChangeText('')} hitSlop={10} accessibilityLabel="Clear search">
-          <MaterialCommunityIcons name="close-circle" size={18} color={colors.textFaint} />
-        </Pressable>
-      )}
-      <View style={styles.divider} />
-      <Pressable
-        onPress={onPressFilters}
-        style={[styles.filters, filtersHighlighted && styles.filtersOn]}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: filtersExpanded }}
-      >
-        <Text style={[styles.filtersText, filtersHighlighted && styles.filtersTextOn]}>{filterCount ? `Filters · ${filterCount}` : 'Filters'}</Text>
-      </Pressable>
+      <View style={styles.field}>
+        <Icon name="search" size={MapTokens.searchIconSize} color="neutral500" />
+        <TextInput
+          style={styles.input}
+          value={value}
+          onChangeText={onChangeText}
+          onFocus={onFocus}
+          placeholder="Search"
+          accessibilityLabel="Search people, places, trips and posts"
+          // The API rejects longer queries (SRCH-3), so Retry could never succeed
+          maxLength={200}
+          placeholderTextColor={Colors.light.textPlaceholder}
+          returnKeyType="search"
+          autoCorrect={false}
+        />
+        {value.length > 0 && (
+          <Pressable onPress={() => onChangeText('')} hitSlop={Spacing.twelve} accessibilityLabel="Clear search">
+            <Icon name="x" size={MapTokens.searchIconSize} color="neutral500" />
+          </Pressable>
+        )}
+      </View>
+      {filters ? (
+        <Chip
+          label={filters.count ? `Filters · ${filters.count}` : 'Filters'}
+          selected={filters.open || filters.count > 0}
+          accessibilityState={{ expanded: filters.open }}
+          onPress={filters.onPress}
+        />
+      ) : null}
     </View>
   );
 }
@@ -60,24 +58,18 @@ const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 56,
-    paddingLeft: 16,
-    paddingRight: 6,
-    gap: 10,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-    ...shadow,
+    height: MapTokens.searchBarHeight,
+    paddingRight: Spacing.two,
+    borderRadius: Radii.lg,
+    backgroundColor: Colors.light.background,
+    ...ShadowTokens.floating,
   },
-  input: { flex: 1, fontSize: 16, color: colors.text, paddingVertical: 0 },
-  divider: { width: 1, height: 28, backgroundColor: colors.line },
-  filters: {
-    height: 44,
-    paddingHorizontal: 16,
-    justifyContent: 'center',
-    borderRadius: radius.md,
-    backgroundColor: colors.sage,
+  field: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.twelve,
   },
-  filtersOn: { backgroundColor: colors.forest },
-  filtersText: { fontSize: 15, fontWeight: '700', color: colors.forest },
-  filtersTextOn: { color: '#FFFFFF' },
+  input: { flex: 1, ...Typography.subhead, color: Colors.light.text, paddingVertical: 0 },
 });
