@@ -14,7 +14,7 @@ import {
 } from '../common/pagination';
 import { toUserSummary, userSummarySelect } from '../common/user-summary';
 import { StorageService } from '../storage/storage.service';
-import { canViewTrip } from '../trips/trip-rules';
+import { assertCanEngage, viewerMembership } from '../trips/trip-rules';
 import type { CommentResponse, PaginatedResponse } from 'shared-types';
 import { CreateCommentDto } from './dto/create-comment.dto';
 
@@ -39,9 +39,18 @@ const COMMENTS = keyset<
   { field: 'id', direction: 'asc', type: 'uuid' },
 ]);
 
-const tripVisibilitySelect = {
-  trip: { select: { ownerId: true, status: true } },
-} as const;
+// Who can see the post's trip, and whether the viewer is on it
+function tripAccessSelect(viewerId: string) {
+  return {
+    trip: {
+      select: {
+        ownerId: true,
+        status: true,
+        members: viewerMembership(viewerId),
+      },
+    },
+  } as const;
+}
 
 @Injectable()
 export class CommentsService {
@@ -185,31 +194,32 @@ export class CommentsService {
     await this.prisma.comment.deleteMany({ where: { id: commentId } });
   }
 
-  // A comment on a post you can't see is a 404, so drafts don't leak
+  // A comment on a post you can't see is a 404, so drafts don't leak.
+  // Comments on a draft are closed even to its collaborators (403).
   private async getVisibleComment(viewerId: string, commentId: string) {
     const comment = await this.prisma.comment.findUnique({
       where: { id: commentId },
       select: {
         authorId: true,
         parentCommentId: true,
-        post: { select: tripVisibilitySelect },
+        post: { select: tripAccessSelect(viewerId) },
       },
     });
-    if (!comment || !canViewTrip(viewerId, comment.post.trip)) {
+    if (!comment) {
       throw new NotFoundException('Comment not found');
     }
+    assertCanEngage(viewerId, comment.post.trip, 'Comment');
     return comment;
   }
 
-  // A deleted post, or one you can't see, is a 404 "Post not found"
+  // A deleted post, or one you can't see, is a 404 "Post not found". A
+  // draft's collaborators get 403.
   private async assertCanViewPost(viewerId: string, postId: string) {
     const post = await this.prisma.post.findUnique({
       where: { id: postId },
-      select: tripVisibilitySelect,
+      select: tripAccessSelect(viewerId),
     });
-    if (!post || !canViewTrip(viewerId, post.trip)) {
-      throw new NotFoundException('Post not found');
-    }
+    assertCanEngage(viewerId, post?.trip, 'Post');
   }
 
   private async toResponse(

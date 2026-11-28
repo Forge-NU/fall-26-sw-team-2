@@ -22,14 +22,14 @@ export type TripMemberResponse = UserSummary & {
   joinedAt: string;
 };
 
-/** GET /api/trips/:id/members: the owner first, then collaborators by joinedAt. Members only. */
+/** GET /api/trips/:id/members: the owner first, then collaborators by joinedAt. Members only; anyone else gets 404. */
 export type TripMembersResponse = {
   items: TripMemberResponse[];
 };
 
 /**
  * One row of GET /api/me/trips/planning (paginated): trips you own or joined,
- * by startDate, soonest first. Drafts and published trips both appear.
+ * newest startDate first. Drafts and published trips both appear.
  */
 export type PlanningTripResponse = TripResponse & {
   myRole: TripRole;

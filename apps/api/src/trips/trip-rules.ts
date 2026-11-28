@@ -1,4 +1,8 @@
-import { BadRequestException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma, Trip } from '../generated/prisma/client';
 import { daysBetween, parseDateOnly, todayUtc } from '../common/dates';
 import type { TripRole } from 'shared-types';
@@ -6,16 +10,86 @@ import type { TripRole } from 'shared-types';
 // Shared trip rules from DOC-1 (#33). Feed, map, search, profiles and stories
 // should use these instead of rewriting them.
 
-// A trip can be seen by everyone once it's published, and by its owner always.
+// Visibility has two levels (#129 DOC-3, #133 COLLAB-2):
+//
+// - Seeing a trip: everyone once it's published, and its members (the owner
+//   and collaborators) always. The trip page uses this: the trip, its posts
+//   and its stories.
+// - Published or own: everyone once it's published, and its owner always.
+//   Likes, comments and saves use this, so they stay closed on a draft even
+//   to collaborators. So do search, the map and the feed, which never show
+//   someone else's draft.
+
+// Select this on a trip (as `members`) so canViewTrip and roleOnTrip can tell
+// whether the viewer is on it without another query. At most one row.
+export function viewerMembership(viewerId: string) {
+  return {
+    where: { userId: viewerId },
+    select: { userId: true },
+  } satisfies Prisma.Trip$membersArgs;
+}
+
+export type TripAccess = Pick<Trip, 'ownerId' | 'status'> & {
+  // From viewerMembership(viewerId)
+  members: { userId: string }[];
+};
+
 export function visibleTripWhere(viewerId: string): Prisma.TripWhereInput {
+  return {
+    OR: [
+      { status: 'published' },
+      { ownerId: viewerId },
+      { members: { some: { userId: viewerId } } },
+    ],
+  };
+}
+
+export function canViewTrip(viewerId: string, trip: TripAccess): boolean {
+  return trip.status === 'published' || roleOnTrip(viewerId, trip) !== null;
+}
+
+// tripRole for a trip that's already loaded with viewerMembership
+export function roleOnTrip(
+  viewerId: string,
+  trip: Pick<TripAccess, 'ownerId' | 'members'>,
+): TripRole | null {
+  if (trip.ownerId === viewerId) return 'owner';
+  return trip.members.some((m) => m.userId === viewerId)
+    ? 'collaborator'
+    : null;
+}
+
+export function publishedOrOwnTripWhere(
+  viewerId: string,
+): Prisma.TripWhereInput {
   return { OR: [{ status: 'published' }, { ownerId: viewerId }] };
 }
 
-export function canViewTrip(
+export function isPublishedOrOwnTrip(
   viewerId: string,
   trip: Pick<Trip, 'ownerId' | 'status'>,
 ): boolean {
   return trip.status === 'published' || trip.ownerId === viewerId;
+}
+
+/**
+ * For likes, comments and saves. A trip the viewer can't see is a 404, so
+ * drafts don't leak. A draft they're a collaborator on is a 403: they can see
+ * it, but likes, comments and saves only open once it's published.
+ */
+export function assertCanEngage(
+  viewerId: string,
+  trip: TripAccess | null | undefined,
+  kind: 'Trip' | 'Post' | 'Comment',
+): asserts trip is TripAccess {
+  if (!trip || !canViewTrip(viewerId, trip)) {
+    throw new NotFoundException(`${kind} not found`);
+  }
+  if (!isPublishedOrOwnTrip(viewerId, trip)) {
+    throw new ForbiddenException(
+      'Likes, comments and saves open once the trip is published',
+    );
+  }
 }
 
 // A trip is active when it's a draft and today is within its dates, inclusive.
@@ -81,10 +155,8 @@ export async function tripRole(
     where: { id: tripId },
     select: {
       ownerId: true,
-      members: { where: { userId: viewerId }, select: { userId: true } },
+      members: viewerMembership(viewerId),
     },
   });
-  if (!trip) return null;
-  if (trip.ownerId === viewerId) return 'owner';
-  return trip.members.length > 0 ? 'collaborator' : null;
+  return trip ? roleOnTrip(viewerId, trip) : null;
 }

@@ -9,7 +9,7 @@ import {
 } from '../common/pagination';
 import { toUserSummary, userSummarySelect } from '../common/user-summary';
 import { StorageService } from '../storage/storage.service';
-import { canViewTrip } from '../trips/trip-rules';
+import { assertCanEngage, viewerMembership } from '../trips/trip-rules';
 import type {
   LikeStatusResponse,
   PaginatedResponse,
@@ -116,14 +116,21 @@ export class LikesService {
     return { liked, likeCount };
   }
 
-  // A post you can't see is a 404, same as GET /api/posts/:id
+  // A post you can't see is a 404, same as GET /api/posts/:id. Likes on a
+  // draft are closed even to its collaborators (403).
   private async assertCanViewPost(viewerId: string, postId: string) {
     const post = await this.prisma.post.findUnique({
       where: { id: postId },
-      select: { trip: { select: { ownerId: true, status: true } } },
+      select: {
+        trip: {
+          select: {
+            ownerId: true,
+            status: true,
+            members: viewerMembership(viewerId),
+          },
+        },
+      },
     });
-    if (!post || !canViewTrip(viewerId, post.trip)) {
-      throw new NotFoundException('Post not found');
-    }
+    assertCanEngage(viewerId, post?.trip, 'Post');
   }
 }

@@ -23,8 +23,9 @@ export type TripResponse = {
   savedByMe: boolean;
   /**
    * The viewer's role on a shared trip (#131 COLLAB-1): 'owner',
-   * 'collaborator', or null for everyone else. Endpoints that don't look it up
-   * leave it out.
+   * 'collaborator', or null for everyone else. Set on every trip response
+   * since #133 COLLAB-2. Optional so other shapes that embed a trip don't
+   * have to send it.
    */
   myRole?: TripRole | null;
   createdAt: string;
