@@ -33,7 +33,8 @@ type ScreenState = (typeof SCREEN_STATES)[number];
 // Components preview: Screen, ScreenHeader, Pill, DateField, Toggle, TabBar
 // and StarRating, plus the redesign kit: the text styles, Button types and
 // sizes, toasts, LoadError and the system alert from confirmAction. REB-3 adds
-// the pill segmented control, text field states, Message and the app icon.
+// the pill segmented control, text field states, Message, the app icon and the
+// badge LoadError.
 export function PrimitivesPreview() {
   const { showToast } = useToast();
   const [screenState, setScreenState] = useState<ScreenState>('content');
@@ -95,6 +96,7 @@ export function PrimitivesPreview() {
 
       <AppText variant="title">Load error</AppText>
       <LoadError what="this trip" onRetry={() => showToast({ message: 'Trying again' })} />
+      <LoadError variant="badge" what="your profile" onRetry={() => showToast({ message: 'Trying again' })} />
 
       <AppText variant="title">Chips</AppText>
       <View style={styles.row}>

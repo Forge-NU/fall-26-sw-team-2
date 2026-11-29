@@ -28,7 +28,7 @@ export function AuthLayout({ title, subtitle, onBack, form, actions }: AuthLayou
       header={onBack ? (
         // Pulled up so the app icon sits 4 under the nav bar, as in the frames
         <View style={styles.navHeader}>
-          <ScreenHeader left={{ icon: 'chevron-left', label: 'Back', onPress: onBack }} />
+          <ScreenHeader left={{ icon: 'chevron-left', label: 'Back', onPress: onBack, color: 'neutral500' }} />
         </View>
       ) : undefined}>
       <View style={[styles.body, !onBack && styles.noHeader]}>

@@ -67,7 +67,7 @@ export default function OnboardingScreen({
     return (
       <Screen>
         <View style={styles.center}>
-          <LoadError what="your profile" onRetry={onRetry} />
+          <LoadError variant="badge" what="your profile" onRetry={onRetry} />
           {signOutLink}
         </View>
       </Screen>
