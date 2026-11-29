@@ -5,7 +5,7 @@ import { FlatList, StyleSheet, View } from 'react-native';
 import type { PostResponse, TripResponse } from 'shared-types';
 
 import { listSavedPosts, listSavedTrips } from '@/api/engagement';
-import { postStats, tripStats } from '@/components/content/engagement-stats';
+import { postStats } from '@/components/content/engagement-stats';
 import { ListEmpty, ListFooter } from '@/components/content/list-states';
 import { PostCard } from '@/components/content/post-card';
 import { TripCard } from '@/components/content/trip-card';
@@ -84,7 +84,6 @@ function SavedTrips() {
       renderItem={({ item }) => (
         <TripCard
           trip={item}
-          stats={tripStats(item)}
           onPress={() => router.push({ pathname: '/trips/[id]', params: { id: item.id } })}
         />
       )}

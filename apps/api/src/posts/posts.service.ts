@@ -29,7 +29,14 @@ import { assertCanAttachLocation } from '../locations/custom-locations';
 import { CreatePostDto } from './dto/create-post.dto';
 import { MediaItemDto } from './dto/media-item.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
-import type { PaginatedResponse, PostResponse } from 'shared-types';
+import type {
+  FeedWheelPost,
+  PaginatedResponse,
+  PostResponse,
+} from 'shared-types';
+
+// The most posts in a feed card's wheel (#26 FEED-1, redesign)
+export const WHEEL_POSTS = 5;
 
 // `viewerId` is who's reading, for likedByMe, savedByMe and whether they're
 // on the trip. Each of those relations has at most one row for them (it's the
@@ -389,6 +396,91 @@ export class PostsService {
       ),
       nextCursor: page.nextCursor,
     };
+  }
+
+  // The posts in each feed card's wheel (#26 FEED-1, redesign; the idea of
+  // loading every card's posts at once is from #59's listForTrips): the
+  // trip's first WHEEL_POSTS posts with a photo, in trip order, each with its
+  // first photo and place name. Keyed by trip id; a trip with no photo posts
+  // isn't a key. One query for any number of trips. Posts in someone else's
+  // draft are left out, like the feed's trips (findManyForViewer), even one
+  // the viewer collaborates on.
+  async listWheelPostsForTrips(
+    viewerId: string,
+    tripIds: readonly string[],
+  ): Promise<Map<string, FeedWheelPost[]>> {
+    const byTrip = new Map<string, FeedWheelPost[]>();
+    if (tripIds.length === 0) return byTrip;
+
+    const rows = await this.prisma.$queryRaw<
+      {
+        id: string;
+        trip_id: string;
+        visited_on: Date;
+        place_name: string | null;
+        s3_key: string;
+      }[]
+    >`
+      SELECT id, trip_id, visited_on, place_name, s3_key
+      FROM (
+        SELECT
+          p.id, p.trip_id, p.visited_on,
+          COALESCE(l.name, p.custom_location_name) AS place_name,
+          photo.s3_key,
+          row_number() OVER (
+            PARTITION BY p.trip_id ORDER BY p.visited_on, p.created_at, p.id
+          ) AS n
+        FROM posts p
+        JOIN trips t ON t.id = p.trip_id
+        JOIN LATERAL (
+          SELECT s3_key FROM post_media
+          WHERE post_id = p.id AND media_type = 'image'
+          ORDER BY position
+          LIMIT 1
+        ) photo ON true
+        LEFT JOIN locations l ON l.id = p.location_id
+        WHERE p.trip_id = ANY(${[...tripIds]}::uuid[])
+          AND (t.status = 'published' OR t.owner_id = ${viewerId})
+      ) ranked
+      WHERE n <= ${WHEEL_POSTS}
+      ORDER BY trip_id, n
+    `;
+
+    const posts = await Promise.all(
+      rows.map(async (row) => ({
+        tripId: row.trip_id,
+        post: {
+          id: row.id,
+          photoUrl: await this.storage.getReadUrl(row.s3_key),
+          placeName: row.place_name,
+          visitedOn: formatDateOnly(row.visited_on),
+        },
+      })),
+    );
+    for (const { tripId, post } of posts) {
+      const list = byTrip.get(tripId);
+      if (list) list.push(post);
+      else byTrip.set(tripId, [post]);
+    }
+    return byTrip;
+  }
+
+  // Every like on each trip's posts, summed per trip, for the feed card's
+  // heart (#26 FEED-1, redesign). Trips with no likes aren't keys.
+  async countLikesForTrips(
+    tripIds: readonly string[],
+  ): Promise<Map<string, number>> {
+    if (tripIds.length === 0) return new Map();
+    const rows = await this.prisma.$queryRaw<
+      { trip_id: string; likes: number }[]
+    >`
+      SELECT p.trip_id, count(*)::int AS likes
+      FROM post_likes pl
+      JOIN posts p ON p.id = pl.post_id
+      WHERE p.trip_id = ANY(${[...tripIds]}::uuid[])
+      GROUP BY p.trip_id
+    `;
+    return new Map(rows.map((row) => [row.trip_id, row.likes]));
   }
 
   // A user's posts for the Posts tab on their profile, newest first. Same

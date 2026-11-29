@@ -12,7 +12,7 @@ Import components from `@/components/content/<file-name>`.
 
 | Component | Main props / usage |
 | --- | --- |
-| `TripCard` | `trip`, optional `posts` or `dayPreviews`; featured day with scrollable day thumbnails. Supports draft/published status, and `onPress`, `onDayPress(visitedOn)` and `onShare` callbacks. |
+| `TripCard` | `trip`, optional `likeCount` and `wheelPosts` (from the feed, `FeedItem`). Redesigned in #27 FEED-2 ("Trip card / Full" in the v2 wireframes): author and time, the big photo with title and dates, a snapping wheel of posts (`trip-wheel.tsx`) with the middle post's place, then likes (not tappable), save and share. Callbacks: `onPress` (the photo), `onPostPress(post)` (a wheel post), `onUserPress` and `onShare`. Without `wheelPosts` or `likeCount` those parts are hidden. `TripCardSkeleton` is its loading shape. |
 | `PostCard` | `post`, optional `stats`, `onPress`, `onUserPress` and `onShare`. Shows photos, location, rating, caption and date. |
 | `MediaCarousel` | `items`: image media. Supports swiping, arrows, page count and empty/failed-image fallbacks. Single photos hide paging controls. |
 | `UserRow` | `user`, optional `subtitle`, `verified`, `onPress` and button `action`. |
@@ -22,7 +22,7 @@ Import components from `@/components/content/<file-name>`.
 import { TripCard } from '@/components/content/trip-card';
 import { PostCard } from '@/components/content/post-card';
 
-<TripCard trip={trip} posts={posts} onPress={openTrip} />
+<TripCard trip={item.trip} likeCount={item.likeCount} wheelPosts={item.wheelPosts} onPress={openTrip} />
 <PostCard post={post} stats={stats} onPress={openPost} onShare={sharePost} />
 ```
 

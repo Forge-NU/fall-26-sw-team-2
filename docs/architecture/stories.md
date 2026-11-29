@@ -208,6 +208,6 @@ Running hourly means a non-kept story's object can outlive the story by up to an
 
 ## Not in the MVP
 
-- Video stories, and tracking who viewed a story
+- Video stories, and tracking who viewed a story. The stories bar's seen (grey) rings (#27 FEED-2) are remembered on the device only (`lib/story-seen.ts`), so a story opened on another phone still shows as unseen.
 - Music on stories (shown in the wireframe, planned for later)
 - Checking that an uploaded object exists, and sweeping uploads that never became a story (#38)

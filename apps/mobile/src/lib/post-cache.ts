@@ -26,6 +26,8 @@ export function storeEditedPost(post: PostResponse) {
   }
   // A new location or rating moves the place's average on the trip's other posts
   void queryClient.invalidateQueries({ queryKey: queryKeys.tripPosts(post.tripId) });
+  // A feed card's wheel shows the post's photo and place (#27 FEED-2)
+  void queryClient.invalidateQueries({ queryKey: queryKeys.feeds });
 }
 
 /** Drops a deleted post from every list, then refreshes what counts or covers it. */
@@ -45,4 +47,6 @@ export function forgetDeletedPost(post: Pick<PostResponse, 'id' | 'tripId' | 'au
   void queryClient.invalidateQueries({ queryKey: queryKeys.userTrips(post.author.id) });
   void queryClient.invalidateQueries({ queryKey: queryKeys.userPosts(post.author.id) });
   void queryClient.invalidateQueries({ queryKey: queryKeys.activeTrips });
+  // A feed card's wheel and heart come from the trip's posts (#27 FEED-2)
+  void queryClient.invalidateQueries({ queryKey: queryKeys.feeds });
 }
