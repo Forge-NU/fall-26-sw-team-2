@@ -1,5 +1,5 @@
-import { useMutation } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { useIsMutating, useMutation } from '@tanstack/react-query';
+import { Stack, router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { getErrorMessage } from '@/api/client';
@@ -12,11 +12,23 @@ import { confirmAction } from '@/lib/confirm';
 import { useSignOut } from '@/lib/current-user';
 import { showToast } from '@/lib/toast';
 
+// Shared so a Settings screen opened again mid-delete still sees it running
+const DeleteAccountKey = ['me', 'delete'];
+
 /** Settings (PROF-09a): your account, Sign out and Delete account. */
 export function SettingsView() {
   const signOut = useSignOut();
 
+  const signingOut = useMutation({
+    // This screen shows its own toasts
+    meta: { toast: false },
+    mutationFn: signOut,
+    // On failure AuthGate reloads the profile and you stay signed in
+    onError: () => showToast({ message: "Couldn't sign out. Try again.", variant: 'error' }),
+  });
+
   const deleteAccount = useMutation({
+    mutationKey: DeleteAccountKey,
     // This screen shows its own toasts
     meta: { toast: false },
     mutationFn: deleteMe,
@@ -35,8 +47,9 @@ export function SettingsView() {
       });
     },
   });
-  // Nothing else may run while the account is being deleted
-  const deleting = deleteAccount.isPending;
+  // Nothing else may run, and you can't leave, while the account is being deleted
+  const deleting = useIsMutating({ mutationKey: DeleteAccountKey }) > 0;
+  const busy = deleting || signingOut.isPending;
 
   function back() {
     if (router.canGoBack()) router.back();
@@ -49,7 +62,7 @@ export function SettingsView() {
       message: "You'll need to sign in again to see your trips and posts.",
       confirmLabel: 'Sign out',
       destructive: true,
-      onConfirm: () => void signOut(),
+      onConfirm: () => signingOut.mutate(),
     });
   }
 
@@ -68,20 +81,35 @@ export function SettingsView() {
   return (
     <Screen
       scroll
+      // Settings sits under the native tab bar, so the last row has to clear it
+      contentInsetAdjustmentBehavior="automatic"
       edges={['top']}
-      header={<ScreenHeader title="Settings" left={{ icon: 'chevron-left', label: 'Back', onPress: back }} />}>
+      header={
+        <ScreenHeader
+          title="Settings"
+          left={{ icon: 'chevron-left', label: 'Back', onPress: back, disabled: deleting }}
+        />
+      }>
+      <Stack.Screen options={{ gestureEnabled: !deleting }} />
       <View style={styles.sections}>
         <SettingsSection title="Account">
           {/* REB-11 (#168) turns this route into the Edit profile sheet; the link stays the same */}
           <SettingsRow
             icon="edit"
             label="Edit profile"
-            disabled={deleting}
+            disabled={busy}
             onPress={() => router.push('/profile/edit')}
           />
         </SettingsSection>
         <SettingsSection>
-          <SettingsRow icon="log-out" label="Sign out" chevron={false} disabled={deleting} onPress={confirmSignOut} />
+          <SettingsRow
+            icon="log-out"
+            label="Sign out"
+            chevron={false}
+            disabled={deleting}
+            busy={signingOut.isPending}
+            onPress={confirmSignOut}
+          />
         </SettingsSection>
         <SettingsSection>
           <SettingsRow
@@ -89,6 +117,7 @@ export function SettingsView() {
             label="Delete account"
             tone="destructive"
             chevron={false}
+            disabled={signingOut.isPending}
             busy={deleting}
             onPress={confirmDelete}
           />

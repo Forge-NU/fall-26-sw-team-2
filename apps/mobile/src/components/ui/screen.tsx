@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View, type ScrollViewProps } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { EmptyState, type EmptyStateProps } from '@/components/ui/empty-state';
@@ -13,6 +13,9 @@ export type ScreenProps = {
   header?: ReactNode;
   // Wrap the content in a ScrollView. Leave off for screens with their own FlatList.
   scroll?: boolean;
+  // With `scroll`: "automatic" on screens under the native tab bar, so the
+  // content clears it (see BottomTabInset in constants/theme.ts)
+  contentInsetAdjustmentBehavior?: ScrollViewProps['contentInsetAdjustmentBehavior'];
   edges?: Edge[];
   // Turn off the 16px side gutters for screens whose rows run edge to edge,
   // like the feed's tab bar and stories bar. Those rows pad themselves.
@@ -40,6 +43,7 @@ export function Screen({
   children,
   header,
   scroll = false,
+  contentInsetAdjustmentBehavior,
   edges = ['top', 'bottom'],
   gutters = true,
   loading = false,
@@ -83,6 +87,7 @@ export function Screen({
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
+        contentInsetAdjustmentBehavior={contentInsetAdjustmentBehavior}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}>
         {children}

@@ -11,6 +11,7 @@ export type HeaderAction = {
   icon: IconName;
   label: string;
   onPress: () => void;
+  disabled?: boolean;
 };
 
 export type ScreenHeaderProps = {
@@ -44,7 +45,14 @@ export function ScreenHeader({ title, left, right, largeTitle = false, hideTitle
   return (
     <View style={styles.row}>
       <View style={styles.side}>
-        {left ? <IconButton icon={left.icon} accessibilityLabel={left.label} onPress={left.onPress} /> : null}
+        {left ? (
+          <IconButton
+            icon={left.icon}
+            accessibilityLabel={left.label}
+            onPress={left.onPress}
+            disabled={left.disabled}
+          />
+        ) : null}
       </View>
       <AppText variant="headline" numberOfLines={1} accessibilityRole="header" style={styles.title}>
         {hideTitle ? '' : title}
