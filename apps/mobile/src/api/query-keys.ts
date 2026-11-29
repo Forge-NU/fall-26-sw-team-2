@@ -40,15 +40,15 @@ export const queryKeys = {
   searchPreview: ['search', 'all'] as const,
   // The map (MAP-3 #47): pins for a rounded viewport and filters, Mapbox's
   // places of a category in view, and a place's sheet for the filters it was
-  // opened with
-  mapPins: (bounds: MapBounds | null, audience: MapAudience, category: LocationCategory | null) =>
-    ['map', 'pins', bounds, audience, category] as const,
+  // opened with. `scope` is mapScope(filters): an audience, or one traveler.
+  mapPins: (bounds: MapBounds | null, scope: string, category: LocationCategory | null) =>
+    ['map', 'pins', bounds, scope, category] as const,
   mapboxCategory: (bounds: MapBounds | null, category: LocationCategory | null) =>
     ['map', 'mapbox', bounds, category] as const,
-  location: (id: string, audience: MapAudience) => ['locations', id, audience, 'detail'] as const,
-  locationPhotos: (id: string, audience: MapAudience) => ['locations', id, audience, 'photos'] as const,
-  locationPeople: (id: string, audience: MapAudience, sort: LocationPeopleSort) =>
-    ['locations', id, audience, 'people', sort] as const,
+  location: (id: string, scope: string) => ['locations', id, scope, 'detail'] as const,
+  locationPhotos: (id: string, scope: string) => ['locations', id, scope, 'photos'] as const,
+  locationPeople: (id: string, scope: string, sort: LocationPeopleSort) =>
+    ['locations', id, scope, 'people', sort] as const,
   mapboxLookup: (mapboxId: string, audience: MapAudience) => ['locations', 'lookup', mapboxId, audience] as const,
   search: (tab: 'all' | 'people' | 'places' | 'trips' | 'posts', q: string, filters: string) =>
     ['search', tab, q, filters] as const,

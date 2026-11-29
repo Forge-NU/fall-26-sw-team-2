@@ -4,6 +4,7 @@ import type { LocationCategory, MapPlacePin } from 'shared-types';
 
 import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/ui/app-text';
+import { Avatar } from '@/components/ui/avatar';
 import { MapTokens } from '@/constants/map-tokens';
 import { ShadowTokens } from '@/constants/shadow-tokens';
 import { Colors, Radii, Spacing } from '@/constants/theme';
@@ -21,11 +22,19 @@ interface AroundProps {
   subtitle: string;
   /** The top places in view, best rated first */
   places: MapPlacePin[];
+  /** When nothing is in view. Defaults to suggesting Global. */
+  emptyText?: string;
   onSelect: (pin: MapPlacePin) => void;
 }
 
 /** "Around Lisbon" card at the bottom of the idle map. Expands to the top places in view. */
-export function AroundCard({ title, subtitle, places, onSelect }: AroundProps) {
+export function AroundCard({
+  title,
+  subtitle,
+  places,
+  emptyText = 'Nothing logged here yet. Try Global or zoom out.',
+  onSelect,
+}: AroundProps) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -52,7 +61,7 @@ export function AroundCard({ title, subtitle, places, onSelect }: AroundProps) {
         <View style={styles.list}>
           {places.length === 0 ? (
             <AppText variant="subhead" color="textSecondary" style={styles.empty}>
-              Nothing logged here yet. Try Global or zoom out.
+              {emptyText}
             </AppText>
           ) : (
             places.map((pin, index) => (
@@ -86,7 +95,81 @@ export function AroundCard({ title, subtitle, places, onSelect }: AroundProps) {
   );
 }
 
+interface PersonChipProps {
+  label: string;
+  name: string;
+  avatarUrl: string | null;
+  onClear: () => void;
+}
+
+/** "Showing Maya’s places" at the top of one traveler's map (MAP-4 #95, frame 08a). Its ✕ clears the filter. */
+export function PersonFilterChip({ label, name, avatarUrl, onClear }: PersonChipProps) {
+  return (
+    <View style={styles.personChip}>
+      <Avatar name={name} uri={avatarUrl} size="chip" />
+      <AppText variant="label" numberOfLines={1} style={styles.personLabel}>
+        {label}
+      </AppText>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Show everyone’s places"
+        hitSlop={Spacing.twelve}
+        onPress={onClear}>
+        <Icon name="x" size={MapTokens.personChip.clear} color="neutral500" />
+      </Pressable>
+    </View>
+  );
+}
+
+/** For someone with no places on the map (MAP-4 #95, frame 08b), in place of the Around card */
+export function TravelerEmptyCard({ title, body }: { title: string; body: string }) {
+  return (
+    <View style={[styles.emptyCard, styles.floatingCard]}>
+      <View style={styles.emptyBadge}>
+        <Icon name="map-pin" size={MapTokens.emptyGlyph} color="coral500" />
+      </View>
+      <View style={styles.emptyCopy}>
+        <AppText variant="title" accessibilityRole="header" style={styles.centerText}>
+          {title}
+        </AppText>
+        <AppText variant="subhead" color="textSecondary" style={styles.centerText}>
+          {body}
+        </AppText>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  personChip: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    height: MapTokens.personChip.height,
+    paddingLeft: Spacing.two,
+    paddingRight: Spacing.twelve,
+    borderRadius: Radii.full,
+    backgroundColor: Colors.light.background,
+    ...ShadowTokens.floating,
+  },
+  personLabel: { flexShrink: 1 },
+  floatingCard: {
+    borderRadius: Radii.lg,
+    backgroundColor: Colors.light.background,
+    ...ShadowTokens.floating,
+  },
+  emptyCard: { alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.four, paddingVertical: Spacing.five },
+  emptyBadge: {
+    width: MapTokens.emptyBadge,
+    height: MapTokens.emptyBadge,
+    borderRadius: Radii.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.light.accentSubtle,
+  },
+  emptyCopy: { alignSelf: 'stretch', gap: Spacing.two },
+  centerText: { textAlign: 'center' },
   card: {
     padding: Spacing.three,
     gap: Spacing.twelve,

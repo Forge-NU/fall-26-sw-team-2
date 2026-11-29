@@ -39,6 +39,11 @@ export const MapTokens = {
   closeGlyph: 18,
   ratingStar: 16,
   photo: { width: 120, height: 150 },
+  // One traveler's map (MAP-4 #95, frames 08a and 08b): the person chip and
+  // the empty card's icon badge
+  personChip: { height: 40, clear: 16 },
+  emptyBadge: 64,
+  emptyGlyph: 28,
   // Pins are drawn into a fixed frame, so their sizes are fixed too
   pin: {
     frameWidth: 150,

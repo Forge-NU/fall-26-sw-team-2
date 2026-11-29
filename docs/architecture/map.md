@@ -1,7 +1,7 @@
 # Map: Pins, Clusters and Location Pages
 
 Status: Built
-Issue: #46 (MAP-2); the app and the place sheet's photos and people are #47 (MAP-3)
+Issue: #46 (MAP-2); the app and the place sheet's photos and people are #47 (MAP-3); one traveler's map is #95 (MAP-4)
 Unblocks: #47 MAP-3 (live map), #95 MAP-4 (a traveler's map), #139 PLACE-2 (the map's Save button needs real location ids)
 
 ## Overview
@@ -129,6 +129,17 @@ Both take the [filters](#filters) and have the same `404`s as the detail.
 - **Log a visit** opens the composer with the place picked (`place` route param, `lib/composer-place.ts`). A new Mapbox place is only resolved (`POST /api/locations/resolve`, with its category from Mapbox's `poi_category_ids`) when the post is submitted, so backing out leaves no row. A dropped pin has no Log a visit, since a pin belongs to its one post.
 - **The Around card** names the visible place pins' most common city, or "Around here", and counts `totals`: "15 travel logs from friends", or with a category, "3 food places from friends".
 - **Location.** The map starts on the user's location, or the whole world without it. Near me recenters; with location off it's the system alert (Not now, Open Settings), and a failed fix is an info toast.
+
+## One traveler's map (MAP-4 #95)
+
+A profile's **Map** button (your own or someone else's) opens the Maps tab filtered to that person: `openTravelerMap` in `lib/map/traveler-map.ts` navigates to `/maps?traveler=<userId>&at=<tap time>`. `at` makes every tap a new request, so tapping Map again after clearing the filter applies it again.
+
+- **Filters.** Every request sends `userId` instead of `audience`, so the pins, the place sheet and the Around card's top places are all that person's. The API's rules decide drafts: someone else's never show, and your own do on your own map. The Friends ▾ chip is hidden, since audience doesn't apply to one person. Category chips still work.
+- **The person chip** ("Showing Maya's places", or "Showing your places") sits under the chips. Its ✕ clears the filter and puts back the audience you had.
+- **Zoom to fit.** `useTravelerPins` asks for the person's pins over the whole world once (`WORLD_BOUNDS`, no category). `pinsExtent` takes the box around their places, using a cluster's `bounds` when there are more than 300, and the map animates to `fitRegion` of it once per tap. Their places win over the user's location.
+- **Empty.** If that request has no places, the Around card is replaced by the empty card ("Maya hasn't posted any places yet"). The map zooms out to the world, and a location fix that comes later still centers on the user. A failed request toasts.
+- **The place sheet** adds "See everyone's posts here", which clears the filter and switches to Global so the same sheet shows everyone's posts.
+- **The Around card** counts their posts in view: "8 posts from Maya".
 
 ## Seed data
 
