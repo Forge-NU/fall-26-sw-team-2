@@ -17,6 +17,15 @@ export const queryKeys = {
   followList: (userId: string, list: 'followers' | 'following') => ['users', userId, list] as const,
   storiesFeed: ['stories', 'feed'] as const,
   tripStories: (tripId: string) => ['trips', tripId, 'stories'] as const,
+  // The owner's pending invites, and the people search on the invite screen
+  // (#138). Not under ['trips', id], so refreshing a trip after a post change
+  // doesn't refetch these too.
+  tripInvites: (tripId: string) => ['trip-invites', tripId] as const,
+  inviteSearch: (tripId: string, q: string) => ['trip-invites', tripId, 'search', q] as const,
+  // Everyone on a trip (#133), for the members row and sheet (#138)
+  tripMembers: (tripId: string) => ['trip-members', tripId] as const,
+  // Trips you own or joined (#133). Leaving a trip refreshes it.
+  planningTrips: ['me', 'trips', 'planning'] as const,
   notifications: ['me', 'notifications', 'list'] as const,
   unreadNotifications: ['me', 'notifications', 'unread-count'] as const,
   // One search: the "All" preview or one type's pages, for the text and the
