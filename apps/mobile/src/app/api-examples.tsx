@@ -9,14 +9,14 @@ import { getMockMode } from '@/api/mock';
 import { listUsers } from '@/api/users';
 import { UserList } from '@/components/dev/user-list';
 import { AppText } from '@/components/ui/app-text';
-import { BottomTabInset, Palette, Radii, Spacing } from '@/constants/theme';
+import { Palette, Radii, Spacing } from '@/constants/theme';
 import { useInfiniteList } from '@/hooks/use-infinite-list';
 
 type Example = 'mocked' | 'real';
 
 /**
  * APP-1's examples to copy: a mocked endpoint and a real one, both through
- * useInfiniteList. Dev-only and not in the tab bar; open /api-examples.
+ * useInfiniteList. Dev-only and outside the tabs; open /api-examples.
  */
 export default function ApiExamplesScreen() {
   const [example, setExample] = useState<Example>('mocked');
@@ -26,7 +26,7 @@ export default function ApiExamplesScreen() {
   }
 
   return (
-    <SafeAreaView edges={['top']} style={styles.screen}>
+    <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
       <View style={styles.header}>
         <AppText variant="heading">API examples</AppText>
         <View style={styles.switcher}>
@@ -74,5 +74,5 @@ const styles = StyleSheet.create({
   switcher: { flexDirection: 'row', gap: Spacing.two },
   tab: { paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, borderRadius: Radii.pill, backgroundColor: Palette.peach },
   tabSelected: { backgroundColor: Palette.coral },
-  body: { flex: 1, paddingBottom: BottomTabInset },
+  body: { flex: 1 },
 });

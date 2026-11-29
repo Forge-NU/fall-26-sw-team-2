@@ -1,42 +1,26 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppText } from '@/components/ui/app-text';
 import { BottomSheet } from '@/components/bottom-sheet';
-import { Icon, IconName } from '@/components/icon';
-import { Palette, Radii, Spacing } from '@/constants/theme';
+import { Icon, type IconName } from '@/components/icon';
+import { AppText } from '@/components/ui/app-text';
+import { PostChooserTokens as T } from '@/constants/post-chooser-tokens';
+import { Spacing } from '@/constants/theme';
+import { IconSizes } from '@/constants/icon-tokens';
 
 type PostChooserSheetProps = {
   visible: boolean;
   onClose: () => void;
-  onCreateItinerary: () => void;
+  onCreateTrip: () => void;
   onPostStory: () => void;
 };
 
-export function PostChooserSheet({
-  visible,
-  onClose,
-  onCreateItinerary,
-  onPostStory,
-}: PostChooserSheetProps) {
+/** What the Post tab opens (CREATE-01): start a trip or post a story */
+export function PostChooserSheet({ visible, onClose, onCreateTrip, onPostStory }: PostChooserSheetProps) {
   return (
-    <BottomSheet
-      visible={visible}
-      onClose={onClose}
-      title="Post"
-      subtitle="Plan a new trip or share a moment.">
+    <BottomSheet visible={visible} onClose={onClose} title="Post" subtitle="Plan a new trip or share a moment.">
       <View style={styles.options}>
-        <PostOption
-          label="Create itinerary"
-          icon="route"
-          tone="coral500"
-          onPress={onCreateItinerary}
-        />
-        <PostOption
-          label="Post story"
-          icon="images"
-          tone="neutral700"
-          onPress={onPostStory}
-        />
+        <PostOption label="Create trip" icon="route" tone="trip" onPress={onCreateTrip} />
+        <PostOption label="Post story" icon="images" tone="story" onPress={onPostStory} />
       </View>
     </BottomSheet>
   );
@@ -50,55 +34,43 @@ function PostOption({
 }: {
   label: string;
   icon: IconName;
-  tone: 'coral500' | 'neutral700';
+  tone: 'trip' | 'story';
   onPress: () => void;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.option,
-        { borderColor: tone === 'coral500' ? Palette.coral200 : Palette.neutral300 },
-        pressed && styles.pressed,
-      ]}>
-      <View style={[styles.symbol, { backgroundColor: Palette[tone] }]}>
-        <Icon name={icon} size={23} color="warmWhite" />
+      style={({ pressed }) => [styles.option, pressed && styles.pressed]}>
+      <View style={[styles.symbol, { backgroundColor: T[tone].background }]}>
+        <Icon name={icon} size={T.iconSize} color={T[tone].icon} />
       </View>
-      <AppText variant="subheading" style={styles.label}>
+      <AppText variant="headline" style={styles.label}>
         {label}
       </AppText>
-      <Icon name="chevron-right" color={tone} />
+      <Icon name="chevron-right" size={IconSizes.accessory} color="placeholderGray" />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  options: {
-    gap: Spacing.two + Spacing.one,
-    paddingBottom: Spacing.two + Spacing.one,
-  },
+  options: { gap: Spacing.twelve, paddingBottom: Spacing.two },
   option: {
-    height: 90,
+    minHeight: T.optionMinHeight,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two + Spacing.one,
-    padding: Spacing.three,
-    borderRadius: Radii.pill,
-    borderWidth: 1,
-    backgroundColor: Palette.peach,
+    gap: Spacing.twelve,
+    paddingHorizontal: Spacing.three,
+    borderRadius: T.optionRadius,
+    backgroundColor: T.optionBackground,
   },
-  pressed: {
-    opacity: 0.8,
-  },
+  pressed: { opacity: 0.7 },
   symbol: {
-    width: 44,
-    height: 44,
-    borderRadius: Radii.small,
+    width: T.symbolSize,
+    height: T.symbolSize,
+    borderRadius: T.symbolRadius,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  label: {
-    flex: 1,
-  },
+  label: { flex: 1 },
 });

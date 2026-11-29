@@ -169,10 +169,8 @@ describe('Stories (e2e)', () => {
     it('links an active trip and keeps the story on it', async () => {
       const trip = await createTrip(owner);
 
-      const res = await createStory(owner, {
-        tripId: trip.id,
-        keepOnTrip: true,
-      }).expect(201);
+      // A story with a trip always stays on it (#162), so there's nothing to send
+      const res = await createStory(owner, { tripId: trip.id }).expect(201);
 
       expect(res.body).toMatchObject({ tripId: trip.id, keepOnTrip: true });
     });
@@ -197,7 +195,7 @@ describe('Stories (e2e)', () => {
       await createStory(owner, { tripId: trip.id }).expect(404);
     });
 
-    it('rejects keepOnTrip without a trip, and a key that is not theirs', async () => {
+    it('no longer takes keepOnTrip, and rejects a key that is not theirs', async () => {
       await createStory(owner, { keepOnTrip: true }).expect(400);
       await createStory(owner, { s3Key: key(other) }).expect(400);
     });

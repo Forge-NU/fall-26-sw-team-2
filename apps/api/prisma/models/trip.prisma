@@ -8,20 +8,34 @@ enum TripStatus {
 // Check constraints (added in the migration, Prisma can't express them):
 // - end_date >= start_date
 // - published_at is set exactly when status = 'published'
+//
+// #163 REB-6:
+// - description is no longer read or written (trips have no description).
+//   The column stays so no data is lost; it can be dropped later.
+// - location_id: the place picked in New trip, always a Mapbox place (a city,
+//   region or country), never a dropped pin. Null for trips made before it
+//   existed; `destination` stays the display text either way.
+// - cover_media_id: the trip photo the owner picked, one of the trip's own
+//   post photos. Null means the first post's first photo is used. Cleared
+//   when that photo is deleted.
 model Trip {
-  id          String     @id @default(uuid()) @db.Uuid
-  ownerId     String     @map("owner_id")
-  title       String     @db.VarChar(100)
-  destination String     @db.VarChar(100)
-  description String?    @db.VarChar(1000)
-  startDate   DateTime   @map("start_date") @db.Date
-  endDate     DateTime   @map("end_date") @db.Date
-  status      TripStatus @default(draft)
-  publishedAt DateTime?  @map("published_at")
-  createdAt   DateTime   @default(now()) @map("created_at")
-  updatedAt   DateTime   @updatedAt @map("updated_at")
+  id           String     @id @default(uuid()) @db.Uuid
+  ownerId      String     @map("owner_id")
+  title        String     @db.VarChar(100)
+  destination  String     @db.VarChar(100)
+  description  String?    @db.VarChar(1000)
+  locationId   String?    @map("location_id") @db.Uuid
+  coverMediaId String?    @map("cover_media_id") @db.Uuid
+  startDate    DateTime   @map("start_date") @db.Date
+  endDate      DateTime   @map("end_date") @db.Date
+  status       TripStatus @default(draft)
+  publishedAt  DateTime?  @map("published_at")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
 
   owner         User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  location      Location?        @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  coverMedia    PostMedia?       @relation(fields: [coverMediaId], references: [id], onDelete: SetNull)
   posts         Post[]
   stories       Story[]
   saves         TripSave[]
@@ -32,5 +46,6 @@ model Trip {
 
   @@index([ownerId, startDate])
   @@index([status, publishedAt])
+  @@index([locationId])
   @@map("trips")
 }

@@ -8,19 +8,15 @@ export const STORY_TEXT_MAX = 200;
 // What #86's LocationPicker returns: a Mapbox place, a dropped pin (#94) or a custom name
 export type StoryLocation = PickedLocation;
 
-// What the composer hands to the upload queue.
+// What the composer hands to the upload queue. A story with a trip always
+// stays on it (#162), so there's nothing else to choose.
 export type StoryDraft = {
   photo: PickedPhoto; // already prepared (resized, JPEG)
   text: string;
   location: StoryLocation | null;
   tripId: string | null;
-  keepOnTrip: boolean;
   storyDate: string; // YYYY-MM-DD
 };
-
-export function canKeepOnTrip(tripId: string | null): boolean {
-  return tripId !== null;
-}
 
 export function toCreateStoryRequest(
   draft: StoryDraft,
@@ -37,7 +33,6 @@ export function toCreateStoryRequest(
   if (text) request.text = text;
   if (draft.tripId) {
     request.tripId = draft.tripId;
-    request.keepOnTrip = draft.keepOnTrip;
     // Without a trip the server only accepts today, which is its default
     request.storyDate = draft.storyDate;
   }

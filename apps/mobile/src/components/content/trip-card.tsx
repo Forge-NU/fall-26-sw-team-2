@@ -20,7 +20,6 @@ type TripSummary = Pick<
   | "owner"
   | "title"
   | "destination"
-  | "description"
   | "status"
   | "coverImageUrl"
 > &
@@ -31,7 +30,6 @@ type TripSummary = Pick<
       | "owner"
       | "title"
       | "destination"
-      | "description"
       | "status"
       | "coverImageUrl"
     >
@@ -134,11 +132,6 @@ export function TripCard({
           </AppText>
         </View>
         <AppText variant="heading">{trip.title}</AppText>
-        {trip.description && (
-          <AppText variant="caption" color="placeholderGray" numberOfLines={3}>
-            {trip.description}
-          </AppText>
-        )}
       </View>
       {featured ? (
         <View style={styles.previews}>

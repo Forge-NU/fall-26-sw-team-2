@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { NotificationBell } from '@/components/notifications/notification-bell';
 import { IconButton } from '@/components/ui/icon-button';
 import { Material } from '@/components/ui/material';
-import { Spacing } from '@/constants/theme';
+import { Spacing, Theme } from '@/constants/theme';
 
 // Width ÷ height of the "yuji" wordmark (Figma: Main Design File › Logo v2)
 export const WORDMARK_ASPECT_RATIO = 1.218;
@@ -21,32 +21,52 @@ export function YujiLogo({ size = 26 }: { size?: number }) {
   );
 }
 
+// The header row's height, not counting `topInset`
+export const YUJI_HEADER_HEIGHT = 60;
+
 export type YujiHeaderProps = {
   /** Shows a + next to the bell: the backup for when the Post tab can't open the sheet (#160 option B) */
   onPost?: () => void;
+  /** Content has scrolled under the header: shows the frosted material and its hairline (FEED-01b) */
+  scrolled?: boolean;
+  /**
+   * Extra space above the row, for a header that floats over a screen running
+   * under the status bar: pass the top safe area so the material covers it too.
+   */
+  topInset?: number;
 };
 
-// The feed's nav header: the wordmark and the bell, on the frosted material
-export function YujiHeader({ onPost }: YujiHeaderProps) {
-  return (
-    <Material edge="bottom" style={styles.header}>
+// The feed's nav header: the wordmark and the bell. Plain at the top of the
+// page (FEED-01a), frosted once content scrolls under it (FEED-01b).
+export function YujiHeader({ onPost, scrolled = false, topInset = 0 }: YujiHeaderProps) {
+  const row = (
+    <View style={styles.row}>
       <YujiLogo />
       <View style={styles.actions}>
         {onPost ? <IconButton icon="plus" accessibilityLabel="Post" onPress={onPost} /> : null}
         <NotificationBell />
       </View>
+    </View>
+  );
+  const inset = topInset ? { paddingTop: topInset } : null;
+  return scrolled ? (
+    <Material edge="bottom" style={inset}>
+      {row}
     </Material>
+  ) : (
+    <View style={[styles.plain, inset]}>{row}</View>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    height: 60,
+  row: {
+    height: YUJI_HEADER_HEIGHT,
     paddingHorizontal: Spacing.three,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  plain: { backgroundColor: Theme.colors.background },
   // Lines the bell up with the gutter instead of the button's padding, like ScreenHeader
   actions: {
     flexDirection: 'row',

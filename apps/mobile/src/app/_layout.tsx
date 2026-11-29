@@ -68,6 +68,7 @@ export default function TabLayout() {
             <AuthGate>
               <Stack screenOptions={{ headerShown: false }}>
                 <Stack.Screen name="(tabs)" />
+                <Stack.Screen name="story/new" options={{ presentation: "fullScreenModal" }} />
                 <Stack.Screen name="trips/new" options={{ presentation: "modal" }} />
                 <Stack.Screen name="trips/[id]/edit" options={{ presentation: "modal" }} />
                 <Stack.Screen name="posts/new" options={{ presentation: "modal" }} />

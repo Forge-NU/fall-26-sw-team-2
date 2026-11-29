@@ -52,17 +52,17 @@ test('trip stories are only the kept ones, including expired, by story date', as
   assert.deepEqual(dates, [...dates].sort());
 });
 
-test('a created story shows in the feed, and on its trip when kept', async () => {
+test('a created story with a trip shows in the feed and always stays on its trip', async () => {
   const tripId = (await ownStory()).trip.id;
   const created = await mockCreateStory({
     s3Key: `users/${me.id}/stories/new.jpg`,
     tripId,
-    keepOnTrip: true,
     text: 'Fresh',
     date: todayLocalIso(),
   });
 
   assert.equal(created.trip?.id, tripId);
+  assert.equal(created.keepOnTrip, true);
   assert.ok(allStories(await mockGetStoriesFeed()).some((s) => s.id === created.id));
   assert.ok((await mockGetTripStories(tripId)).items.some((s) => s.id === created.id));
 });

@@ -280,8 +280,6 @@ const trips = [
     ownerId: 'user_seed_maya',
     title: '5 Days in Lisbon',
     destination: 'Lisbon, Portugal',
-    description:
-      'Sunset viewpoints, custard tarts, tram rides and a day trip to Sintra.',
     startDate: new Date('2026-09-12'),
     endDate: new Date('2026-09-16'),
     status: 'published' as const,
@@ -293,7 +291,6 @@ const trips = [
     ownerId: 'user_seed_maya',
     title: 'Porto long weekend',
     destination: 'Porto, Portugal',
-    description: null,
     startDate: new Date('2026-08-21'),
     endDate: new Date('2026-08-24'),
     status: 'draft' as const,
@@ -304,7 +301,6 @@ const trips = [
     ownerId: 'user_seed_priya',
     title: 'Weekend in Copenhagen',
     destination: 'Copenhagen, Denmark',
-    description: 'Canals, open-faced sandwiches, Nyhavn and a night at Tivoli.',
     startDate: new Date('2026-09-25'),
     endDate: new Date('2026-09-27'),
     status: 'published' as const,
@@ -316,7 +312,6 @@ const trips = [
     ownerId: 'user_seed_alex',
     title: 'Sintra and the coast',
     destination: 'Sintra, Portugal',
-    description: null,
     startDate: daysFromToday(-1),
     endDate: daysFromToday(3),
     status: 'draft' as const,
@@ -328,7 +323,6 @@ const trips = [
     ownerId: 'user_seed_priya',
     title: 'Lisbon layover',
     destination: 'Lisbon, Portugal',
-    description: 'Two days between flights, spent mostly in Belém.',
     startDate: new Date('2026-10-02'),
     endDate: new Date('2026-10-03'),
     status: 'published' as const,
@@ -339,7 +333,6 @@ const trips = [
     ownerId: 'user_seed_alex',
     title: 'A day in Belém',
     destination: 'Lisbon, Portugal',
-    description: null,
     startDate: new Date('2026-10-10'),
     endDate: new Date('2026-10-10'),
     status: 'published' as const,
@@ -351,7 +344,6 @@ const trips = [
     ownerId: 'user_seed_alex',
     title: 'Three days in Porto',
     destination: 'Porto, Portugal',
-    description: 'Port lodges, bookshops and a francesinha a day.',
     startDate: new Date('2026-10-17'),
     endDate: new Date('2026-10-19'),
     status: 'published' as const,
@@ -363,7 +355,6 @@ const trips = [
     ownerId: 'user_seed_priya',
     title: 'Tokyo in autumn',
     destination: 'Tokyo, Japan',
-    description: 'Temples, markets and one very fancy hotel night.',
     startDate: new Date('2026-11-01'),
     endDate: new Date('2026-11-06'),
     status: 'published' as const,
@@ -636,7 +627,6 @@ type SeedStory = {
   text: string | null;
   locationId?: string;
   customLocationName?: string;
-  keepOnTrip: boolean;
   createdAt: Date;
   // The day the story is from. Defaults to the day it was created.
   storyDate?: Date;
@@ -644,24 +634,22 @@ type SeedStory = {
 
 const stories: SeedStory[] = [
   {
-    // On Alex's active trip, kept with "Add to trip". Photo from yesterday,
-    // the trip's first day.
+    // On Alex's active trip, so it stays on the trip page. Photo from
+    // yesterday, the trip's first day.
     id: '00000000-0000-4000-c000-000000000001',
     ownerId: 'user_seed_alex',
     tripId: trips[3].id,
     text: 'Pena Palace in the fog',
     locationId: locations[4].id,
-    keepOnTrip: true,
     createdAt: hoursAgo(3),
     storyDate: daysFromToday(-1),
   },
   {
-    // On Alex's active trip, not kept, so it goes after 24 hours
+    // Also on Alex's active trip, from today
     id: '00000000-0000-4000-c000-000000000002',
     ownerId: 'user_seed_alex',
     tripId: trips[3].id,
     text: 'Coffee before the next hill',
-    keepOnTrip: false,
     createdAt: hoursAgo(1),
   },
   {
@@ -671,17 +659,15 @@ const stories: SeedStory[] = [
     tripId: null,
     text: null,
     customLocationName: 'Back home',
-    keepOnTrip: false,
     createdAt: hoursAgo(5),
   },
   {
-    // Created 25 hours ago and not kept: expired, so it never shows in the
+    // Created 25 hours ago with no trip: expired, so it never shows in the
     // stories bar, and the cleanup job deletes it
     id: '00000000-0000-4000-c000-000000000004',
     ownerId: 'user_seed_maya',
     tripId: null,
     text: 'This one has expired',
-    keepOnTrip: false,
     createdAt: hoursAgo(25),
   },
 ];
@@ -975,6 +961,8 @@ async function main() {
       s3Key: `users/${story.ownerId}/stories/${id}.jpg`,
       locationId: story.locationId ?? null,
       customLocationName: story.customLocationName ?? null,
+      // A story with a trip always stays on it (#162)
+      keepOnTrip: story.tripId !== null,
       storyDate:
         story.storyDate ?? new Date(story.createdAt.toISOString().slice(0, 10)),
       // Set explicitly (normally the database default) to match createdAt

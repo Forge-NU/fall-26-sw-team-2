@@ -1,14 +1,24 @@
 // STAND-IN for APP-1 (#30): uses React Query directly until its data layer lands.
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CreateTripRequest, PostResponse, TripResponse, UpdateTripRequest } from 'shared-types';
+import { useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import type {
+  CreateTripRequest,
+  PaginatedResponse,
+  PostResponse,
+  TripResponse,
+  UpdateTripRequest,
+} from 'shared-types';
 
 import { getTripPosts } from '@/api/posts';
+import { listUserTrips } from '@/api/profiles';
 import { queryKeys } from '@/api/query-keys';
-import { createTrip, deleteTrip, getTrip, getUserTrips, publishTrip, updateTrip } from '@/api/trips';
+import { createTrip, deleteTrip, getTrip, publishTrip, updateTrip } from '@/api/trips';
+import { useInfiniteList } from '@/hooks/use-infinite-list';
 import { useCurrentUser } from '@/lib/current-user';
 
-export function useTrip(id: string) {
-  return useQuery({ queryKey: queryKeys.trip(id), queryFn: () => getTrip(id) });
+// `enabled: false` for a screen that only sometimes needs the trip, like the
+// post composer when the trip isn't in the loaded pages (#152)
+export function useTrip(id: string, { enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery({ queryKey: queryKeys.trip(id), queryFn: () => getTrip(id), enabled });
 }
 
 // Every page of a trip's posts. Shared by useTripPosts and anything that reads
@@ -32,12 +42,14 @@ export function useTripPosts(tripId: string) {
   });
 }
 
-// STAND-IN for PROF-1 (#31): only loads the first page until the profile grid lands
-export function useMyTrips() {
+// Your trips a page at a time, newest start date first (#152). The same cache
+// entry as your profile grid, so the post composer's picker and the grid
+// load and refresh together.
+export function useMyTripPages() {
   const user = useCurrentUser();
-  return useQuery({
-    queryKey: queryKeys.userTrips(user.id),
-    queryFn: async () => (await getUserTrips(user.id)).items,
+  return useInfiniteList<TripResponse>({
+    queryKey: queryKeys.userTripPages(user.id),
+    fetchPage: (cursor, signal) => listUserTrips(user.id, cursor, signal),
   });
 }
 
@@ -90,8 +102,16 @@ export function useDeleteTrip(id: string) {
     meta: { toast: false },
     mutationFn: () => deleteTrip(id),
     onSuccess: () => {
-      queryClient.setQueryData<TripResponse[]>(queryKeys.userTrips(user.id), (trips) =>
-        trips?.filter((trip) => trip.id !== id),
+      queryClient.setQueryData<InfiniteData<PaginatedResponse<TripResponse>, string | null>>(
+        queryKeys.userTripPages(user.id),
+        (data) =>
+          data && {
+            ...data,
+            pages: data.pages.map((page) => ({
+              ...page,
+              items: page.items.filter((trip) => trip.id !== id),
+            })),
+          },
       );
       void queryClient.invalidateQueries({ queryKey: queryKeys.userTrips(user.id) });
       // Its posts go with it

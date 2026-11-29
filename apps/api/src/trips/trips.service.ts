@@ -31,6 +31,8 @@ import {
   ratedLocationIds,
   refreshLocationRatings,
 } from '../locations/location-ratings';
+import { CUSTOM_PROVIDER } from '../locations/custom-locations';
+import { toLocation } from '../locations/locations.service';
 import type {
   ActiveTripsResponse,
   PaginatedResponse,
@@ -56,7 +58,10 @@ function tripInclude(viewerId: string) {
   return {
     owner: { select: userSummarySelect },
     _count: { select: { posts: true, saves: true } },
-    // Cover image: the first photo of the first post
+    location: true,
+    // Trip photo: the one the owner picked (#163), else the first photo of the
+    // first post
+    coverMedia: { select: { s3Key: true } },
     posts: {
       orderBy: POST_ORDER,
       take: 1,
@@ -109,13 +114,16 @@ export class TripsService {
     const startDate = parseDateOnly(dto.startDate);
     const endDate = parseDateOnly(dto.endDate);
     assertDateOrder(startDate, endDate);
+    if (dto.locationId) {
+      await assertTripPlace(this.prisma, dto.locationId);
+    }
 
     const trip = await this.prisma.trip.create({
       data: {
         ownerId,
         title: dto.title,
         destination: dto.destination,
-        description: dto.description || null,
+        locationId: dto.locationId || null,
         startDate,
         endDate,
       },
@@ -216,13 +224,23 @@ export class TripsService {
         }
       }
 
+      if (dto.locationId) {
+        await assertTripPlace(tx, dto.locationId);
+      }
+      // Checked under the lock, so the photo's post can't be deleted or
+      // moved off the trip in between
+      if (dto.coverMediaId) {
+        await assertTripPhoto(tx, id, dto.coverMediaId);
+      }
+
       return tx.trip.update({
         where: { id },
         data: {
           title: dto.title,
           destination: dto.destination,
-          description:
-            dto.description === undefined ? undefined : dto.description || null,
+          // undefined leaves them as they are; null clears them
+          locationId: dto.locationId,
+          coverMediaId: dto.coverMediaId,
           startDate: dto.startDate ? startDate : undefined,
           endDate: dto.endDate ? endDate : undefined,
         },
@@ -481,26 +499,55 @@ export class TripsService {
     viewerId: string,
     trip: TripWithDetails,
   ): Promise<TripResponse> {
-    const coverKey = trip.posts[0]?.media[0]?.s3Key;
+    const coverKey = trip.coverMedia?.s3Key ?? trip.posts[0]?.media[0]?.s3Key;
 
     return {
       id: trip.id,
       owner: await toUserSummary(trip.owner, this.storage),
       title: trip.title,
       destination: trip.destination,
-      description: trip.description,
+      location: trip.location ? toLocation(trip.location) : null,
       startDate: formatDateOnly(trip.startDate),
       endDate: formatDateOnly(trip.endDate),
       status: trip.status,
       publishedAt: trip.publishedAt?.toISOString() ?? null,
       postCount: trip._count.posts,
       coverImageUrl: coverKey ? await this.storage.getReadUrl(coverKey) : null,
+      coverMediaId: trip.coverMediaId,
       saveCount: trip._count.saves,
       savedByMe: trip.saves.length > 0,
       myRole: roleOnTrip(viewerId, trip),
       createdAt: trip.createdAt.toISOString(),
       updatedAt: trip.updatedAt.toISOString(),
     };
+  }
+}
+
+type Db = Pick<Prisma.TransactionClient, 'location' | 'postMedia'>;
+
+// A trip's place is a shared Mapbox place (a city, region or country). Never
+// a dropped pin: pins belong to one post or story and are deleted with it.
+async function assertTripPlace(db: Db, locationId: string) {
+  const location = await db.location.findUnique({
+    where: { id: locationId },
+    select: { provider: true },
+  });
+  if (!location || location.provider === CUSTOM_PROVIDER) {
+    throw new BadRequestException('locationId must be a place from search');
+  }
+}
+
+// The trip photo must be a photo (not a video) on one of this trip's posts.
+// Only the owner posts to their trip, so that's always their own photo.
+async function assertTripPhoto(db: Db, tripId: string, mediaId: string) {
+  const media = await db.postMedia.findUnique({
+    where: { id: mediaId },
+    select: { mediaType: true, post: { select: { tripId: true } } },
+  });
+  if (!media || media.post.tripId !== tripId || media.mediaType !== 'image') {
+    throw new BadRequestException(
+      "coverMediaId must be one of this trip's photos",
+    );
   }
 }
 

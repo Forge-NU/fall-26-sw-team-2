@@ -59,6 +59,7 @@ model Location {
   stories     Story[]
   saves       PlaceSave[]
   bucketItems TripBucketItem[]
+  trips       Trip[]
 
   @@unique([provider, providerPlaceId])
   @@index([latitude, longitude])

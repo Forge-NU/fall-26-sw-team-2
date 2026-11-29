@@ -88,7 +88,7 @@ describe('PostsService', () => {
 
   const prisma = {
     user: { findUnique: jest.fn() },
-    trip: { findUnique: jest.fn() },
+    trip: { findUnique: jest.fn(), findFirst: jest.fn(), update: jest.fn() },
     post: {
       create: jest.fn(),
       findUnique: jest.fn(),
@@ -98,7 +98,11 @@ describe('PostsService', () => {
       update: jest.fn(),
       deleteMany: jest.fn(),
     },
-    postMedia: { findMany: jest.fn(), deleteMany: jest.fn() },
+    postMedia: {
+      findMany: jest.fn(),
+      findUnique: jest.fn(),
+      deleteMany: jest.fn(),
+    },
     postSave: { findFirst: jest.fn(), findMany: jest.fn() },
     location: { findUnique: jest.fn() },
     $transaction: jest.fn(),
@@ -442,6 +446,36 @@ describe('PostsService', () => {
       expect(storage.deleteObjects).toHaveBeenCalledWith([
         `users/${ownerId}/posts/a.jpg`,
       ]);
+    });
+
+    it('keeps the trip photo when its photo stays on the edited post', async () => {
+      prisma.trip.findFirst.mockResolvedValueOnce({
+        id: 'trip-1',
+        coverMedia: { s3Key: `users/${ownerId}/posts/a.jpg` },
+      });
+      prisma.postMedia.findUnique.mockResolvedValueOnce({ id: 'new-media-a' });
+
+      await service.update(ownerId, postId, { media: media('a', 'b') });
+
+      expect(prisma.postMedia.findUnique).toHaveBeenCalledWith({
+        where: { s3Key: `users/${ownerId}/posts/a.jpg` },
+        select: { id: true },
+      });
+      expect(prisma.trip.update).toHaveBeenCalledWith({
+        where: { id: 'trip-1' },
+        data: { coverMediaId: 'new-media-a' },
+      });
+    });
+
+    it('lets the trip photo go back to the default when its photo is removed', async () => {
+      prisma.trip.findFirst.mockResolvedValueOnce({
+        id: 'trip-1',
+        coverMedia: { s3Key: `users/${ownerId}/posts/a.jpg` },
+      });
+
+      await service.update(ownerId, postId, { media: media('b') });
+
+      expect(prisma.trip.update).not.toHaveBeenCalled();
     });
 
     it('locks the trip and post, and bumps updatedAt for a media-only edit', async () => {

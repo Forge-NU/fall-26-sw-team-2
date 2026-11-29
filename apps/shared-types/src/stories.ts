@@ -22,6 +22,7 @@ export type StoryResponse = {
   location: LocationResponse | null;
   customLocationName: string | null;
   imageUrl: string;
+  /** True exactly when the story has a trip: a story with a trip always stays on it (#162) */
   keepOnTrip: boolean;
   /** YYYY-MM-DD, the day the story is from */
   storyDate: string;
@@ -43,13 +44,13 @@ export type TripStoriesResponse = PaginatedResponse<StoryResponse>;
 
 /**
  * Body of POST /api/stories. At most one of locationId and
- * customLocationName, and keepOnTrip only with a tripId. locationId can be a
- * dropped pin, if this user dropped it and no other post or story uses it.
+ * customLocationName. A story with a trip always stays on it, so there's no
+ * keepOnTrip (#162). locationId can be a dropped pin, if this user dropped it
+ * and no other post or story uses it.
  */
 export type CreateStoryRequest = {
   s3Key: string;
   tripId?: string;
-  keepOnTrip?: boolean;
   /** Up to 200 characters */
   text?: string | null;
   locationId?: string;

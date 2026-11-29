@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -13,16 +12,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { PlaceSuggestion } from 'shared-types';
 
 import { newSearchSessionToken, resolveLocation, retrievePlace } from '@/api/locations';
+import { Icon } from '@/components/icon';
 import { DropPinSheet } from '@/components/location/drop-pin-sheet';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { IconButton } from '@/components/ui/icon-button';
 import { ScreenHeader } from '@/components/ui/screen-header';
+import { SearchField } from '@/components/ui/search-field';
 import { useToast } from '@/components/ui/toast-provider';
 import { MIN_PLACE_QUERY, usePlaceSearch } from '@/hooks/use-place-search';
 import { InputTokens } from '@/constants/input-tokens';
-import { Palette } from '@/constants/palette';
-import { MaxContentWidth, Radii, Spacing, Theme } from '@/constants/theme';
+import { MaxContentWidth, Spacing, Theme } from '@/constants/theme';
+import { IconSizes } from '@/constants/icon-tokens';
 import {
   CUSTOM_LOCATION_MAX,
   isCustomNameTooLong,
@@ -49,7 +50,8 @@ export type LocationPickerProps = {
 // Location field + search sheet, shared by the post composer (#42) and the
 // story composer (#24). Searches Mapbox, or takes the typed name as a dropped
 // pin (#94 LOC-2) or just a name, then resolves the pick through LOC-1 so the
-// value is ready to send.
+// value is ready to send. Styled to the REB-5 frames (#162): the field in
+// CREATE-02/03/07/08 and the sheet in CREATE-11a.
 export function LocationPicker({
   value,
   onChange,
@@ -65,7 +67,7 @@ export function LocationPicker({
   return (
     <View style={styles.container}>
       {label ? (
-        <AppText variant="label" style={styles.label}>
+        <AppText variant="footnote" color="textSecondary">
           {label}
         </AppText>
       ) : null}
@@ -76,18 +78,18 @@ export function LocationPicker({
           accessibilityLabel={value ? `${a11yName}: ${locationName(value)}. Change` : `${a11yName}: ${placeholder}`}
           onPress={() => setOpen(true)}
           style={styles.fieldMain}>
-          <Ionicons name={value?.kind === 'pin' ? 'pin-outline' : 'location-outline'} size={18} color={Palette.coral} />
+          <Icon name="map-pin" size={IconSizes.row} color="neutral700" />
           <View style={styles.fieldText}>
-            <AppText numberOfLines={1} style={!value && styles.placeholder}>
+            <AppText variant="body" color={value ? 'text' : 'textPlaceholder'} numberOfLines={1}>
               {value ? locationName(value) : placeholder}
             </AppText>
             {subtitle ? (
-              <AppText variant="caption" numberOfLines={1} style={styles.secondary}>
+              <AppText variant="subhead" color="textSecondary" numberOfLines={1}>
                 {subtitle}
               </AppText>
             ) : null}
           </View>
-          {value ? null : <Ionicons name="chevron-forward" size={16} color={Palette.placeholderGray} />}
+          {value ? null : <Icon name="chevron-right" size={IconSizes.accessory} color="neutral700" />}
         </Pressable>
         {value ? (
           <Pressable
@@ -95,12 +97,12 @@ export function LocationPicker({
             accessibilityLabel="Remove location"
             hitSlop={Spacing.two}
             onPress={() => onChange(null)}>
-            <Ionicons name="close-circle" size={18} color={Palette.placeholderGray} />
+            <Icon name="close-circle" size={IconSizes.row} color="neutral500" />
           </Pressable>
         ) : null}
       </View>
       {error ? (
-        <AppText variant="label" accessibilityLiveRegion="polite" style={styles.error}>
+        <AppText variant="footnote" accessibilityLiveRegion="polite" style={styles.error}>
           {error}
         </AppText>
       ) : null}
@@ -169,42 +171,41 @@ function LocationSearchSheet({ trip, onPick, onClose }: LocationSearchSheetProps
       {pinName !== null ? (
         <DropPinSheet name={pinName} trip={trip} onPick={onPick} onClose={() => setPinName(null)} />
       ) : null}
-      <SafeAreaView edges={['top', 'bottom']} style={styles.sheet}>
+      <SafeAreaView edges={Platform.OS === 'ios' ? ['bottom'] : ['top', 'bottom']} style={styles.sheet}>
         <View style={styles.sheetContent}>
           <ScreenHeader
+            largeTitle
             title="Add location"
-            left={{ icon: 'x', label: 'Close', onPress: onClose }}
+            right={<IconButton icon="x" variant="surface" accessibilityLabel="Close" onPress={onClose} />}
           />
-          <Input
+          <SearchField
             autoFocus
             value={query}
             onChangeText={setQuery}
             placeholder="Search places"
             accessibilityLabel="Search places"
-            returnKeyType="search"
-            autoCorrect={false}
           />
           <FlatList
             data={rows}
             keyboardShouldPersistTaps="handled"
             keyExtractor={(row) => (row.type === 'custom' ? 'custom' : row.place.mapboxId)}
-            ItemSeparatorComponent={() => <View style={styles.separator} />}
+            ItemSeparatorComponent={Separator}
             ListHeaderComponent={
               typed.length > 0 && typed.length < MIN_PLACE_QUERY ? (
-                <AppText variant="caption" style={styles.hint}>
+                <AppText variant="subhead" color="textSecondary" style={styles.hint}>
                   Keep typing to search places
                 </AppText>
               ) : undefined
             }
             ListFooterComponent={
               searching ? (
-                <ActivityIndicator style={styles.hint} color={Palette.coral} />
+                <ActivityIndicator style={styles.hint} color={Theme.colors.primary} />
               ) : error ? (
-                <AppText variant="caption" style={styles.hint}>
+                <AppText variant="subhead" color="textSecondary" style={styles.hint}>
                   Search isn&apos;t working right now. You can still use a custom name.
                 </AppText>
               ) : typed.length >= MIN_PLACE_QUERY && suggestions.length === 0 ? (
-                <AppText variant="caption" style={styles.hint}>
+                <AppText variant="subhead" color="textSecondary" style={styles.hint}>
                   No places found. Use the name you typed instead.
                 </AppText>
               ) : undefined
@@ -226,20 +227,23 @@ function LocationSearchSheet({ trip, onPick, onClose }: LocationSearchSheetProps
               return (
                 <Pressable
                   accessibilityRole="button"
+                  accessibilityLabel={
+                    item.place.description ? `${item.place.name}, ${item.place.description}` : item.place.name
+                  }
                   onPress={() => void pick(item)}
                   style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-                  <Ionicons name="location-outline" size={18} color={Palette.black} />
+                  <Icon name="map-pin" size={IconSizes.row} color="placeholderGray" />
                   <View style={styles.rowText}>
-                    <AppText variant="label" numberOfLines={1}>
+                    <AppText variant="headline" numberOfLines={1}>
                       {item.place.name}
                     </AppText>
                     {item.place.description ? (
-                      <AppText variant="caption" numberOfLines={1} style={styles.secondary}>
+                      <AppText variant="subhead" color="textSecondary" numberOfLines={1}>
                         {item.place.description}
                       </AppText>
                     ) : null}
                   </View>
-                  {resolvingKey === key ? <ActivityIndicator color={Palette.coral} /> : null}
+                  {resolvingKey === key ? <ActivityIndicator color={Theme.colors.primary} /> : null}
                 </Pressable>
               );
             }}
@@ -248,6 +252,10 @@ function LocationSearchSheet({ trip, onPick, onClose }: LocationSearchSheetProps
       </SafeAreaView>
     </Modal>
   );
+}
+
+function Separator() {
+  return <View style={styles.separator} />;
 }
 
 type CustomRowProps = {
@@ -262,13 +270,13 @@ type CustomRowProps = {
 // The typed name, as a pin (shows on the map) or just a name (doesn't)
 function CustomRow({ name, tooLong, resolving, busy, onDropPin, onJustName }: CustomRowProps) {
   return (
-    <View style={styles.row}>
-      <Ionicons name="create-outline" size={18} color={Palette.coral} />
+    <View style={[styles.row, styles.customRow]}>
+      <Icon name="edit" size={IconSizes.row} color="coral500" />
       <View style={styles.rowText}>
-        <AppText variant="label" numberOfLines={1}>
+        <AppText variant="headline" numberOfLines={1}>
           Use “{name}”
         </AppText>
-        <AppText variant="caption" style={styles.secondary}>
+        <AppText variant="subhead" color="textSecondary">
           {tooLong
             ? `Custom names can be up to ${CUSTOM_LOCATION_MAX} characters`
             : 'Drop a pin to put it on the map, or use just the name.'}
@@ -277,14 +285,15 @@ function CustomRow({ name, tooLong, resolving, busy, onDropPin, onJustName }: Cu
           <View style={styles.customActions}>
             <Button
               title="Drop a pin"
-              size="compact"
+              size="small"
+              variant="primary"
               disabled={busy}
               accessibilityLabel={`Drop a pin for ${name}`}
               onPress={onDropPin}
             />
             <Button
               title="Just the name"
-              size="compact"
+              size="small"
               variant="secondary"
               loading={resolving}
               disabled={busy}
@@ -299,25 +308,22 @@ function CustomRow({ name, tooLong, resolving, busy, onDropPin, onJustName }: Cu
 }
 
 const styles = StyleSheet.create({
-  container: { width: '100%', gap: InputTokens.gap },
-  label: { textAlign: 'center' },
+  container: { width: '100%', gap: Spacing.two },
   field: {
-    minHeight: InputTokens.minHeight,
+    minHeight: InputTokens.minHeight + Spacing.two,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two,
+    gap: Spacing.twelve,
     borderWidth: InputTokens.borderWidth,
     borderColor: InputTokens.border,
     borderRadius: InputTokens.borderRadius,
-    paddingHorizontal: InputTokens.paddingHorizontal,
-    paddingVertical: Spacing.one,
+    paddingHorizontal: InputTokens.paddingHorizontal + Spacing.one,
+    paddingVertical: Spacing.two,
     backgroundColor: InputTokens.background,
   },
   fieldError: { borderColor: InputTokens.errorBorder, borderWidth: InputTokens.focusedBorderWidth },
-  fieldMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, alignSelf: 'stretch' },
+  fieldMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.twelve, alignSelf: 'stretch' },
   fieldText: { flex: 1, minWidth: 0 },
-  placeholder: { color: InputTokens.placeholder },
-  secondary: { color: Palette.placeholderGray },
   error: { color: InputTokens.errorBorder },
   sheet: { flex: 1, backgroundColor: Theme.colors.background },
   sheetContent: {
@@ -326,20 +332,19 @@ const styles = StyleSheet.create({
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
     paddingHorizontal: Spacing.three,
-    paddingTop: Spacing.two,
+    paddingTop: Spacing.three,
     gap: Spacing.three,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two,
-    paddingVertical: Spacing.two + Spacing.one,
-    paddingHorizontal: Spacing.one,
-    borderRadius: Radii.medium,
+    gap: Spacing.twelve,
+    paddingVertical: Spacing.twelve,
   },
-  rowText: { flex: 1, minWidth: 0 },
+  customRow: { alignItems: 'flex-start' },
+  rowText: { flex: 1, minWidth: 0, gap: Spacing.half },
   customActions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, paddingTop: Spacing.two },
-  separator: { height: 1, backgroundColor: Palette.peach },
-  hint: { paddingVertical: Spacing.three, textAlign: 'center', color: Palette.placeholderGray },
-  pressed: { backgroundColor: Palette.peach },
+  separator: { height: StyleSheet.hairlineWidth, backgroundColor: Theme.colors.border },
+  hint: { paddingVertical: Spacing.three, textAlign: 'center' },
+  pressed: { opacity: 0.6 },
 });

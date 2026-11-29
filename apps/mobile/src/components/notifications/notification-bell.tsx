@@ -4,11 +4,14 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/app-text';
 import { IconButton } from '@/components/ui/icon-button';
 import { NotificationTokens } from '@/constants/notification-tokens';
-import { Palette, Radii, Spacing } from '@/constants/theme';
+import { Radii, Spacing } from '@/constants/theme';
 import { useUnreadCount } from '@/hooks/use-notifications';
 import { badgeText, bellLabel } from '@/lib/notifications';
 
-/** The header's bell, with the unread count on a badge. Opens the inbox. */
+/**
+ * The header's bell (NOTIF-01a to c): no badge at 0, the count up to 9, then
+ * "9+". Opens the inbox.
+ */
 export function NotificationBell() {
   const count = useUnreadCount().data?.count;
   const badge = badgeText(count);
@@ -17,7 +20,7 @@ export function NotificationBell() {
       <IconButton icon="bell" accessibilityLabel={bellLabel(count)} onPress={() => router.push('/notifications')} />
       {badge ? (
         <View style={styles.badge}>
-          <AppText variant="caption" color="white">
+          <AppText variant="caption" color="onAccent">
             {badge}
           </AppText>
         </View>
@@ -34,9 +37,9 @@ const styles = StyleSheet.create({
     minWidth: NotificationTokens.badgeSize,
     height: NotificationTokens.badgeSize,
     paddingHorizontal: Spacing.one,
-    borderRadius: Radii.circle,
+    borderRadius: Radii.full,
     borderWidth: NotificationTokens.badgeRing,
-    borderColor: Palette.warmWhite,
+    borderColor: NotificationTokens.badgeRingColor,
     backgroundColor: NotificationTokens.badgeBackground,
     alignItems: 'center',
     justifyContent: 'center',

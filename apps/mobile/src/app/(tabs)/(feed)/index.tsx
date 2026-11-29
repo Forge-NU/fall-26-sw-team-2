@@ -1,40 +1,35 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TripCard } from '@/components/content/trip-card';
 import { StoriesRow } from '@/components/feed/stories-row';
-import { Screen } from '@/components/ui/screen';
-import { TabBar } from '@/components/ui/tab-bar';
-import { YujiHeader } from '@/components/yuji-header';
-import { BottomTabInset, Spacing } from '@/constants/theme';
+import { YUJI_HEADER_HEIGHT, YujiHeader } from '@/components/yuji-header';
+import { Spacing, Theme } from '@/constants/theme';
 import { feedTrips, type FeedTrip } from '@/data/feed-trips';
-import type { FeedTab } from '@/data/mock';
 import { shareTrip } from '@/lib/share-trip';
 
-const FeedTabs: { key: FeedTab; label: string }[] = [
-  { key: 'local', label: 'Local' },
-  { key: 'friends', label: 'Friends' },
-  { key: 'fyp', label: 'FYP' },
-];
-
 export default function FeedScreen() {
-  const [activeTab, setActiveTab] = useState<FeedTab>('fyp');
-  const cards = feedTrips(activeTab);
+  // One feed, from people you follow: no Local / Friends / FYP row (FEED-2 #27)
+  const cards = feedTrips('friends');
+  const insets = useSafeAreaInsets();
+  const [scrolled, setScrolled] = useState(false);
 
+  // The page runs under the status bar and the header floats over it, so
+  // cards scroll behind the frosted header (FEED-01b). On iOS the scroll
+  // view's automatic insets add the status bar on top (and the tab bar below),
+  // so it rests at -insets.top; elsewhere the content pads for it instead.
+  const autoTop = Platform.OS === 'ios' ? insets.top : 0;
   return (
-    <Screen
-      edges={['top']}
-      gutters={false}
-      header={
-        <View>
-          <YujiHeader />
-          <View style={styles.gutter}>
-            <TabBar items={FeedTabs} value={activeTab} onChange={setActiveTab} />
-          </View>
-        </View>
-      }>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+    <View style={styles.screen}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top - autoTop + YUJI_HEADER_HEIGHT + Spacing.two }]}
+        scrollIndicatorInsets={{ top: YUJI_HEADER_HEIGHT }}
+        onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y + autoTop > 0)}
+        scrollEventThrottle={16}>
         <StoriesRow />
         <View style={styles.stream}>
           {cards.map((card) => (
@@ -42,7 +37,10 @@ export default function FeedScreen() {
           ))}
         </View>
       </ScrollView>
-    </Screen>
+      <View style={styles.header}>
+        <YujiHeader scrolled={scrolled} topInset={insets.top} />
+      </View>
+    </View>
   );
 }
 
@@ -76,12 +74,11 @@ function FeedCard({ card }: { card: FeedTrip }) {
 }
 
 const styles = StyleSheet.create({
-  gutter: {
-    paddingHorizontal: Spacing.three,
-  },
+  screen: { flex: 1, backgroundColor: Theme.colors.background },
+  header: { position: 'absolute', top: 0, left: 0, right: 0 },
   content: {
     gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.four,
+    paddingBottom: Spacing.four,
   },
   stream: {
     gap: Spacing.three,

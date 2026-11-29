@@ -12,7 +12,8 @@ test('maps a mock itinerary to a published TripResponse', () => {
   assert.equal(trip.id, 'lisbon');
   assert.equal(trip.title, lisbon.title);
   assert.equal(trip.destination, 'Lisbon, Portugal');
-  assert.equal(trip.description, lisbon.summary);
+  // Trips have no description since #163; the mock trips have no picked place
+  assert.equal(trip.location, null);
   assert.equal(trip.status, 'published');
   assert.equal(trip.startDate, '2026-10-12');
   // Five days, so it ends four days after it starts
@@ -34,8 +35,8 @@ test('maps a mock itinerary to a published TripResponse', () => {
 test('every TripResponse field is set', () => {
   const trip = itineraryToTrip(lisbon);
   for (const key of [
-    'id', 'owner', 'title', 'destination', 'description', 'startDate', 'endDate', 'status',
-    'publishedAt', 'postCount', 'coverImageUrl', 'saveCount', 'savedByMe', 'createdAt', 'updatedAt',
+    'id', 'owner', 'title', 'destination', 'location', 'startDate', 'endDate', 'status',
+    'publishedAt', 'postCount', 'coverImageUrl', 'coverMediaId', 'saveCount', 'savedByMe', 'createdAt', 'updatedAt',
   ]) {
     assert.ok(key in trip, key);
   }

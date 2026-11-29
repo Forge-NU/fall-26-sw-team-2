@@ -14,7 +14,7 @@ import { AppText } from '@/components/ui/app-text';
 import { Screen } from '@/components/ui/screen';
 import { TabBar } from '@/components/ui/tab-bar';
 import { YujiHeader } from '@/components/yuji-header';
-import { BottomTabInset, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useInfiniteList } from '@/hooks/use-infinite-list';
 import { engagementKeys, uniqueById, type SaveTarget } from '@/lib/engagement-cache';
 
@@ -79,6 +79,8 @@ function SavedTrips() {
 
   return (
     <FlatList
+      // Native tabs: clears the tab bar and lets content scroll behind it
+      contentInsetAdjustmentBehavior="automatic"
       data={uniqueById(trips.items)}
       keyExtractor={(trip) => trip.id}
       renderItem={({ item }) => (
@@ -117,6 +119,8 @@ function SavedPosts() {
 
   return (
     <FlatList
+      // Native tabs: clears the tab bar and lets content scroll behind it
+      contentInsetAdjustmentBehavior="automatic"
       data={uniqueById(posts.items)}
       keyExtractor={(post) => post.id}
       renderItem={({ item }) => (
@@ -166,6 +170,6 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     gap: Spacing.three,
     paddingHorizontal: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.four,
+    paddingBottom: Spacing.four,
   },
 });

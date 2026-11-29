@@ -1,16 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isActiveTrip, pickSuggestedTrip, validateQuickTrip } from '../src/lib/trips.ts';
+import { defaultTripPhoto, isActiveTrip, pickSuggestedTrip } from '../src/lib/trips.ts';
 
 const today = '2026-10-05';
-
-const values = {
-  title: 'Lisbon weekend',
-  destination: 'Lisbon, Portugal',
-  description: '',
-  startDate: '2026-10-03',
-  endDate: '2026-10-06',
-};
 
 const trip = (overrides) => ({
   id: 'trip-1',
@@ -18,37 +10,6 @@ const trip = (overrides) => ({
   startDate: '2026-10-03',
   endDate: '2026-10-06',
   ...overrides,
-});
-
-test('quick trip: dates that include today have no errors, including a one-day trip', () => {
-  assert.deepEqual(validateQuickTrip(values, today), {});
-  assert.deepEqual(validateQuickTrip({ ...values, startDate: today, endDate: today }, today), {});
-});
-
-test("quick trip: dates that don't include today are flagged on the end date", () => {
-  const future = validateQuickTrip({ ...values, startDate: '2026-11-01', endDate: '2026-11-03' }, today);
-  assert.deepEqual(Object.keys(future), ['endDate']);
-  assert.match(future.endDate, /include today/);
-
-  const past = validateQuickTrip({ ...values, startDate: '2026-09-01', endDate: '2026-09-03' }, today);
-  assert.match(past.endDate, /include today/);
-});
-
-test('quick trip: an end date before the start shows only that error, not the today one', () => {
-  const errors = validateQuickTrip({ ...values, startDate: '2026-10-06', endDate: '2026-10-03' }, today);
-  assert.doesNotMatch(errors.endDate, /include today/);
-});
-
-test('quick trip: missing fields come from the trip form rules', () => {
-  const errors = validateQuickTrip(
-    { ...values, title: '  ', destination: '', startDate: null, endDate: null },
-    today,
-  );
-  assert.ok(errors.title);
-  assert.ok(errors.destination);
-  assert.ok(errors.startDate);
-  assert.ok(errors.endDate);
-  assert.doesNotMatch(errors.endDate, /include today/);
 });
 
 test('a trip is active when it is a draft and today is within its dates', () => {
@@ -68,4 +29,13 @@ test('the suggested trip is the active one that started most recently', () => {
   assert.equal(pickSuggestedTrip([older, published, newer, upcoming], today)?.id, 'newer');
   assert.equal(pickSuggestedTrip([published, upcoming], today), null);
   assert.equal(pickSuggestedTrip([], today), null);
+});
+
+test("the default trip photo is the first post's first image, like the API", () => {
+  const photo = (id) => ({ id, mediaType: 'image', url: `https://s3/${id}.jpg` });
+  const video = (id) => ({ id, mediaType: 'video', url: `https://s3/${id}.mp4` });
+  assert.equal(defaultTripPhoto([{ media: [video('v'), photo('a')] }, { media: [photo('b')] }]).id, 'a');
+  // A first post with only a video means no default, even if later posts have photos
+  assert.equal(defaultTripPhoto([{ media: [video('v')] }, { media: [photo('b')] }]), null);
+  assert.equal(defaultTripPhoto([]), null);
 });

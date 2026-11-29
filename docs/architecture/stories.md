@@ -13,7 +13,7 @@ The rules, in short:
 - A story is one photo, with optional text (up to 200 characters) and an optional location.
 - Linking a trip is optional, but only one of the user's **active** trips can be linked: a draft where today is between its start and end dates.
 - Every story is visible to everyone for 24 hours. The server enforces this.
-- **Add to trip** (`keepOnTrip`) keeps the story on the trip page after it expires. Any other story is deleted after 24 hours, along with its S3 object.
+- **A story with a trip always stays on it** (#162 REB-5): it leaves the stories bar after 24 hours but stays on the trip page as a story tile on its day. A story with no trip is deleted after 24 hours, along with its S3 object. There's no "Add to trip" switch any more; `keepOnTrip` is set exactly when `tripId` is.
 - The owner can delete a story at any time. Deleting a trip deletes its stories, and deleting an account deletes the user's stories.
 - **Story date** (from the post-story wireframe; not in mvp-decisions.md yet): every story has the day it's from. With a trip, the user can pick any day within the trip's dates. Without a trip, it's always today. It only decides where a kept story sits on the trip page. Expiry is still 24 hours after posting.
 
@@ -38,7 +38,7 @@ Model: `apps/api/prisma/models/story.prisma`. Migration: `20261017050559_add_sto
 | `custom_location_name` | VARCHAR(100) | Yes | | A name with no pin, as on posts |
 | `s3_key` | String | No | | Unique. Under `users/{ownerId}/stories/` |
 | `text` | VARCHAR(200) | Yes | | |
-| `keep_on_trip` | Boolean | No | `false` | "Add to trip" |
+| `keep_on_trip` | Boolean | No | `false` | Set by the API exactly when `trip_id` is set (#162). Existing linked stories were backfilled to `true`. |
 | `story_date` | Date | No | | The day the story is from. Set by the API (see [`POST /api/stories`](#post-apistories)) |
 | `expires_at` | Timestamp | No | `now() + 24 hours` | |
 | `created_at` | Timestamp | No | `now()` | |
@@ -123,7 +123,6 @@ Creates a story. Returns `201` with a `StoryResponse`.
 {
   "s3Key": "users/user_123/stories/uuid.jpg",
   "tripId": "…",
-  "keepOnTrip": true,
   "text": "Pena Palace in the fog",
   "locationId": "…",
   "date": "2026-10-17",
@@ -133,14 +132,14 @@ Creates a story. Returns `201` with a `StoryResponse`.
 
 - `s3Key` (required): has to start with `users/{userId}/stories/` (the key scheme from #38), and can't already belong to another story. The API doesn't check that the object exists yet.
 - `tripId` (optional): has to be one of the user's active trips. The trip row is locked while the story is created, so the trip can't be published, deleted, or have its dates changed between the check and the insert.
-- `keepOnTrip` (optional, default `false`): needs a `tripId`.
+- There's no `keepOnTrip` (#162): a story with a `tripId` always stays on its trip. Sending one is a `400`.
 - `text` (optional): up to 200 characters, counted the way Postgres counts them. An empty string is stored as null.
 - `locationId` or `customLocationName` (optional): at most one. `customLocationName` is 1 to 100 characters after trimming.
 - `date` (optional): the user's local date (`YYYY-MM-DD`), used for "today" in the active-trip and `storyDate` checks. It has to be within a day of the server's UTC date. Without it, the server's UTC date is used.
 - `storyDate` (optional, `YYYY-MM-DD`, defaults to today): the day the story is from. With a trip, any day within the trip's dates, including later days. Without a trip, it has to be today.
 
 Errors:
-- `400`: bad fields, both location fields sent, `keepOnTrip` without a trip, a key outside the user's stories prefix or already in use, an unknown `locationId`, a trip that isn't active (published, or today outside its dates), or a `storyDate` outside the trip's dates (or not today, without a trip).
+- `400`: bad fields (including `keepOnTrip`), both location fields sent, a key outside the user's stories prefix or already in use, an unknown `locationId`, a trip that isn't active (published, or today outside its dates), or a `storyDate` outside the trip's dates (or not today, without a trip).
 - `403`: someone else's published trip.
 - `404`: a trip that doesn't exist, or someone else's draft trip.
 

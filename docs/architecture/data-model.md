@@ -70,7 +70,9 @@ erDiagram
         string owner_id FK
         string title
         string destination
-        text description "nullable"
+        text description "nullable, unused since #163"
+        uuid location_id FK "nullable"
+        uuid cover_media_id FK "nullable"
         date start_date
         date end_date
         trip_status status "draft or published"
@@ -205,7 +207,7 @@ Only the rules that cross features are listed here. Column types and lengths fol
 ### stories
 
 - From the STORY-1 ticket (#23):
-  - `trip_id` is optional, with the check constraint `NOT keep_on_trip OR trip_id IS NOT NULL`.
+  - `trip_id` is optional, with the check constraint `NOT keep_on_trip OR trip_id IS NOT NULL`. Since #162 the API sets `keep_on_trip` exactly when `trip_id` is set: a story with a trip always stays on it.
   - The API only accepts a `trip_id` for one of the user's active trips. The database can't check this, because "active" depends on today's date.
   - `expires_at` is `created_at + 24 hours`. Reads filter on it, so a story disappears on time even before the cleanup job deletes it.
 - **Suggestion (Christian):** use the same location approach as posts, but optional. At most one of `location_id` and `custom_location_name` is set, enforced by `NOT (location_id IS NOT NULL AND custom_location_name IS NOT NULL)`.
