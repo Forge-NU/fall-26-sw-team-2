@@ -5,6 +5,8 @@ import {
 } from '@nestjs/common';
 import { Location } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { StorageService } from '../storage/storage.service';
+import { toUserSummary, userSummarySelect } from '../common/user-summary';
 import { PostsService } from '../posts/posts.service';
 import { TripsService } from '../trips/trips.service';
 import { toLocation } from '../locations/locations.service';
@@ -13,6 +15,8 @@ import { CUSTOM_PROVIDER } from '../locations/custom-locations';
 import { PaginationQueryDto } from '../common/pagination';
 import type {
   LocationDetailResponse,
+  LocationPeopleResponse,
+  LocationPhotosResponse,
   MapClusterPin,
   MapPinsResponse,
   MapPlacePin,
@@ -24,15 +28,22 @@ import { MapFilter, mapFilterSql, mapTripWhere } from './map-filter';
 import { MAX_MAP_PINS, gridFor } from './map-viewport';
 import {
   CellRow,
+  PersonRow,
   PlaceRow,
   buildClustersSql,
+  buildPeopleSql,
   buildPlacesSql,
 } from './map-query';
 import {
   LocationFilterQueryDto,
   LocationListQueryDto,
+  LocationPeopleQueryDto,
   MapPinsQueryDto,
 } from './dto/map-query.dto';
+
+// The place sheet shows the first few of each (MAP-3 #47)
+const TOP_PHOTOS = 10;
+const TOP_PEOPLE = 20;
 
 const ratingOf = (row: { rated: number; rating_sum: number }) =>
   toLocationRating({ ratingCount: row.rated, ratingSum: row.rating_sum });
@@ -46,6 +57,7 @@ export class MapService {
     private readonly prisma: PrismaService,
     private readonly posts: PostsService,
     private readonly trips: TripsService,
+    private readonly storage: StorageService,
   ) {}
 
   /**
@@ -201,6 +213,58 @@ export class MapService {
       listName('location-trips', id, filter),
       pageQuery(query),
     );
+  }
+
+  // The place's most-saved posts, for the sheet's photos
+  async photos(
+    viewerId: string,
+    id: string,
+    query: LocationFilterQueryDto,
+  ): Promise<LocationPhotosResponse> {
+    const filter = toPageFilter(query);
+    await this.assertPageVisible(viewerId, id, filter);
+    return {
+      items: await this.posts.topForLocation(
+        viewerId,
+        id,
+        mapTripWhere(viewerId, filter),
+        TOP_PHOTOS,
+      ),
+    };
+  }
+
+  // The people with matching posts here, with their saves and reviews here
+  async people(
+    viewerId: string,
+    id: string,
+    query: LocationPeopleQueryDto,
+  ): Promise<LocationPeopleResponse> {
+    const filter = toPageFilter(query);
+    await this.assertPageVisible(viewerId, id, filter);
+    const rows = await this.prisma.$queryRaw<PersonRow[]>(
+      buildPeopleSql(viewerId, filter, id, query.sort ?? 'saves', TOP_PEOPLE),
+    );
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: rows.map((row) => row.owner_id) } },
+      select: userSummarySelect,
+    });
+    const byId = new Map(users.map((user) => [user.id, user]));
+    const items = await Promise.all(
+      rows.flatMap((row) => {
+        const user = byId.get(row.owner_id);
+        if (!user) return [];
+        return [
+          toUserSummary(user, this.storage).then((summary) => ({
+            user: summary,
+            saveCount: row.save_count,
+            reviewCount: row.review_count,
+            postCount: row.post_count,
+            trip: { id: row.trip_id, title: row.trip_title },
+          })),
+        ];
+      }),
+    );
+    return { items };
   }
 
   private async placePins(rows: PlaceRow[]): Promise<MapPlacePin[]> {
