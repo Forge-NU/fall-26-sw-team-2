@@ -6,19 +6,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { UserResponse } from 'shared-types';
 
 import { getErrorMessage } from '@/api/client';
-import { deleteMe, getMyProfile, updateMe } from '@/api/profiles';
+import { getMyProfile, updateMe } from '@/api/profiles';
 import { queryKeys } from '@/api/query-keys';
 import { Icon } from '@/components/icon';
 import { AppText } from '@/components/ui/app-text';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { confirmAction } from '@/lib/confirm';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
 import { Palette, Radii, Spacing } from '@/constants/theme';
 import { usePhotoUpload } from '@/hooks/use-photo-upload';
 import { hasChanges, MAX_NAME_LENGTH, nameChanges, nameError, type ProfileDraft } from '@/lib/edit-profile';
-import { useSetCurrentUser, useSignOut } from '@/lib/current-user';
+import { useSetCurrentUser } from '@/lib/current-user';
 import { choosePhoto, takePhoto, type PickedPhoto, type PickPhotoResult } from '@/lib/media/pick-photo';
 import { preparePhoto } from '@/lib/media/prepare-photo';
 import { showToast } from '@/lib/toast';
@@ -56,7 +55,6 @@ export function EditProfileView() {
 function EditProfileForm({ profile }: { profile: UserResponse }) {
   const queryClient = useQueryClient();
   const setCurrentUser = useSetCurrentUser();
-  const signOut = useSignOut();
   const avatarUpload = usePhotoUpload('avatar');
   // The last photo uploaded, so retrying a failed save doesn't upload it again
   const uploaded = useRef<{ uri: string; s3Key: string } | null>(null);
@@ -105,27 +103,7 @@ function EditProfileForm({ profile }: { profile: UserResponse }) {
     },
   });
 
-  const deleteAccount = useMutation({
-    meta: { toast: false },
-    mutationFn: deleteMe,
-    onSuccess: async () => {
-      showToast({ message: 'Account deleted', variant: 'success' });
-      // The same path as the profile's Sign out button: it ends the Clerk
-      // session and clears the query cache, so AuthGate shows the sign-in screen.
-      // The account is already gone, so a failed sign-out mustn't count as a
-      // failed delete; AuthGate clears the cache either way.
-      await signOut().catch(() => undefined);
-    },
-    onError: (error) => {
-      // The account is untouched, so stay signed in on this screen
-      showToast({
-        message: getErrorMessage(error, { other: "Couldn't delete your account. Try again." }),
-        variant: 'error',
-      });
-    },
-  });
-
-  const busy = save.isPending || preparing || deleteAccount.isPending;
+  const busy = save.isPending || preparing;
 
   function leave() {
     if (router.canGoBack()) router.back();
@@ -242,26 +220,6 @@ function EditProfileForm({ profile }: { profile: UserResponse }) {
               editable={!save.isPending}
             />
           </View>
-
-          {/* Pushes Delete account to the bottom of the screen, away from Save */}
-          <View style={styles.flex} />
-          <Pressable
-            accessibilityRole="button"
-            disabled={busy}
-            onPress={() =>
-              confirmAction({
-                title: 'Delete your account?',
-                message: "Your profile, trips, posts, stories, likes, saves and comments are deleted for good. You can't undo this.",
-                confirmLabel: 'Delete',
-                destructive: true,
-                onConfirm: () => deleteAccount.mutate(),
-              })
-            }
-            style={({ pressed }) => [styles.delete, pressed && styles.pressed]}>
-            <AppText variant="label" style={styles.deleteText}>
-              Delete account
-            </AppText>
-          </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
 
@@ -273,8 +231,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Palette.warmWhite },
   flex: { flex: 1 },
   centered: { alignSelf: 'center', marginTop: Spacing.six },
-  // Grows so the spacer can push Delete account to the bottom
-  content: { flexGrow: 1, padding: Spacing.three, gap: Spacing.four },
+  content: { padding: Spacing.three, gap: Spacing.four },
   avatarBlock: { alignItems: 'center', gap: Spacing.two },
   avatarButton: { position: 'relative' },
   cameraBadge: {
@@ -298,11 +255,4 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     gap: Spacing.three,
   },
-  delete: {
-    alignSelf: 'center',
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.three,
-  },
-  deleteText: { color: Palette.coral },
-  pressed: { opacity: 0.6 },
 });

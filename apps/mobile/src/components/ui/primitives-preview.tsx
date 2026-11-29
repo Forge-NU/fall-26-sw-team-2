@@ -17,6 +17,7 @@ import { Screen } from '@/components/ui/screen';
 import { SearchField } from '@/components/ui/search-field';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { SettingsRow, SettingsSection } from '@/components/ui/settings-row';
 import { StarRating } from '@/components/ui/star-rating';
 import { TabBar } from '@/components/ui/tab-bar';
 import { Toggle } from '@/components/ui/toggle';
@@ -291,6 +292,19 @@ export function PrimitivesPreview() {
         {ratingValueText(rating)} · tap the same star to clear
       </AppText>
 
+      <AppText variant="title">Settings rows</AppText>
+      <View style={[styles.full, styles.settings]}>
+        <SettingsSection title="Account">
+          <SettingsRow icon="edit" label="Edit profile" onPress={() => undefined} />
+          <SettingsRow icon="users" label="With a value" value="12" onPress={() => undefined} />
+          <SettingsRow icon="user-round" label="Disabled" disabled onPress={() => undefined} />
+        </SettingsSection>
+        <SettingsSection>
+          <SettingsRow icon="trash" label="Delete account" tone="destructive" chevron={false} onPress={() => undefined} />
+          <SettingsRow icon="trash" label="Deleting" tone="destructive" chevron={false} busy onPress={() => undefined} />
+        </SettingsSection>
+      </View>
+
       <AppText variant="supporting">Alert</AppText>
       <Button
         title="Delete trip"
@@ -312,6 +326,7 @@ export function PrimitivesPreview() {
 const styles = StyleSheet.create({
   section: { width: '100%', maxWidth: 361, gap: Spacing.three, alignItems: 'center' },
   full: { width: '100%' },
+  settings: { gap: Spacing.four },
   glassRow: { width: '100%', flexDirection: 'row', gap: Spacing.two, padding: Spacing.two, borderRadius: Radii.md },
   ratings: { gap: Spacing.two, alignItems: 'flex-start' },
   ratingSize: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
