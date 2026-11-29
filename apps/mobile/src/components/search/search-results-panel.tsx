@@ -6,6 +6,7 @@ import { TripCard } from '@/components/content/trip-card';
 import { PostCard } from '@/components/content/post-card';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
+import { FiltersButton } from '@/components/ui/filters-button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StarRating } from '@/components/ui/star-rating';
 import { Palette, Radii, Spacing } from '@/constants/theme';
@@ -18,6 +19,8 @@ import { SEARCH_TABS } from '@/lib/search/filters';
 type Props = {
   search: ReturnType<typeof useSearch>;
   onFilters: () => void;
+  /** The filters sheet is open, so the Filters button shows as on */
+  filtersOpen?: boolean;
   onPlace: (place: SearchPlace) => void;
   onProfile: (userId: string) => void;
   onTrip: (trip: SearchItems['trips']) => void;
@@ -27,7 +30,7 @@ type Props = {
 };
 const titles = { all: 'All', people: 'People', places: 'Places', trips: 'Trips', posts: 'Posts' };
 const types = ['people', 'places', 'trips', 'posts'] as const;
-export function SearchResultsPanel({ search, onFilters, onPlace, onProfile, onTrip, onPost, world }: Props) {
+export function SearchResultsPanel({ search, onFilters, filtersOpen = false, onPlace, onProfile, onTrip, onPost, world }: Props) {
   const render = (type: SearchType, item: SearchItems[SearchType]) => {
     if (type === 'people') return <Person person={item as SearchPerson} onPress={() => onProfile(item.id)} />;
     if (type === 'places') return <Place place={item as SearchPlace} onPress={() => onPlace(item as SearchPlace)} />;
@@ -39,13 +42,14 @@ export function SearchResultsPanel({ search, onFilters, onPlace, onProfile, onTr
     return <PostCard post={post} onPress={() => onPost(post)} onUserPress={() => onProfile(post.author.id)} />;
   };
   const header = <View style={styles.header}>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabsScroll} contentContainerStyle={styles.tabs}>
       {SEARCH_TABS.map(tab => <Pressable key={tab} accessibilityRole="tab" accessibilityState={{ selected: search.tab === tab }}
         onPress={() => search.setTab(tab)} style={[styles.tab, search.tab === tab && styles.selected]}>
         <AppText variant="label">{titles[tab]}</AppText>
       </Pressable>)}
     </ScrollView>
-    <Button title={`Filters${search.activeFilterCount ? ` · ${search.activeFilterCount}` : ''}`} size="compact" onPress={onFilters} />
+    {/* The only Filters button while searching (MAP-05a); the search bar has none */}
+    <FiltersButton count={search.activeFilterCount} open={filtersOpen} onPress={onFilters} />
   </View>;
   const error = search.validationError ?? (search.status === 'error' ? 'Couldn’t load search results.' : null);
   const empty = <View style={styles.state}>
@@ -123,7 +127,7 @@ function WorldPlaces({ places, searching, openingId, onPress }: NonNullable<Prop
 }
 const styles = StyleSheet.create({
   list: { padding: Spacing.three, paddingBottom: Spacing.six, gap: Spacing.three },
-  header: { gap: Spacing.two }, tabs: { gap: Spacing.two },
+  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two }, tabsScroll: { flex: 1 }, tabs: { gap: Spacing.two },
   tab: { padding: Spacing.two, borderRadius: Radii.pill, borderWidth: StyleSheet.hairlineWidth, borderColor: Palette.peach },
   selected: { backgroundColor: Palette.peach },
   section: { gap: Spacing.three }, heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

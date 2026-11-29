@@ -1,7 +1,6 @@
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { Chip } from '@/components/ui/chip';
 import { MapTokens } from '@/constants/map-tokens';
 import { ShadowTokens } from '@/constants/shadow-tokens';
 import { Colors, Radii, Spacing, Typography } from '@/constants/theme';
@@ -10,15 +9,14 @@ interface Props {
   value: string;
   onChangeText: (text: string) => void;
   onFocus?: () => void;
-  /**
-   * The search results' Filters button (#166). Hidden on the idle map, where
-   * the category chips under the bar do the filtering (MAP-3 #47).
-   */
-  filters?: { count: number; open: boolean; onPress: () => void };
 }
 
-/** The white search bar floating over the map */
-export function SearchBar({ value, onChangeText, onFocus, filters }: Props) {
+/**
+ * The white search bar floating over the map. No Filters button: the idle map
+ * filters with the chips under it, and search results with the icon button
+ * in the results sheet (MAP-05a).
+ */
+export function SearchBar({ value, onChangeText, onFocus }: Props) {
   return (
     <View style={styles.bar}>
       <View style={styles.field}>
@@ -42,14 +40,6 @@ export function SearchBar({ value, onChangeText, onFocus, filters }: Props) {
           </Pressable>
         )}
       </View>
-      {filters ? (
-        <Chip
-          label={filters.count ? `Filters · ${filters.count}` : 'Filters'}
-          selected={filters.open || filters.count > 0}
-          accessibilityState={{ expanded: filters.open }}
-          onPress={filters.onPress}
-        />
-      ) : null}
     </View>
   );
 }
@@ -59,7 +49,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     height: MapTokens.searchBarHeight,
-    paddingRight: Spacing.two,
     borderRadius: Radii.lg,
     backgroundColor: Colors.light.background,
     ...ShadowTokens.floating,

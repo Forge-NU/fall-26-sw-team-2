@@ -39,6 +39,7 @@ const Icons = {
   'message-circle': { glyph: 'chatbubble-outline' },
   music: { glyph: 'musical-notes-outline' },
   navigate: { glyph: 'navigate' },
+  options: { glyph: 'options-outline' },
   pencil: { glyph: 'pencil-outline' },
   play: { glyph: 'play' },
   plus: { glyph: 'add' },

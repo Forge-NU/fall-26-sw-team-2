@@ -14,8 +14,6 @@ type Props = {
   query: string;
   onChangeQuery: (text: string) => void;
   onFocusSearch: () => void;
-  /** The search results' Filters button, only while searching */
-  searchFilters?: { count: number; open: boolean; onPress: () => void };
   /** The chips row. Hidden while searching or with the sheet at full height. */
   showChips: boolean;
   audience: MapAudience;
@@ -36,7 +34,6 @@ export function MapTop({
   query,
   onChangeQuery,
   onFocusSearch,
-  searchFilters,
   showChips,
   audience,
   showAudience = true,
@@ -56,7 +53,7 @@ export function MapTop({
       )}
       <View style={[styles.header, { paddingTop: top }]} pointerEvents="box-none">
         <View style={styles.gutter}>
-          <SearchBar value={query} onChangeText={onChangeQuery} onFocus={onFocusSearch} filters={searchFilters} />
+          <SearchBar value={query} onChangeText={onChangeQuery} onFocus={onFocusSearch} />
         </View>
         {showChips && (
           <ScrollView

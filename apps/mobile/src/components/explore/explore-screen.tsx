@@ -466,6 +466,7 @@ export default function ExploreScreen() {
                 Keyboard.dismiss();
                 setSearchFiltersOpen(true);
               }}
+              filtersOpen={searchFiltersOpen}
               onPlace={openSearchPlace}
               onProfile={openProfile}
               onTrip={(trip) => {
@@ -497,18 +498,6 @@ export default function ExploreScreen() {
           setSearchOpen(true);
           setMenuOpen(false);
         }}
-        searchFilters={
-          mode === 'results'
-            ? {
-                count: search.activeFilterCount,
-                open: searchFiltersOpen,
-                onPress: () => {
-                  Keyboard.dismiss();
-                  setSearchFiltersOpen(true);
-                },
-              }
-            : undefined
-        }
         showChips={mode !== 'results'}
         audience={audience}
         menuOpen={menuOpen}

@@ -5,6 +5,7 @@ import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { Chip, GlassChip, MenuButton } from '@/components/ui/chip';
 import { DateField } from '@/components/ui/date-field';
+import { FiltersButton } from '@/components/ui/filters-button';
 import { LoadError } from '@/components/ui/load-error';
 import { Material } from '@/components/ui/material';
 import { MenuPopover } from '@/components/ui/menu-popover';
@@ -139,6 +140,13 @@ export function PrimitivesPreview() {
       <View style={styles.row}>
         <AppText variant="headline">Time Out Market</AppText>
         <PlaceSave saved={saved} placeName="Time Out Market" onPress={() => setSaved(!saved)} />
+      </View>
+
+      <AppText variant="title">Filters button</AppText>
+      <View style={styles.row}>
+        <FiltersButton onPress={() => undefined} />
+        <FiltersButton open onPress={() => undefined} />
+        <FiltersButton count={3} onPress={() => undefined} />
       </View>
 
       <AppText variant="title">Menu popover</AppText>
