@@ -1,6 +1,6 @@
 // Logic for the trip page (app/trips/[id]), kept free of React Native so the
 // node tests can import it.
-import type { PostResponse, StoryResponse, TripMemberResponse, TripResponse, TripRole } from 'shared-types';
+import type { PostResponse, StoryResponse, TripMemberResponse, TripResponse } from 'shared-types';
 
 import { displayName } from '@/lib/display-name';
 import { groupByPlace } from '@/lib/post-location';
@@ -83,21 +83,21 @@ export function dayAtOffset(dayTops: readonly { day: string; y: number }[], y: n
 }
 
 /**
- * Which side of Posts | Bucket the page opens on. Only people on the trip get
- * the Bucket. A collaborator on a trip with no posts yet starts there; the
- * owner starts on Posts, where the "Add your first post" tile is, and a
- * `?post=` link always opens Posts.
+ * Which side of Posts | Bucket the page opens on. Only people on the trip (the
+ * owner or a collaborator) get the Bucket, and a trip with no posts yet, still
+ * being planned, opens there. A `?post=` link always opens Posts, and anyone
+ * else only has Posts.
  */
 export function defaultTab({
-  myRole,
+  onTrip,
   postCount,
   hasPostParam,
 }: {
-  myRole: TripRole | null | undefined;
+  onTrip: boolean;
   postCount: number;
   hasPostParam: boolean;
 }): TripTab {
-  if (myRole !== 'collaborator' || hasPostParam) return 'posts';
+  if (!onTrip || hasPostParam) return 'posts';
   return postCount === 0 ? 'bucket' : 'posts';
 }
 

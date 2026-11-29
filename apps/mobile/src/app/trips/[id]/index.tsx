@@ -166,7 +166,7 @@ function TripBody({ trip, posts, stories, meId, dayParam, postParam, refreshing,
     return linkedDay && linkedDay !== days[0] ? { day: linkedDay, anchor: dayAnchor(linkedDay) } : null;
   });
   const [tab, setTab] = useState<TripTab>(() =>
-    defaultTab({ myRole: trip.myRole, postCount: posts.length, hasPostParam: typeof postParam === 'string' }),
+    defaultTab({ onTrip, postCount: posts.length, hasPostParam: typeof postParam === 'string' }),
   );
   // The Bucket mounts the first time it's opened, then both sides stay mounted
   // so switching back keeps each one's scroll position and day chips

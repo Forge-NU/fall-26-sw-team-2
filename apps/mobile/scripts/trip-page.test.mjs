@@ -105,13 +105,15 @@ test('a page just taller than the screen reaches each short day in turn', () => 
   assert.equal(at(100), '2026-10-14');
 });
 
-test('defaultTab opens a collaborator’s empty trip on the Bucket, and everything else on Posts', () => {
-  assert.equal(defaultTab({ myRole: 'collaborator', postCount: 0, hasPostParam: false }), 'bucket');
-  assert.equal(defaultTab({ myRole: 'collaborator', postCount: 3, hasPostParam: false }), 'posts');
-  assert.equal(defaultTab({ myRole: 'collaborator', postCount: 0, hasPostParam: true }), 'posts');
-  assert.equal(defaultTab({ myRole: 'owner', postCount: 0, hasPostParam: false }), 'posts');
-  assert.equal(defaultTab({ myRole: null, postCount: 0, hasPostParam: false }), 'posts');
-  assert.equal(defaultTab({ myRole: undefined, postCount: 2, hasPostParam: false }), 'posts');
+test('defaultTab opens an empty trip on the Bucket for people on it, and everything else on Posts', () => {
+  // The owner or a collaborator
+  assert.equal(defaultTab({ onTrip: true, postCount: 0, hasPostParam: false }), 'bucket');
+  assert.equal(defaultTab({ onTrip: true, postCount: 3, hasPostParam: false }), 'posts');
+  // A ?post= link always lands on Posts
+  assert.equal(defaultTab({ onTrip: true, postCount: 0, hasPostParam: true }), 'posts');
+  // Anyone else has no Bucket
+  assert.equal(defaultTab({ onTrip: false, postCount: 0, hasPostParam: false }), 'posts');
+  assert.equal(defaultTab({ onTrip: false, postCount: 2, hasPostParam: false }), 'posts');
 });
 
 test('peopleNames lists first names in order, with you as You or you', () => {
