@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Keyboard, Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { Animated, Keyboard, Linking, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import MapView, { type Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type {
@@ -60,6 +60,9 @@ import { isSearchOpen } from '@/lib/search/search-view';
 // How far in to zoom on the user, and on a place when its sheet opens
 const USER_DELTA = 0.02;
 const PLACE_DELTA = 0.014;
+// How long after a Map tap brings the tab back a search focus counts as iOS
+// restoring it, not the user tapping the field
+const SEARCH_REFOCUS_WINDOW_MS = 800;
 
 const placeKey = (place: SheetPlace) => (place.kind === 'yuji' ? place.location.id : `mapbox-${place.place.mapboxId}`);
 
@@ -153,6 +156,30 @@ export default function ExploreScreen({
       setSearchFiltersOpen(false);
     }
   }
+  // iOS gives the search field its focus back some time after the tab is
+  // shown again, and its onFocus would reopen search. So after a new Map tap,
+  // blur the field when the tab comes back, and for a moment after, treat a
+  // focus as that restore: blur it again instead of opening search.
+  // (Keyboard.dismiss() doesn't clear a restored focus; blur() does.)
+  const blurSearchOnFocusRef = useRef(false);
+  const ignoreSearchFocusUntilRef = useRef(0);
+  const searchInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  useEffect(() => {
+    if (!travelerRequest) return;
+    blurSearchOnFocusRef.current = true;
+    // Already the open tab (no focus event coming): blur now
+    ignoreSearchFocusUntilRef.current = Date.now() + SEARCH_REFOCUS_WINDOW_MS;
+    searchInputRef.current?.blur();
+  }, [travelerRequest]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!blurSearchOnFocusRef.current) return;
+      blurSearchOnFocusRef.current = false;
+      ignoreSearchFocusUntilRef.current = Date.now() + SEARCH_REFOCUS_WINDOW_MS;
+      searchInputRef.current?.blur();
+      setSearchOpen(false);
+    }, []),
+  );
 
   const headerTop = insets.top + Spacing.two;
   const half = Math.round(screenH * 0.52);
@@ -586,7 +613,12 @@ export default function ExploreScreen({
           setSelected(null);
           setMenuOpen(false);
         }}
+        searchInputRef={searchInputRef}
         onFocusSearch={() => {
+          if (Date.now() < ignoreSearchFocusUntilRef.current) {
+            searchInputRef.current?.blur();
+            return;
+          }
           setSearchOpen(true);
           setMenuOpen(false);
         }}

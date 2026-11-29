@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import type { ComponentRef, ReactNode, Ref } from 'react';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import type { LocationCategory, MapAudience } from 'shared-types';
 
 import { SearchBar } from '@/components/explore/search-bar';
@@ -15,6 +15,7 @@ type Props = {
   query: string;
   onChangeQuery: (text: string) => void;
   onFocusSearch: () => void;
+  searchInputRef?: Ref<ComponentRef<typeof TextInput>>;
   /** The chips row. Hidden while searching or with the sheet at full height. */
   showChips: boolean;
   audience: MapAudience;
@@ -37,6 +38,7 @@ export function MapTop({
   query,
   onChangeQuery,
   onFocusSearch,
+  searchInputRef,
   showChips,
   audience,
   showAudience = true,
@@ -57,7 +59,7 @@ export function MapTop({
       )}
       <View style={[styles.header, { paddingTop: top }]} pointerEvents="box-none">
         <View style={styles.gutter}>
-          <SearchBar value={query} onChangeText={onChangeQuery} onFocus={onFocusSearch} />
+          <SearchBar value={query} onChangeText={onChangeQuery} onFocus={onFocusSearch} inputRef={searchInputRef} />
         </View>
         {showChips && (
           <ScrollView
