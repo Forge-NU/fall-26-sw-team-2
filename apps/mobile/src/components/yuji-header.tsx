@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { NotificationBell } from '@/components/notifications/notification-bell';
 import { IconButton } from '@/components/ui/icon-button';
 import { Material } from '@/components/ui/material';
+import { BrandTokens } from '@/constants/brand-tokens';
 import { Spacing } from '@/constants/theme';
 
 // Width ÷ height of the "yuji" wordmark (Figma: Main Design File › Logo v2)
@@ -18,6 +19,25 @@ export function YujiLogo({ size = 26 }: { size?: number }) {
       contentFit="contain"
       accessibilityLabel="Yuji"
     />
+  );
+}
+
+// The app icon tile: the white wordmark on the logo coral. Tops the auth and onboarding screens.
+export function YujiAppIcon() {
+  const { size, borderRadius, background, wordmarkHeight, wordmarkColor } = BrandTokens.appIcon;
+  return (
+    <View
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel="Yuji"
+      style={{ width: size, height: size, borderRadius, backgroundColor: background, alignItems: 'center', justifyContent: 'center' }}>
+      <Image
+        source={require('@/assets/images/yuji/wordmark.png')}
+        style={{ width: wordmarkHeight * WORDMARK_ASPECT_RATIO, height: wordmarkHeight }}
+        contentFit="contain"
+        tintColor={wordmarkColor}
+      />
+    </View>
   );
 }
 

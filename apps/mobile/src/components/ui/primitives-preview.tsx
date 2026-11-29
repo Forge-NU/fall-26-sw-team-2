@@ -5,7 +5,9 @@ import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { Chip, GlassChip, MenuButton } from '@/components/ui/chip';
 import { DateField } from '@/components/ui/date-field';
+import { Input } from '@/components/ui/input';
 import { LoadError } from '@/components/ui/load-error';
+import { Message } from '@/components/ui/message';
 import { Material } from '@/components/ui/material';
 import { PlaceSave } from '@/components/ui/place-save';
 import { IconButton } from '@/components/ui/icon-button';
@@ -17,6 +19,7 @@ import { StarRating } from '@/components/ui/star-rating';
 import { TabBar } from '@/components/ui/tab-bar';
 import { Toggle } from '@/components/ui/toggle';
 import { useToast } from '@/components/ui/toast-provider';
+import { YujiAppIcon } from '@/components/yuji-header';
 import { RatingTokens, type RatingSize } from '@/constants/rating-tokens';
 import { Radii, Spacing, Theme } from '@/constants/theme';
 import { confirmAction } from '@/lib/confirm';
@@ -29,7 +32,8 @@ type ScreenState = (typeof SCREEN_STATES)[number];
 
 // Components preview: Screen, ScreenHeader, Pill, DateField, Toggle, TabBar
 // and StarRating, plus the redesign kit: the text styles, Button types and
-// sizes, toasts, LoadError and the system alert from confirmAction.
+// sizes, toasts, LoadError and the system alert from confirmAction. REB-3 adds
+// the pill segmented control, text field states, Message and the app icon.
 export function PrimitivesPreview() {
   const { showToast } = useToast();
   const [screenState, setScreenState] = useState<ScreenState>('content');
@@ -42,6 +46,7 @@ export function PrimitivesPreview() {
   const [side, setSide] = useState<'posts' | 'bucket'>('posts');
   const [scope, setScope] = useState<'all' | 'people' | 'places' | 'trips' | 'posts'>('all');
   const [saved, setSaved] = useState(false);
+  const [authMode, setAuthMode] = useState<'sign-in' | 'sign-up'>('sign-in');
 
   return (
     <View style={styles.section}>
@@ -132,6 +137,36 @@ export function PrimitivesPreview() {
           onChange={setScope}
         />
       </View>
+
+      <View style={styles.full}>
+        <SegmentedControl
+          shape="pill"
+          segments={[
+            { key: 'sign-in', label: 'Sign in' },
+            { key: 'sign-up', label: 'Create account' },
+          ]}
+          value={authMode}
+          onChange={setAuthMode}
+        />
+      </View>
+
+      <AppText variant="title">Text field states</AppText>
+      <View style={styles.full}>
+        <Input label="Password" placeholder="" hint="At least 8 characters." />
+      </View>
+      <View style={styles.full}>
+        <Input label="Username" value="samjones" hint="Available" hintTone="success" onChangeText={() => undefined} />
+      </View>
+      <View style={styles.full}>
+        <Input label="Verification code" value="482931" error="That code could not be verified." onChangeText={() => undefined} />
+      </View>
+
+      <AppText variant="title">Message</AppText>
+      <Message type="error" text="We could not sign you in." />
+      <Message type="success" text="A new code is on its way." />
+
+      <AppText variant="title">App icon</AppText>
+      <YujiAppIcon />
 
       <AppText variant="title">Place save</AppText>
       <View style={styles.row}>

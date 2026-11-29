@@ -23,6 +23,8 @@ const Icons = {
   'chevron-down': { glyph: 'chevron-down' },
   'chevron-left': { glyph: 'chevron-back' },
   'chevron-right': { glyph: 'chevron-forward' },
+  'circle-alert': { glyph: 'alert-circle' },
+  'circle-check': { glyph: 'checkmark-circle' },
   'circle-minus': { glyph: 'remove-circle-outline' },
   ellipsis: { glyph: 'ellipsis-horizontal' },
   heart: { glyph: 'heart-outline' },

@@ -1,11 +1,13 @@
 import { useSignIn, useSignUp } from '@clerk/expo';
 import { useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, Pressable, SafeAreaView, StyleSheet, TouchableWithoutFeedback, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { AuthLayout } from '@/components/auth-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { AppText } from '@/components/ui/app-text';
-import { Palette, Typography } from '@/constants/theme';
+import { Message } from '@/components/ui/message';
+import { SegmentedControl } from '@/components/ui/segmented-control';
+import { AuthTokens } from '@/constants/auth-tokens';
 
 type AuthMode = 'sign-in' | 'sign-up';
 // form: identifier + password. verify: a code to confirm a new account or a
@@ -13,6 +15,11 @@ type AuthMode = 'sign-in' | 'sign-up';
 type Step = 'form' | 'verify' | 'forgot' | 'reset';
 
 const MIN_PASSWORD_LENGTH = 8; // Clerk's default minimum
+const PASSWORD_HINT = `At least ${MIN_PASSWORD_LENGTH} characters.`;
+const MODES = [
+  { key: 'sign-in', label: 'Sign in' },
+  { key: 'sign-up', label: 'Create account' },
+] as const;
 
 // Clerk API errors carry a readable longMessage per problem; prefer that over
 // the generic top-level message.
@@ -22,6 +29,8 @@ function clerkErrorMessage(cause: unknown, fallback: string) {
   if (first) return first.longMessage ?? first.message ?? fallback;
   return cause instanceof Error ? cause.message : fallback;
 }
+
+const digitsOnly = (value: string) => value.replace(/\D/g, '').slice(0, AuthTokens.codeLength);
 
 export default function AuthScreen() {
   const { signIn } = useSignIn();
@@ -35,14 +44,17 @@ export default function AuthScreen() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  // Returns whether the action succeeded, so the code screen can clear a wrong code
   const run = async (action: () => Promise<void>, fallback: string) => {
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
       await action();
+      return true;
     } catch (cause) {
       setError(clerkErrorMessage(cause, fallback));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -92,10 +104,10 @@ export default function AuthScreen() {
       }
     }, mode === 'sign-up' ? 'We could not create your account.' : 'We could not sign you in.');
 
-  const verifyCode = () =>
-    run(async () => {
+  const verifyCode = async (entered: string) => {
+    const verified = await run(async () => {
       if (mode === 'sign-up') {
-        const result = await signUp.verifications.verifyEmailCode({ code: code.trim() });
+        const result = await signUp.verifications.verifyEmailCode({ code: entered });
         if (result.error) throw result.error;
         if (signUp.status === 'missing_requirements') {
           // The app collects an email and a password. If the Clerk
@@ -107,11 +119,22 @@ export default function AuthScreen() {
         const finalized = await signUp.finalize();
         if (finalized.error) throw finalized.error;
       } else {
-        const result = await signIn.mfa.verifyEmailCode({ code: code.trim() });
+        const result = await signIn.mfa.verifyEmailCode({ code: entered });
         if (result.error) throw result.error;
         await continueSignIn();
       }
     }, 'That code could not be verified.');
+    // Clear it so the next full code submits by itself again
+    if (!verified) setCode('');
+  };
+
+  // The code submits itself as soon as all six digits are in; there's no Verify button
+  const changeCode = (value: string) => {
+    const next = digitsOnly(value);
+    setCode(next);
+    if (next.length > 0) setError(null);
+    if (next.length === AuthTokens.codeLength && !busy) void verifyCode(next);
+  };
 
   const resendCode = () =>
     run(async () => {
@@ -136,7 +159,7 @@ export default function AuthScreen() {
 
   const resetPassword = () =>
     run(async () => {
-      const verified = await signIn.resetPasswordEmailCode.verifyCode({ code: code.trim() });
+      const verified = await signIn.resetPasswordEmailCode.verifyCode({ code });
       if (verified.error) throw verified.error;
       const submitted = await signIn.resetPasswordEmailCode.submitPassword({ password });
       if (submitted.error) throw submitted.error;
@@ -151,29 +174,128 @@ export default function AuthScreen() {
 
   const passwordValid = password.length >= MIN_PASSWORD_LENGTH;
   const formReady = !!identifier.trim() && (mode === 'sign-in' ? password.length > 0 : passwordValid);
-  const codeReady = code.trim().length === 6;
-  const subtitle = {
-    form: 'Your next story starts here',
-    verify: 'Check your messages',
-    forgot: 'Reset your password',
-    reset: 'Choose a new password',
-  }[step];
+  const codeReady = code.length === AuthTokens.codeLength;
+  const messages = (
+    <>
+      {error ? <Message type="error" text={error} /> : null}
+      {notice ? <Message type="success" text={notice} /> : null}
+    </>
+  );
+  const resendLink = <Button variant="tertiary" size="small" title="Resend code" onPress={resendCode} disabled={busy} />;
+
+  if (step === 'verify') {
+    return (
+      <AuthLayout
+        title="Check your inbox"
+        onBack={() => goTo('form')}
+        form={
+          <>
+            <Input
+              label="Verification code"
+              value={code}
+              onChangeText={changeCode}
+              autoFocus
+              keyboardType="number-pad"
+              autoComplete="one-time-code"
+              textContentType="oneTimeCode"
+              maxLength={AuthTokens.codeLength}
+              error={error ?? undefined}
+            />
+            {notice ? <Message type="success" text={notice} /> : null}
+          </>
+        }
+        actions={resendLink}
+      />
+    );
+  }
+
+  if (step === 'forgot') {
+    return (
+      <AuthLayout
+        title="Reset your password"
+        onBack={() => goTo('form')}
+        form={
+          <>
+            <Input
+              label="Email address"
+              value={identifier}
+              onChangeText={setIdentifier}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="email-address"
+              autoComplete="email"
+            />
+            {messages}
+          </>
+        }
+        actions={
+          <Button
+            variant="primary"
+            title="Send reset code"
+            onPress={sendResetCode}
+            loading={busy}
+            disabled={!identifier.trim()}
+            style={styles.fullWidth}
+          />
+        }
+      />
+    );
+  }
+
+  if (step === 'reset') {
+    return (
+      <AuthLayout
+        title="Choose a new password"
+        subtitle="We sent a reset code to your email."
+        onBack={() => goTo('forgot')}
+        form={
+          <>
+            <Input
+              label="Reset code"
+              value={code}
+              onChangeText={(value) => setCode(digitsOnly(value))}
+              keyboardType="number-pad"
+              autoComplete="one-time-code"
+              textContentType="oneTimeCode"
+              maxLength={AuthTokens.codeLength}
+            />
+            <Input
+              label="New password"
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry
+              autoCapitalize="none"
+              autoComplete="new-password"
+              textContentType="newPassword"
+              hint={!passwordValid ? PASSWORD_HINT : undefined}
+            />
+            {messages}
+          </>
+        }
+        actions={
+          <>
+            <Button
+              variant="primary"
+              title="Reset password"
+              onPress={resetPassword}
+              loading={busy}
+              disabled={!codeReady || !passwordValid}
+              style={styles.fullWidth}
+            />
+            {resendLink}
+          </>
+        }
+      />
+    );
+  }
 
   return (
-    <SafeAreaView style={styles.screen}>
-      {/* Tapping outside a field closes the keyboard; the number pad has no done key. */}
-      <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
-      <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={styles.content}>
-        <AppText variant="heading" style={styles.title}>Yuji</AppText>
-        <AppText variant="supporting" style={styles.subtitle}>{subtitle}</AppText>
-
-        {step === 'form' && (
-          <>
-            <View style={styles.switchRow}>
-              <ModeChoice selected={mode === 'sign-in'} label="Sign in" onPress={() => switchMode('sign-in')} />
-              <ModeChoice selected={mode === 'sign-up'} label="Create account" onPress={() => switchMode('sign-up')} />
-            </View>
+    <AuthLayout
+      title="Your next story starts here"
+      form={
+        <View style={styles.formGroup}>
+          <SegmentedControl shape="pill" segments={MODES} value={mode} onChange={switchMode} accessibilityLabel="Sign in or create an account" />
+          <View style={styles.fields}>
             {mode === 'sign-up' ? (
               <Input
                 label="Email address"
@@ -203,108 +325,33 @@ export default function AuthScreen() {
               autoCapitalize="none"
               autoComplete={mode === 'sign-up' ? 'new-password' : 'current-password'}
               textContentType={mode === 'sign-up' ? 'newPassword' : 'password'}
-              hint={mode === 'sign-up' && !passwordValid ? `At least ${MIN_PASSWORD_LENGTH} characters.` : undefined}
+              hint={mode === 'sign-up' ? PASSWORD_HINT : undefined}
             />
-            {error && <AppText style={styles.error}>{error}</AppText>}
-            <Button
-              title={mode === 'sign-up' ? 'Create account' : 'Sign in'}
-              onPress={submitForm}
-              loading={busy}
-              disabled={!formReady}
-              filled={formReady}
-            />
-            {mode === 'sign-in' && (
-              <Pressable onPress={() => goTo('forgot')} style={styles.link}>
-                <AppText variant="label" color="coral">Forgot password?</AppText>
-              </Pressable>
-            )}
-          </>
-        )}
-
-        {step === 'verify' && (
-          <>
-            <AppText style={styles.hint}>
-              {mode === 'sign-up' ? `We sent a code to ${identifier.trim()}.` : 'New device: we sent a code to your email.'}
-            </AppText>
-            <Input label="Verification code" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={6} />
-            {error && <AppText style={styles.error}>{error}</AppText>}
-            {notice && <AppText style={styles.hint}>{notice}</AppText>}
-            <Button title="Verify and continue" onPress={verifyCode} loading={busy} disabled={!code.trim()} filled={codeReady} />
-            <Pressable onPress={resendCode} disabled={busy} style={styles.link}>
-              <AppText variant="label" color="coral">Resend code</AppText>
-            </Pressable>
-            <Pressable onPress={() => goTo('form')} style={styles.link}>
-              <AppText variant="label" color="coral">Back</AppText>
-            </Pressable>
-          </>
-        )}
-
-        {step === 'forgot' && (
-          <>
-            <Input
-              label="Email address"
-              value={identifier}
-              onChangeText={setIdentifier}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
-              autoComplete="email"
-            />
-            {error && <AppText style={styles.error}>{error}</AppText>}
-            <Button title="Send reset code" onPress={sendResetCode} loading={busy} disabled={!identifier.trim()} filled={!!identifier.trim()} />
-            <Pressable onPress={() => goTo('form')} style={styles.link}>
-              <AppText variant="label" color="coral">Back to sign in</AppText>
-            </Pressable>
-          </>
-        )}
-
-        {step === 'reset' && (
-          <>
-            <AppText style={styles.hint}>We sent a reset code to your email.</AppText>
-            <Input label="Reset code" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={6} />
-            <Input
-              label="New password"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoCapitalize="none"
-              autoComplete="new-password"
-              textContentType="newPassword"
-              hint={!passwordValid ? `At least ${MIN_PASSWORD_LENGTH} characters.` : undefined}
-            />
-            {error && <AppText style={styles.error}>{error}</AppText>}
-            {notice && <AppText style={styles.hint}>{notice}</AppText>}
-            <Button title="Reset password" onPress={resetPassword} loading={busy} disabled={!codeReady || !passwordValid} filled={codeReady && passwordValid} />
-            <Pressable onPress={resendCode} disabled={busy} style={styles.link}>
-              <AppText variant="label" color="coral">Resend code</AppText>
-            </Pressable>
-            <Pressable onPress={() => goTo('form')} style={styles.link}>
-              <AppText variant="label" color="coral">Back to sign in</AppText>
-            </Pressable>
-          </>
-        )}
-      </View>
-      </KeyboardAvoidingView>
-      </TouchableWithoutFeedback>
-    </SafeAreaView>
+            {messages}
+          </View>
+        </View>
+      }
+      actions={
+        <>
+          <Button
+            variant="primary"
+            title={mode === 'sign-up' ? 'Create account' : 'Sign in'}
+            onPress={submitForm}
+            loading={busy}
+            disabled={!formReady}
+            style={styles.fullWidth}
+          />
+          {mode === 'sign-in' && (
+            <Button variant="tertiary" size="small" title="Forgot password?" onPress={() => goTo('forgot')} />
+          )}
+        </>
+      }
+    />
   );
 }
 
-function ModeChoice({ selected, label, onPress }: { selected: boolean; label: string; onPress: () => void }) {
-  return <Pressable onPress={onPress} style={[styles.choice, selected && styles.choiceSelected]}><AppText style={selected ? styles.choiceTextSelected : styles.choiceText}>{label}</AppText></Pressable>;
-}
-
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Palette.warmWhite, justifyContent: 'center' },
-  content: { width: '100%', maxWidth: 460, alignSelf: 'center', padding: 28, gap: 18 },
-  title: { color: Palette.coral, textAlign: 'center', fontSize: 40 },
-  subtitle: { textAlign: 'center', color: Palette.black },
-  switchRow: { flexDirection: 'row', gap: 10 },
-  choice: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1, borderColor: Palette.lightPink },
-  choiceSelected: { backgroundColor: Palette.lightPink, borderColor: Palette.coral },
-  choiceText: { ...Typography.label, color: Palette.black },
-  choiceTextSelected: { ...Typography.label, color: Palette.coral },
-  hint: { textAlign: 'center', color: Palette.black },
-  error: { textAlign: 'center', color: Palette.coral },
-  link: { alignSelf: 'center' },
+  formGroup: { gap: AuthTokens.formGap },
+  fields: { gap: AuthTokens.fieldGap },
+  fullWidth: { alignSelf: 'stretch' },
 });
