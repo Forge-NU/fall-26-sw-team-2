@@ -23,7 +23,10 @@ import {
   visibleTripWhere,
 } from '../trips/trip-rules';
 import { lockTripForShare } from '../trips/trip-locks';
-import { toLocation } from '../locations/locations.service';
+import {
+  locationSaveInclude,
+  toLocation,
+} from '../locations/locations.service';
 import { refreshLocationRatings } from '../locations/location-ratings';
 import { assertCanAttachLocation } from '../locations/custom-locations';
 import { CreatePostDto } from './dto/create-post.dto';
@@ -53,7 +56,7 @@ function postInclude(viewerId: string) {
         members: viewerMembership(viewerId),
       },
     },
-    location: true,
+    location: { include: locationSaveInclude(viewerId) },
     media: { orderBy: { position: 'asc' } },
     _count: { select: { likes: true, saves: true, comments: true } },
     likes: { where: { userId: viewerId }, select: { userId: true } },

@@ -2,6 +2,8 @@ import {
   Controller,
   Delete,
   HttpCode,
+  Get,
+  Query,
   Param,
   ParseUUIDPipe,
   Post,
@@ -9,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
+import { PaginationQueryDto } from '../common/pagination';
 import { SavesService } from './saves.service';
 
 // GET /api/me/saved/trips and /api/me/saved/posts are in TripsController and
@@ -17,6 +20,31 @@ import { SavesService } from './saves.service';
 @UseGuards(ClerkAuthGuard)
 export class SavesController {
   constructor(private readonly savesService: SavesService) {}
+
+  @Post('locations/:id/save')
+  @HttpCode(200)
+  savePlace(
+    @CurrentUser() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.savesService.savePlace(userId, id);
+  }
+
+  @Delete('locations/:id/save')
+  unsavePlace(
+    @CurrentUser() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.savesService.unsavePlace(userId, id);
+  }
+
+  @Get('me/saved/places')
+  listSavedPlaces(
+    @CurrentUser() userId: string,
+    @Query() query: PaginationQueryDto,
+  ) {
+    return this.savesService.listSavedPlaces(userId, query);
+  }
 
   @Post('trips/:id/save')
   @HttpCode(200)
