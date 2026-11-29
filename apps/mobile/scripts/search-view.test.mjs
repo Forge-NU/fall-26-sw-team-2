@@ -11,9 +11,8 @@ import {
   searchView,
 } from '../src/lib/search/search-view.ts';
 
-const centers = { permission: 'granted', nearMe: null, mapCenter: { latitude: 38.77, longitude: -9.1 } };
 const filters = defaultSearchFilters();
-const req = (over = {}) => searchRequest({ active: true, debounced: 'lisbon', tab: 'all', filters, centers, ...over });
+const req = (over = {}) => searchRequest({ active: true, debounced: 'lisbon', tab: 'all', filters, ...over });
 // The query key useSearch gives a request
 const keyOf = ({ q, filtersKey }, tab = 'all') => queryKeys.search(tab, q, filtersKey);
 

@@ -7,14 +7,17 @@ import { search } from '@/api/search';
 import { uniqueById } from '@/lib/follow-cache';
 import {
   activeFilterCount,
+  clearFilters,
   defaultSearchFilters,
-  type SearchCenters,
+  hasActiveFilters,
   type SearchFilters,
   type SearchTab,
 } from '@/lib/search/filters';
 import { keepPreviousResults, resetsSearch, searchRequest, searchView } from '@/lib/search/search-view';
 
 const DEBOUNCE_MS = 300;
+// The All preview returns up to this many of each type (GET /api/search without type)
+const PREVIEW_LIMIT = 3;
 // The pages query when the "All" tab is showing: never fetched, and a different
 // key from the preview so the two cache shapes never share an entry.
 const NO_PAGES = ['search', 'none'] as const;
@@ -38,7 +41,7 @@ export function useDebounced<T>(value: T, ms: number) {
  * back doesn't. Requests wait for typing to pause, and React Query drops the
  * response to a query that has since changed.
  */
-export function useSearch({ query, active, centers }: { query: string; active: boolean; centers: SearchCenters }) {
+export function useSearch({ query, active }: { query: string; active: boolean }) {
   const [tab, setTab] = useState<SearchTab>('all');
   const [filters, setFilters] = useState<SearchFilters>(defaultSearchFilters);
   const [wasActive, setWasActive] = useState(active);
@@ -52,7 +55,7 @@ export function useSearch({ query, active, centers }: { query: string; active: b
 
   const trimmed = query.trim();
   const debounced = useDebounced(trimmed, DEBOUNCE_MS);
-  const { request, q, filtersKey, validationError } = searchRequest({ active, debounced, tab, filters, centers });
+  const { request, q, filtersKey, validationError } = searchRequest({ active, debounced, tab, filters });
   const sameSearch = (key: readonly unknown[] | undefined) => keepPreviousResults(key, q, filtersKey);
 
   const preview = useQuery({
@@ -95,9 +98,11 @@ export function useSearch({ query, active, centers }: { query: string; active: b
     filters,
     /** Takes a value or an updater, like useState's setter */
     setFilters,
-    resetFilters: () => setFilters(defaultSearchFilters()),
+    /** Clears the dates, rating and category; the sort stays */
+    resetFilters: () => setFilters(clearFilters),
     validationError,
     activeFilterCount: activeFilterCount(filters, tab),
+    hasActiveFilters: hasActiveFilters(filters, tab),
     status,
     /** A request is waiting on the debounce or the network */
     searching: typing || current.isFetching,
@@ -105,6 +110,8 @@ export function useSearch({ query, active, centers }: { query: string; active: b
     preview: tab === 'all' && showData ? (preview.data ?? null) : null,
     page:
       tab !== 'all' && showData ? { items: uniqueById(items), nextCursor: lastPage?.nextCursor ?? null } : null,
+    /** The All preview's limit per type, so a full section means there may be more */
+    previewLimit: PREVIEW_LIMIT,
     loadingMore: pages.isFetchingNextPage,
     pageError,
     loadMore: () => {

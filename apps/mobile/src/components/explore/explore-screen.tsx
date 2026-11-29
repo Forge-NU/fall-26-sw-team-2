@@ -1,7 +1,7 @@
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Keyboard, Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, Keyboard, Linking, Platform, StyleSheet, View } from 'react-native';
 import MapView, { type Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type {
@@ -9,9 +9,7 @@ import type {
   MapAudience,
   MapPlacePin,
   PlaceSuggestion,
-  PostResponse,
   SearchPlace,
-  TripResponse,
 } from 'shared-types';
 
 import { newSearchSessionToken, retrievePlace, type MapboxPlace } from '@/api/locations';
@@ -24,10 +22,6 @@ import { MapPin } from '@/components/explore/rating-pin';
 import { Sheet } from '@/components/explore/sheet';
 import { SearchFiltersSheet } from '@/components/search/search-filters-sheet';
 import { SearchResultsPanel } from '@/components/search/search-results-panel';
-import { BottomSheet } from '@/components/bottom-sheet';
-import { PostCard } from '@/components/content/post-card';
-import { TripCard } from '@/components/content/trip-card';
-import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast-provider';
 import { MapTokens } from '@/constants/map-tokens';
 import { Colors, Spacing } from '@/constants/theme';
@@ -42,13 +36,13 @@ import {
   aroundTitle,
   DEFAULT_AUDIENCE,
   deltaForFeature,
+  MAPBOX_CATEGORY,
   regionForBounds,
   WORLD_REGION,
   type LatLng,
   type MapRegion,
 } from '@/lib/map/live-map';
 import { regionFor } from '@/lib/map-zoom';
-import type { Coordinate, LocationPermission } from '@/lib/search/filters';
 import { isSearchOpen } from '@/lib/search/search-view';
 
 // How far in to zoom on the user, and on a place when its sheet opens
@@ -81,23 +75,20 @@ export default function ExploreScreen() {
   const [selected, setSelected] = useState<SheetPlace | null>(null);
   const [opening, setOpening] = useState(false);
 
-  // Location: the blue dot, Near me, and search's distance
+  // Location: the blue dot and Near me
   const [locationOn, setLocationOn] = useState(false);
   const [nearMe, setNearMe] = useState(false);
   const [locating, setLocating] = useState(false);
-  const [permission, setPermission] = useState<LocationPermission>('undetermined');
-  const [userPosition, setUserPosition] = useState<Coordinate | null>(null);
-  const [mapCenter, setMapCenter] = useState<Coordinate>(WORLD_REGION);
 
   // Search
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
+  // The Filters sheet, and whether it opens on the calendar (Trips' Dates button)
   const [searchFiltersOpen, setSearchFiltersOpen] = useState(false);
-  const [previewContent, setPreviewContent] = useState<{ trip: TripResponse } | { post: PostResponse } | null>(null);
+  const [filtersOnDates, setFiltersOnDates] = useState(false);
   // Real-world places from Mapbox, shown under the app's own results. A Mapbox
   // session is the /suggest calls plus one /retrieve, so start a new one after each pick.
   const [searchSession, setSearchSession] = useState(newSearchSessionToken);
-  const world = usePlaceSearch(query, searchSession);
   const [openingWorldId, setOpeningWorldId] = useState<string | null>(null);
 
   const headerTop = insets.top + Spacing.two;
@@ -109,7 +100,15 @@ export default function ExploreScreen() {
   // Search stays open (text, tab, filters) while a result is opened on top and
   // when a map pin is tapped mid-search; it resets once it's closed.
   const searchActive = isSearchOpen(searchOpen, query);
-  const search = useSearch({ query, active: searchActive, centers: { permission, nearMe: userPosition, mapCenter } });
+  const search = useSearch({ query, active: searchActive });
+  // With a category chip on, Mapbox's places are that category's points of interest
+  const searchCategory = search.filters.category;
+  const world = usePlaceSearch(
+    query,
+    searchSession,
+    searchCategory ? ['poi'] : undefined,
+    searchCategory ? MAPBOX_CATEGORY[searchCategory] : undefined,
+  );
   // Leaving the screen only closes the menus; the search itself stays
   useFocusEffect(
     useCallback(
@@ -157,7 +156,6 @@ export default function ExploreScreen() {
       try {
         const { status } = await Location.requestForegroundPermissionsAsync();
         if (cancelled) return;
-        setPermission(status === 'granted' ? 'granted' : 'denied');
         if (status !== 'granted') return;
         setLocationOn(true);
         // The last known fix is instant; a fresh one can take a few seconds.
@@ -166,7 +164,6 @@ export default function ExploreScreen() {
           (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
         if (cancelled) return;
         const here = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
-        setUserPosition(here);
         setUserStart(here);
       } catch {
         // Location Services off or the request failed: stay on the world
@@ -277,32 +274,23 @@ export default function ExploreScreen() {
       onConfirm: () => void Linking.openSettings(),
     });
 
-  // Near me, and search's "near me" distance
-  const locate = async (forSearch = false) => {
+  // Near me
+  const locate = async () => {
     if (locating) return;
     setLocating(true);
-    const fallBack = () => {
-      if (forSearch) search.setFilters((f) => ({ ...f, distanceSource: 'mapCenter' }));
-    };
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
-      setPermission(status === 'granted' ? 'granted' : 'denied');
       if (status !== 'granted' || !(await Location.hasServicesEnabledAsync())) {
-        fallBack();
         locationIsOff();
         return;
       }
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       setLocationOn(true);
-      setUserPosition({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
-      if (!forSearch) {
-        flyTo(pos.coords, USER_DELTA);
-        setNearMe(true);
-      }
+      flyTo(pos.coords, USER_DELTA);
+      setNearMe(true);
     } catch {
       // The position request failed or timed out. Not an error the person
       // caused, so it's an info toast, not red.
-      fallBack();
       showToast({ message: 'Couldn’t find your location', variant: 'info' });
     } finally {
       setLocating(false);
@@ -362,7 +350,6 @@ export default function ExploreScreen() {
         onPanDrag={() => setNearMe(false)}
         onRegionChangeComplete={(r: Region) => {
           setRegion(r);
-          setMapCenter({ latitude: r.latitude, longitude: r.longitude });
         }}
         onPress={(e) => {
           if (e.nativeEvent.action === 'marker-press') return;
@@ -462,18 +449,17 @@ export default function ExploreScreen() {
           ) : (
             <SearchResultsPanel
               search={search}
-              onFilters={() => {
+              onFilters={(options) => {
                 Keyboard.dismiss();
+                setFiltersOnDates(options?.dates ?? false);
                 setSearchFiltersOpen(true);
               }}
               filtersOpen={searchFiltersOpen}
               onPlace={openSearchPlace}
               onProfile={openProfile}
-              onTrip={(trip) => {
-                if (trip.id.startsWith('search-trip-')) setPreviewContent({ trip });
-                else router.push({ pathname: '/trips/[id]', params: { id: trip.id } });
-              }}
-              onPost={(post) => setPreviewContent({ post })}
+              // Trips and posts open above the tabs, so Back returns to this search
+              onTrip={(trip) => router.push({ pathname: '/trips/[id]', params: { id: trip.id } })}
+              onPost={(post) => router.push({ pathname: '/posts/[id]', params: { id: post.id } })}
               world={{
                 places: world.suggestions,
                 searching: world.searching,
@@ -518,28 +504,8 @@ export default function ExploreScreen() {
         tab={search.tab}
         value={search.filters}
         onChange={search.setFilters}
-        centers={{ permission, nearMe: userPosition, mapCenter }}
-        locating={locating}
-        onRequestLocation={() => {
-          void locate(true);
-        }}
+        openDates={filtersOnDates}
       />
-      <BottomSheet visible={previewContent !== null} onClose={() => setPreviewContent(null)} title="Search result">
-        <ScrollView>
-          {previewContent &&
-            ('trip' in previewContent ? <TripCard trip={previewContent.trip} /> : <PostCard post={previewContent.post} />)}
-          {previewContent && 'post' in previewContent && !previewContent.post.tripId.startsWith('search-trip-') && (
-            <Button
-              title="View trip"
-              onPress={() => {
-                const { tripId: id, visitedOn: day } = previewContent.post;
-                setPreviewContent(null);
-                router.push({ pathname: '/trips/[id]', params: { id, day } });
-              }}
-            />
-          )}
-        </ScrollView>
-      </BottomSheet>
     </View>
   );
 }

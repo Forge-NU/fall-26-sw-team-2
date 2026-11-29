@@ -38,3 +38,14 @@ reusing one with different filters or sort returns 400.
 ## Pending integrations
 
 - **#90:** Replace `search-cursor.ts` with the shared pagination helper.
+
+## The app (REB-9 #166)
+
+Search lives in the Maps tab's sheet: `components/search/search-results-panel.tsx`, `search-filters-sheet.tsx`, and the rules in `lib/search/filters.ts` (frames MAP-05a to 05i, 06a, 06b).
+
+- **Scopes and their controls** (`searchControls`). All and Posts: Sort and the Filters button. Places: Sort and a Rating menu. Trips: Sort and a Dates button, which opens the Filters sheet on its calendar. People: only the count. The category chips sit under the scopes on All and Places, and send `category`. The same chip also limits the Mapbox "More places" to that POI category (`poi_category` on `/suggest`).
+- **The Filters sheet** holds only Dates and Rating (Any, 4+, 4.5+), shows only the rows that apply to the scope, and applies each pick at once. There's no Apply or Reset. The Filters button's badge counts the dates and rating that are set. "Clear filters" on the empty state clears the dates, rating and category, and keeps the sort.
+- **Distance isn't in the app.** The API still takes `lat`, `lng` and `radiusKm`, but the app no longer sends them.
+- **The count** ("7 places", "11 results") counts what's loaded, since the API returns no totals, with a + when there's more: "20+ places".
+- **States.** Under 2 characters it shows only the scopes and chips. Loading is a skeleton, a failure is `LoadError` ("Couldn't load results"), and no matches is "No results", with Clear filters when a filter is set. Empty sections on All are hidden.
+- **Results open directly**: a post opens its page, a trip its trip page, a person their profile and a place its sheet on the map.
