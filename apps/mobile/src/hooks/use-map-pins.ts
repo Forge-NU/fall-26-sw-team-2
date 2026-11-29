@@ -3,9 +3,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MapBounds, MapPinsResponse } from 'shared-types';
 
 import { searchMapboxCategory, type MapboxPlace } from '@/api/locations';
-import { getMapPins, type MapFilters } from '@/api/map';
+import { getMapPins, mapScope, type MapFilters } from '@/api/map';
 import { queryKeys } from '@/api/query-keys';
-import { regionToBounds, roundBounds, type MapRegion } from '@/lib/map/live-map';
+import { pinsExtent, regionToBounds, roundBounds, WORLD_BOUNDS, type MapRegion } from '@/lib/map/live-map';
 import { showToast } from '@/lib/toast';
 
 // The map waits this long after it settles before asking, so a pan that
@@ -34,7 +34,7 @@ export function useMapPins(region: MapRegion | null, filters: MapFilters) {
   }, [region]);
 
   const pins = useQuery({
-    queryKey: queryKeys.mapPins(bounds, filters.audience, filters.category),
+    queryKey: queryKeys.mapPins(bounds, mapScope(filters), filters.category),
     queryFn: ({ signal }) => getMapPins(bounds!, filters, signal),
     enabled: bounds !== null,
     placeholderData: keepPreviousData,
@@ -84,6 +84,30 @@ export function useMapPins(region: MapRegion | null, filters: MapFilters) {
     newPlaces,
     loading: pins.isFetching,
     refetch: pins.refetch,
+  };
+}
+
+/**
+ * All of one traveler's places (MAP-4 #95), for zooming to fit them and for
+ * the empty card. One request for the whole world: past 300 places it comes
+ * back as clusters, whose bounds still give the extent. Not filtered by
+ * category, so "no places" means none at all.
+ */
+export function useTravelerPins(userId: string | null) {
+  const query = useQuery({
+    queryKey: queryKeys.mapPins(WORLD_BOUNDS, `user:${userId}`, null),
+    queryFn: ({ signal }) => getMapPins(WORLD_BOUNDS, { audience: 'everyone', category: null, userId }, signal),
+    enabled: userId !== null,
+    meta: { toast: false },
+  });
+  const extent = useMemo(() => (query.data ? pinsExtent(query.data.pins) : null), [query.data]);
+  return {
+    /** Null until it loads (or with no traveler) */
+    extent,
+    empty: query.data ? query.data.totals.locationCount === 0 : false,
+    loaded: query.data !== undefined,
+    failed: query.isError,
+    refetch: query.refetch,
   };
 }
 

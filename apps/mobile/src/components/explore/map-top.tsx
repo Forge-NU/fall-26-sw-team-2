@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { LocationCategory, MapAudience } from 'shared-types';
 
@@ -26,6 +27,8 @@ type Props = {
   onNearMe: () => void;
   category: LocationCategory | null;
   onCategory: (category: LocationCategory | null) => void;
+  /** Under the chips: one traveler's person chip and empty card (MAP-4 #95) */
+  below?: ReactNode;
 };
 
 /** The floating top of the map (MAP-3 #47): search, then Friends ▾, Near me and the categories */
@@ -44,6 +47,7 @@ export function MapTop({
   onNearMe,
   category,
   onCategory,
+  below,
 }: Props) {
   return (
     <>
@@ -84,6 +88,11 @@ export function MapTop({
             ))}
           </ScrollView>
         )}
+        {showChips && below ? (
+          <View style={styles.below} pointerEvents="box-none">
+            {below}
+          </View>
+        ) : null}
         {showChips && menuOpen && (
           <MenuPopover
             accessibilityLabel="Whose places"
@@ -108,4 +117,6 @@ const styles = StyleSheet.create({
   chipsScroll: { marginTop: Spacing.two },
   chips: { gap: Spacing.two, paddingHorizontal: Spacing.three, paddingTop: Spacing.one, paddingBottom: Spacing.twelve },
   menu: { position: 'absolute', left: Spacing.three },
+  // 8 under the chips (frame 08a); the chips row keeps 12 under it for their shadow
+  below: { paddingHorizontal: Spacing.three, marginTop: Spacing.two - Spacing.twelve, gap: Spacing.three },
 });

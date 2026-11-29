@@ -6,12 +6,16 @@ const {
   aroundTitle,
   audienceLabel,
   categoryFromMapbox,
+  fitRegion,
   mostCommonCity,
+  pinsExtent,
   placeSubtitle,
   ratingLine,
   regionForBounds,
   regionToBounds,
   roundBounds,
+  travelerChipLabel,
+  travelerEmptyCopy,
   wrapLongitude,
 } = await import('../src/lib/map/live-map.ts');
 const { decodeComposerPlace, encodeComposerPlace, previewLocation } = await import('../src/lib/composer-place.ts');
@@ -87,6 +91,40 @@ test('the Around card counts logs, or places in a category', () => {
   assert.equal(aroundSubtitle('me', null, { locationCount: 0, postCount: 0 }), 'You haven’t logged anything here yet');
   assert.equal(aroundSubtitle('friends', 'hotels', { locationCount: 0, postCount: 0 }), 'No hotels from friends here yet');
   assert.equal(aroundSubtitle('everyone', null, { locationCount: 900, postCount: 1250 }), '1.3k travel logs from travelers');
+});
+
+test("one traveler's map counts their posts (MAP-4)", () => {
+  const maya = { name: 'Maya' };
+  assert.equal(aroundSubtitle(maya, null, { locationCount: 3, postCount: 8 }), '8 posts from Maya');
+  assert.equal(aroundSubtitle(maya, null, { locationCount: 1, postCount: 1 }), '1 post from Maya');
+  assert.equal(aroundSubtitle(maya, 'food', { locationCount: 2, postCount: 5 }), '2 food places from Maya');
+  assert.equal(aroundSubtitle(maya, null, { locationCount: 0, postCount: 0 }), 'No posts from Maya here yet');
+  assert.equal(travelerChipLabel('Maya', false), 'Showing Maya’s places');
+  assert.equal(travelerChipLabel('Maya', true), 'Showing your places');
+  assert.deepEqual(travelerEmptyCopy('Maya', false), {
+    title: 'Maya hasn’t posted any places yet',
+    body: 'Places show up here once Maya posts from them.',
+  });
+  assert.equal(travelerEmptyCopy('Maya', true).title, 'You haven’t posted any places yet');
+});
+
+test("a traveler's extent covers their places and clusters", () => {
+  assert.equal(pinsExtent([]), null);
+  const at = (latitude, longitude) => ({ kind: 'place', location: { latitude, longitude }, postCount: 1, rating: null });
+  assert.deepEqual(pinsExtent([at(35.0, 135.7), at(34.9, 135.8)]), { north: 35.0, south: 34.9, east: 135.8, west: 135.7 });
+  const cluster = { kind: 'cluster', bounds: { north: 39, south: 38, east: -9, west: -10 } };
+  assert.deepEqual(pinsExtent([at(35, 135), cluster]), { north: 39, south: 35, east: 135, west: -10 });
+});
+
+test('fitting one place zooms to a neighborhood, not a building', () => {
+  const one = fitRegion({ north: 35, south: 35, east: 135, west: 135 });
+  assert.equal(one.latitude, 35);
+  assert.equal(one.longitude, 135);
+  assert.ok(one.latitudeDelta >= 0.03 && one.longitudeDelta >= 0.03);
+  const city = fitRegion({ north: 35.1, south: 34.9, east: 135.8, west: 135.6 });
+  assert.ok(Math.abs(city.latitudeDelta - 0.32) < 1e-9);
+  const world = fitRegion({ north: 80, south: -80, east: 179, west: -179 });
+  assert.ok(world.latitudeDelta <= 170 && world.longitudeDelta <= 360);
 });
 
 test('the rating line says friend ratings only for Friends', () => {
