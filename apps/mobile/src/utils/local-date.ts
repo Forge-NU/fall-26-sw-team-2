@@ -73,6 +73,16 @@ export function formatDateRange(startDate: string, endDate: string): string {
   return `${MONTHS[start.month - 1]} ${start.day} – ${endText}, ${end.year}`;
 }
 
+// The trip card's dates, without the year: "Apr 3", "Apr 3 – 9" or "Mar 28 – Apr 2"
+export function formatShortDateRange(startDate: string, endDate: string): string {
+  const start = parts(startDate);
+  const end = parts(endDate);
+  const startText = `${MONTHS[start.month - 1]} ${start.day}`;
+  if (startDate === endDate) return startText;
+  const endText = start.month === end.month && start.year === end.year ? `${end.day}` : `${MONTHS[end.month - 1]} ${end.day}`;
+  return `${startText} – ${endText}`;
+}
+
 // "Oct"
 export function monthName(month: number): string {
   return MONTHS[month - 1];

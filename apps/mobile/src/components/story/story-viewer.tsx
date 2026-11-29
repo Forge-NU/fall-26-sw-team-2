@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -9,10 +10,12 @@ import { Icon } from '@/components/icon';
 import { AppText } from '@/components/ui/app-text';
 import { Avatar } from '@/components/ui/avatar';
 import { confirmAction } from '@/lib/confirm';
+import { ChipTokens } from '@/constants/chip-tokens';
 import { StoryTokens } from '@/constants/story-tokens';
 import { Palette, Radii, Spacing } from '@/constants/theme';
 import { useDeleteStory } from '@/hooks/use-stories';
 import { useCurrentUser } from '@/lib/current-user';
+import { markStorySeen } from '@/lib/story-seen';
 import { flattenGroups, stepStory, storyAfterLeaving, storyAge, storyOwnerName, storyPlaceName } from '@/lib/stories';
 
 /** How long each story shows before moving on */
@@ -96,6 +99,12 @@ export function StoryViewer({
     if (shouldClose) onClose();
   }, [shouldClose, onClose]);
 
+  // Seen once its photo shows, so the stories bar can turn the ring grey
+  const seenStory = loadedId === storyId ? story : undefined;
+  useEffect(() => {
+    if (seenStory) markStorySeen(seenStory);
+  }, [seenStory]);
+
   // Loads the next photo while this one shows
   const nextUrl = stepStory(stories, storyId, 1)?.imageUrl;
   useEffect(() => {
@@ -168,6 +177,17 @@ export function StoryViewer({
         onPress={(event) => step(event.nativeEvent.locationX < width / 3 ? -1 : 1)}
       />
 
+      <LinearGradient
+        pointerEvents="none"
+        colors={[...StoryTokens.viewer.topScrim.colors]}
+        style={[styles.topScrim, { height: StoryTokens.viewer.topScrim.height + insets.top }]}
+      />
+      <LinearGradient
+        pointerEvents="none"
+        colors={[...StoryTokens.viewer.bottomScrim.colors]}
+        style={[styles.bottomScrim, { height: StoryTokens.viewer.bottomScrim.height + insets.bottom }]}
+      />
+
       <View style={[styles.top, { paddingTop: insets.top + Spacing.two }]} pointerEvents="box-none">
         <View style={styles.bars}>
           {group.stories.map((s, i) => (
@@ -186,7 +206,7 @@ export function StoryViewer({
         </View>
 
         <View style={styles.header} pointerEvents="box-none">
-          <Avatar name={name} uri={story.owner.avatarUrl} size="small" />
+          <Avatar name={name} uri={story.owner.avatarUrl} size="medium" />
           <View style={styles.flex}>
             <AppText variant="label" color="white" numberOfLines={1}>
               {isOwn ? 'Your story' : name}
@@ -213,7 +233,7 @@ export function StoryViewer({
                 });
               }}
               style={styles.iconButton}>
-              <Icon name="ellipsis" size={22} color="white" />
+              <Icon name="trash" size={22} color="white" />
             </Pressable>
           ) : null}
           <Pressable
@@ -229,15 +249,15 @@ export function StoryViewer({
 
       <View style={[styles.bottom, { paddingBottom: insets.bottom + Spacing.three }]} pointerEvents="box-none">
         {story.text ? (
-          <AppText variant="body" color="white" style={styles.text}>
+          <AppText variant="title" color="white" style={styles.text}>
             {story.text}
           </AppText>
         ) : null}
         <View style={styles.chips} pointerEvents="box-none">
           {place ? (
             <View style={styles.chip} accessibilityLabel={`Place: ${place}`}>
-              <Icon name="map-pin" size={14} color="white" />
-              <AppText variant="caption" color="white" numberOfLines={1} style={styles.chipText}>
+              <Icon name="map-pin" size={16} color="white" />
+              <AppText variant="label" color="white" numberOfLines={1} style={styles.chipText}>
                 {place}
               </AppText>
             </View>
@@ -248,11 +268,11 @@ export function StoryViewer({
               accessibilityLabel={`Open trip ${trip.title}`}
               onPress={() => openTrip(trip.id, story.storyDate)}
               style={({ pressed }) => [styles.chip, styles.tripChip, pressed && styles.pressed]}>
-              <Icon name="route" size={14} color="black" />
-              <AppText variant="caption" numberOfLines={1} style={styles.chipText}>
+              <Icon name="route" size={16} color="black" />
+              <AppText variant="label" numberOfLines={1} style={styles.chipText}>
                 {trip.title}
               </AppText>
-              <Icon name="chevron-right" size={14} color="black" />
+              <Icon name="chevron-right" size={16} color="black" />
             </Pressable>
           ) : null}
         </View>
@@ -262,11 +282,9 @@ export function StoryViewer({
   );
 }
 
-function deleteMessage(story: StoryGroup['stories'][number]): string {
-  const inBar = new Date(story.expiresAt).getTime() > Date.now();
-  if (story.keepOnTrip && inBar) return "It'll be removed from the stories bar and from your trip page.";
-  if (story.keepOnTrip) return "It'll be removed from your trip page.";
-  return "It'll be removed from the stories bar.";
+// Only a story kept on a trip gets a line (#27 FEED-2, frame FEED-06b)
+function deleteMessage(story: StoryGroup['stories'][number]): string | undefined {
+  return story.keepOnTrip ? "It'll also be removed from your trip." : undefined;
 }
 
 /**
@@ -318,9 +336,20 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    paddingHorizontal: Spacing.two,
-    gap: Spacing.two,
-    backgroundColor: StoryTokens.viewer.headerScrim,
+    paddingHorizontal: Spacing.twelve,
+    gap: Spacing.twelve,
+  },
+  topScrim: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+  },
+  bottomScrim: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
   },
   bars: {
     flexDirection: 'row',
@@ -363,16 +392,15 @@ const styles = StyleSheet.create({
     bottom: 0,
     paddingHorizontal: Spacing.three,
     paddingTop: Spacing.three,
-    gap: Spacing.two,
-    backgroundColor: StoryTokens.viewer.captionScrim,
+    gap: Spacing.twelve,
   },
   text: {
     textShadowColor: StoryTokens.viewer.textShadow,
     textShadowRadius: 4,
   },
+  // The place chip, then the trip chip under it
   chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'flex-start',
     gap: Spacing.two,
   },
   chip: {
@@ -380,13 +408,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.one,
     maxWidth: '100%',
-    paddingHorizontal: Spacing.two + Spacing.half,
+    minHeight: ChipTokens.height,
+    paddingHorizontal: Spacing.twelve,
     paddingVertical: Spacing.one + Spacing.half,
     borderRadius: Radii.circle,
     backgroundColor: StoryTokens.viewer.chip,
   },
   tripChip: {
-    backgroundColor: Palette.warmWhite,
+    backgroundColor: Palette.white,
   },
   chipText: {
     flexShrink: 1,

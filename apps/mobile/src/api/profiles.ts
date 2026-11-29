@@ -13,7 +13,7 @@ import type {
 
 import { apiGet, apiRequest } from '@/api/client';
 import { mockDelay, mockError, mockPage, withMock } from '@/api/mock';
-import { maya, me as mockMe, priya } from '@/api/mock-backend';
+import { maya, me as mockMe, mockSetFollowing, priya } from '@/api/mock-backend';
 import { getMe } from '@/api/users';
 import { normalizeSearchText } from '@/utils/search-text';
 
@@ -89,6 +89,7 @@ export const followUser = withMock<[id: string], void>({
     if (id === MOCK_ME_ID) mockError(400, 'Cannot follow yourself', `${userPath(id)}/follow`);
     mockUser(id);
     mockFollows.add(followKey(MOCK_ME_ID, id));
+    mockSetFollowing(id, true);
   },
 });
 
@@ -99,6 +100,7 @@ export const unfollowUser = withMock<[id: string], void>({
     await mockDelay();
     mockUser(id);
     mockFollows.delete(followKey(MOCK_ME_ID, id));
+    mockSetFollowing(id, false);
   },
 });
 

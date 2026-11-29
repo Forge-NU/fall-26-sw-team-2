@@ -8,7 +8,8 @@ import { IconButton } from "@/components/ui/icon-button";
 import { useToast } from "@/components/ui/toast-provider";
 import { UserRow } from "./user-row";
 import { StatRow } from "./stat-row";
-import { TripCard } from "./trip-card";
+import { TripCard, TripCardSkeleton } from "./trip-card";
+import { StoryBubble, StoryBubbleSkeleton } from "@/components/feed/story-bubble";
 import { PostCard } from "./post-card";
 import { PostGridSkeleton, PostTile } from "./post-tile";
 import { MediaCarousel, type Photo } from "./media-carousel";
@@ -205,60 +206,14 @@ export function ContentPreview() {
         onShare={() => {
           void share(trip.title);
         }}
-        posts={[
-          post,
-          {
-            ...post,
-            id: "preview-tram",
-            visitedOn: "2026-09-13",
-            location: null,
-            customLocationName: "Lisbon, Portugal",
-            rating: null,
-            caption: "Exploring the city by tram.",
-            media: photos.slice(1, 2),
-          },
-          {
-            ...post,
-            id: "preview-food",
-            visitedOn: "2026-09-14",
-            location: null,
-            customLocationName: "Lisbon, Portugal",
-            rating: null,
-            caption: "An afternoon stop for custard tarts.",
-            media: photos.slice(2, 3),
-          },
-          {
-            ...post,
-            id: "preview-sintra",
-            visitedOn: "2026-09-15",
-            location: null,
-            customLocationName: "Pena Palace, Sintra",
-            rating: null,
-            caption: "A day trip to explore the colorful Pena Palace.",
-            media: photos.slice(3, 4),
-          },
-          {
-            ...post,
-            id: "preview-last-day",
-            visitedOn: "2026-09-16",
-            location: null,
-            customLocationName: "Lisbon, Portugal",
-            rating: null,
-            caption: "One last panoramic view of Lisbon before heading home.",
-            media: photos.slice(4, 5),
-          },
-          {
-            ...post,
-            id: "preview-last-treat",
-            visitedOn: "2026-09-16",
-            location: null,
-            customLocationName: "Lisbon, Portugal",
-            rating: null,
-            caption: "Taking a few custard tarts for the journey.",
-            media: photos.slice(2, 3),
-          },
-        ]}
-        onDayPress={(date) => showToast({ message: `Selected ${date}` })}
+        likeCount={1240}
+        wheelPosts={photos.slice(0, 5).map((photo, i) => ({
+          id: `preview-wheel-${i}`,
+          photoUrl: photo.url,
+          placeName: ["Belém Tower", "Tram 28", "LX Factory", "Alfama", "Sintra"][i],
+          visitedOn: `2026-09-1${2 + i}`,
+        }))}
+        onPostPress={(post) => showToast({ message: `Selected ${post.placeName}` })}
         onPress={notify("Lisbon itinerary selected.")}
       />
       <TripCard
@@ -274,6 +229,16 @@ export function ContentPreview() {
           postCount: 0,
         }}
       />
+      <TripCardSkeleton />
+      <AppText variant="supporting">StoryBubble</AppText>
+      <View style={[contentStyles.cardHeader, { flexWrap: "wrap" }]}>
+        <StoryBubble state="own" label="Your story" accessibilityLabel="Your story" onPress={notify("Your story selected.")} onAddPress={notify("New story selected.")} />
+        <StoryBubble state="unseen" label="Maya" accessibilityLabel="Maya's story" onPress={notify("Maya's story selected.")} />
+        <StoryBubble state="seen" label="Priya" accessibilityLabel="Priya's story, seen" onPress={notify("Priya's story selected.")} />
+        <StoryBubble state="posting" label="Posting…" accessibilityLabel="Posting your story" />
+        <StoryBubble state="failed" label="Try again" accessibilityLabel="Your story didn't post" onPress={notify("Failed story selected.")} />
+        <StoryBubbleSkeleton />
+      </View>
       <AppText variant="supporting">PostCard</AppText>
       <PostCard
         post={post}

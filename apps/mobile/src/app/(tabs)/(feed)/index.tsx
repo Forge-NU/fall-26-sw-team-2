@@ -1,13 +1,15 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { memo, useCallback } from 'react';
+import { memo, useCallback, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
-import type { FeedItem } from 'shared-types';
+import type { FeedItem, FeedWheelPost } from 'shared-types';
 
-import { tripStats } from '@/components/content/engagement-stats';
-import { ListEmpty, ListFooter } from '@/components/content/list-states';
-import { TripCard } from '@/components/content/trip-card';
+import { queryKeys } from '@/api/query-keys';
+import { ListFooter } from '@/components/content/list-states';
+import { TripCard, TripCardSkeleton } from '@/components/content/trip-card';
 import { StoriesRow } from '@/components/feed/stories-row';
 import { EmptyState } from '@/components/ui/empty-state';
+import { LoadError } from '@/components/ui/load-error';
 import { Screen } from '@/components/ui/screen';
 import { YujiHeader } from '@/components/yuji-header';
 import { BottomTabInset, Spacing } from '@/constants/theme';
@@ -24,6 +26,19 @@ import { shareTrip } from '@/lib/share-trip';
  */
 export default function FeedScreen() {
   const feed = useFeed('friends');
+  const queryClient = useQueryClient();
+  // Only a pull shows the spinner: the feed also refetches in the background,
+  // e.g. after a follow (useFollow), and that shouldn't look like a pull
+  const [pulling, setPulling] = useState(false);
+  const refresh = async () => {
+    setPulling(true);
+    try {
+      // The cards and the stories bar above them
+      await Promise.all([feed.refetch(), queryClient.refetchQueries({ queryKey: queryKeys.storiesFeed })]);
+    } finally {
+      setPulling(false);
+    }
+  };
   const renderItem = useCallback(({ item }: { item: FeedItem }) => <FeedCard item={item} />, []);
 
   return (
@@ -35,12 +50,13 @@ export default function FeedScreen() {
         ListHeaderComponent={<StoriesRow />}
         ListHeaderComponentStyle={styles.header}
         ListEmptyComponent={
-          // ListEmpty for the skeletons and the load error only, so its empty
-          // title is never shown; the feed's empty state has a button
-          feed.isPending || feed.isError ? (
-            <View style={styles.gutter}>
-              <ListEmpty list={feed} cards title="" />
+          feed.isPending ? (
+            <View style={[styles.gutter, styles.skeletons]}>
+              <TripCardSkeleton />
+              <TripCardSkeleton />
             </View>
+          ) : feed.isError ? (
+            <LoadError what="your feed" onRetry={() => void feed.refetch()} style={styles.empty} />
           ) : (
             <EmptyState
               icon="people-outline"
@@ -55,8 +71,8 @@ export default function FeedScreen() {
         ItemSeparatorComponent={Separator}
         onEndReached={feed.loadMore}
         onEndReachedThreshold={0.5}
-        refreshing={feed.isRefetching && !feed.isFetchingNextPage}
-        onRefresh={() => void feed.refetch()}
+        refreshing={pulling}
+        onRefresh={() => void refresh()}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.content}
       />
@@ -70,11 +86,15 @@ function Separator() {
 
 // Memoized so loading another page doesn't re-render the cards already shown
 const FeedCard = memo(function FeedCard({ item }: { item: FeedItem }) {
-  const { trip, posts } = item;
+  const { trip, likeCount, wheelPosts } = item;
   const currentUser = useCurrentUser();
-  // `visitedOn` (YYYY-MM-DD) opens the trip page on that day's tab
-  const openTrip = (day?: string) =>
-    router.push({ pathname: '/trips/[id]', params: day ? { id: trip.id, day } : { id: trip.id } });
+  // The photo opens the trip at the top. A wheel post opens it on that post's
+  // day (the trip page's `day`), and at the post itself once #164 adds `post`.
+  const openTrip = (post?: FeedWheelPost) =>
+    router.push({
+      pathname: '/trips/[id]',
+      params: post ? { id: trip.id, day: post.visitedOn, post: post.id } : { id: trip.id },
+    });
   const openOwner = () => {
     if (trip.owner.id === currentUser.id) router.navigate('/profile');
     else router.push({ pathname: '/users/[id]', params: { id: trip.owner.id } });
@@ -84,10 +104,10 @@ const FeedCard = memo(function FeedCard({ item }: { item: FeedItem }) {
     <View style={styles.gutter}>
       <TripCard
         trip={trip}
-        posts={posts}
-        stats={tripStats(trip)}
+        likeCount={likeCount}
+        wheelPosts={wheelPosts}
         onPress={() => openTrip()}
-        onDayPress={openTrip}
+        onPostPress={openTrip}
         onUserPress={openOwner}
         onShare={() => shareTrip(trip)}
       />
@@ -109,6 +129,9 @@ const styles = StyleSheet.create({
   },
   separator: {
     height: Spacing.three,
+  },
+  skeletons: {
+    gap: Spacing.three,
   },
   empty: {
     alignSelf: 'center',

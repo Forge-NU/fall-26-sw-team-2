@@ -3,6 +3,7 @@ import type { PostLikerResponse, PostResponse, TripResponse } from 'shared-types
 
 import { ApiError, getErrorMessage } from '@/api/client';
 import { followUser, likePost, saveItem, unfollowUser, unlikePost, unsaveItem } from '@/api/engagement';
+import { queryKeys } from '@/api/query-keys';
 import {
   containsTarget,
   engagementKeys,
@@ -73,6 +74,9 @@ export function toggleLike(post: Pick<PostResponse, 'id' | 'likedByMe'>) {
         patch('post', id, (item: PostResponse) => withLike(item, result.liked, result.likeCount));
         // Refetched the next time the likes list opens
         void queryClient.invalidateQueries({ queryKey: engagementKeys.likes(id), refetchType: 'none' });
+        // A feed card's heart sums its trip's post likes (#27 FEED-2), which
+        // this patch can't reach, so the feed refetches
+        void queryClient.invalidateQueries({ queryKey: queryKeys.feeds });
       },
       fail: (error, liked) => {
         patch('post', id, (item: PostResponse) => withLike(item, liked));

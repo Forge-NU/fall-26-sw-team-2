@@ -6,6 +6,7 @@ import type {
   CreatePostRequest,
   CreateStoryRequest,
   CreateTripRequest,
+  FeedItem,
   FeedResponse,
   FeedType,
   LocationResponse,
@@ -268,6 +269,10 @@ function seedFeed() {
     mockPost(kyoto, addDays(kyoto.startDate, 2), 'The bamboo grove is quieter than you think.', 'Arashiyama', [1043]),
   );
 
+  // Some likes, so the cards' hearts aren't all 0
+  postsForTrip(porto.id).forEach((post, i) => (post.likeCount = [128, 64, 41][i] ?? 0));
+  postsForTrip(kyoto.id).forEach((post, i) => (post.likeCount = [96, 57][i] ?? 0));
+
   porto.status = 'published';
   porto.publishedAt = daysAgoIso(9);
   kyoto.status = 'published';
@@ -282,34 +287,49 @@ export function mockFindTrip(id: string): TripResponse | undefined {
   return trips.find((trip) => trip.id === id);
 }
 
-// Everyone in the mocks is followed, so every published trip by someone else
-// is in the Friends feed, newest publish first. Local is empty, like the API.
+// Who the mock user follows, for the Friends feed. The profile mocks
+// (api/profiles.ts) keep it in step when you follow or unfollow someone.
+const followedIds = new Set<string>([maya.id, priya.id]);
+
+export function mockSetFollowing(userId: string, following: boolean) {
+  if (following) followedIds.add(userId);
+  else followedIds.delete(userId);
+}
+
+// Published trips from people the mock user follows, newest publish first.
+// Local is empty, like the API.
 export async function mockGetFeed(type: FeedType, cursor: string | null, limit: number): Promise<FeedResponse> {
   await mockDelay();
   if (type === 'local') return { items: [], nextCursor: null };
   seedFeed();
   const items = trips
-    .filter((trip) => trip.owner.id !== me.id && trip.status === 'published')
+    .filter((trip) => followedIds.has(trip.owner.id) && trip.status === 'published')
     .sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''))
-    .map((trip) => ({ trip: { ...trip }, posts: cardPosts(postsForTrip(trip.id)).map((post) => ({ ...post })) }));
+    .map((trip) => feedItem(trip));
   return mockPage(items, cursor, limit);
 }
 
-// Only the posts a feed card's day previews use, like the API's pickCardPosts
-// (apps/api/src/posts/posts.service.ts): per day, the first post with a
-// location and the first with an image, or the day's first post if it has
-// neither. `tripPosts` is in trip order.
-function cardPosts(tripPosts: PostResponse[]): PostResponse[] {
-  const picked = new Set<PostResponse>();
-  for (const day of new Set(tripPosts.map((post) => post.visitedOn))) {
-    const posts = tripPosts.filter((post) => post.visitedOn === day);
-    const located = posts.find((post) => post.location !== null || post.customLocationName !== null);
-    const covered = posts.find((post) => post.media.some((media) => media.mediaType === 'image'));
-    if (located) picked.add(located);
-    if (covered) picked.add(covered);
-    if (!located && !covered) picked.add(posts[0]);
-  }
-  return tripPosts.filter((post) => picked.has(post));
+// The API's feed card (apps/api/src/feed/feed.service.ts): the summed likes,
+// and the first 5 posts with a photo for the wheel
+function feedItem(trip: TripResponse): FeedItem {
+  const tripPosts = postsForTrip(trip.id);
+  return {
+    trip: { ...trip },
+    likeCount: tripPosts.reduce((total, post) => total + post.likeCount, 0),
+    wheelPosts: tripPosts.flatMap((post) => {
+      const photo = post.media.find((media) => media.mediaType === 'image');
+      return photo
+        ? [
+            {
+              id: post.id,
+              photoUrl: photo.url,
+              placeName: post.location?.name ?? post.customLocationName,
+              visitedOn: post.visitedOn,
+            },
+          ]
+        : [];
+    }).slice(0, 5),
+  };
 }
 
 export async function mockGetTripStories(tripId: string): Promise<TripStoriesResponse> {
