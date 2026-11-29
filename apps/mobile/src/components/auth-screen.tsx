@@ -1,5 +1,5 @@
 import { useSignIn, useSignUp } from '@clerk/expo';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AuthLayout } from '@/components/auth-layout';
@@ -43,6 +43,8 @@ export default function AuthScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // The last code sent for verification, so the same code isn't submitted twice
+  const submittedCode = useRef('');
 
   // Returns whether the action succeeded, so the code screen can clear a wrong code
   const run = async (action: () => Promise<void>, fallback: string) => {
@@ -63,6 +65,7 @@ export default function AuthScreen() {
   const goTo = (next: Step) => {
     setStep(next);
     setCode('');
+    submittedCode.current = '';
     setError(null);
     setNotice(null);
   };
@@ -125,16 +128,30 @@ export default function AuthScreen() {
       }
     }, 'That code could not be verified.');
     // Clear it so the next full code submits by itself again
-    if (!verified) setCode('');
+    if (!verified) {
+      submittedCode.current = '';
+      setCode('');
+    }
   };
 
-  // The code submits itself as soon as all six digits are in; there's no Verify button
   const changeCode = (value: string) => {
     const next = digitsOnly(value);
     setCode(next);
     if (next.length > 0) setError(null);
-    if (next.length === AuthTokens.codeLength && !busy) void verifyCode(next);
   };
+
+  // The code submits itself as soon as all six digits are in; there's no Verify
+  // button. An effect rather than onChangeText, so a code that lands while a
+  // resend is in flight still submits once that finishes. The ref is set
+  // synchronously, so autofill firing onChangeText twice can't submit twice.
+  useEffect(() => {
+    if (step !== 'verify' || busy || code.length !== AuthTokens.codeLength) return;
+    if (submittedCode.current === code) return;
+    submittedCode.current = code;
+    void verifyCode(code);
+    // verifyCode is recreated each render; only these inputs should trigger a submit
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, busy, code]);
 
   const resendCode = () =>
     run(async () => {
