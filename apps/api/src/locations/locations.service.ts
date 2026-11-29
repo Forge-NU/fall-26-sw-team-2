@@ -42,7 +42,11 @@ export class LocationsService {
           createdBy: userId,
         },
       });
-      return { kind: 'pin', location: toLocation(row) };
+      // A new pin can't be saved by anyone yet
+      return {
+        kind: 'pin',
+        location: { ...toLocation(row), savedByMe: false },
+      };
     }
 
     const where = {
@@ -52,7 +56,7 @@ export class LocationsService {
       },
     };
 
-    let row: LocationRow;
+    let row: LocationRow & LocationSaveRelations;
     try {
       // update: {} makes the first write win; later resolves of the same
       // place get the existing row back unchanged.
@@ -71,6 +75,7 @@ export class LocationsService {
           category: req.category ?? null,
         },
         update: {},
+        include: locationSaveInclude(userId),
       });
     } catch (e) {
       // Two concurrent first resolves of the same place: the loser hits the
@@ -79,7 +84,10 @@ export class LocationsService {
         e instanceof Prisma.PrismaClientKnownRequestError &&
         e.code === 'P2002'
       ) {
-        row = await this.prisma.location.findUniqueOrThrow({ where });
+        row = await this.prisma.location.findUniqueOrThrow({
+          where,
+          include: locationSaveInclude(userId),
+        });
       } else {
         throw e;
       }
@@ -112,8 +120,16 @@ export function locationSaveInclude(viewerId: string) {
   } satisfies Prisma.LocationInclude;
 }
 
+// Either both save relations (from locationSaveInclude) or neither, so a query
+// that loads only one is a type error rather than a silently missing savedByMe.
+export type LocationSaveRelations = {
+  saves: unknown[];
+  bucketItems: unknown[];
+};
+
 export function toLocation(
-  row: LocationRow & { saves?: unknown[]; bucketItems?: unknown[] },
+  row: LocationRow &
+    (LocationSaveRelations | { saves?: never; bucketItems?: never }),
 ): LocationResponse {
   return {
     id: row.id,
@@ -128,7 +144,7 @@ export function toLocation(
     countryCode: row.countryCode,
     category: row.category,
     rating: toLocationRating(row),
-    ...(row.saves !== undefined && row.bucketItems !== undefined
+    ...(row.saves && row.bucketItems
       ? {
           savedByMe:
             row.provider === PROVIDER &&

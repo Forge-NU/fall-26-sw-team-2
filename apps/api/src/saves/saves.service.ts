@@ -84,12 +84,27 @@ export class SavesService {
     locationId: string,
   ): Promise<PlaceSaveStatusResponse> {
     await this.assertSaveablePlace(locationId);
-    await insertIgnoringDuplicates('Location', () =>
-      this.prisma.placeSave.createMany({
+    try {
+      // ON CONFLICT DO NOTHING, like trip and post saves
+      await this.prisma.placeSave.createMany({
         data: { userId, locationId },
         skipDuplicates: true,
-      }),
-    );
+      });
+    } catch (e) {
+      // A foreign key error is a 404 only if the place was deleted after
+      // validation; place_saves also references the user.
+      if (
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === 'P2003' &&
+        !(await this.prisma.location.findUnique({
+          where: { id: locationId },
+          select: { id: true },
+        }))
+      ) {
+        throw new NotFoundException('Location not found');
+      }
+      throw e;
+    }
     return { saved: true };
   }
 
@@ -123,7 +138,8 @@ export class SavesService {
     );
     return {
       items: page.items.map((save) => ({
-        location: toLocation(save.location),
+        // Every place on this list is in My Places
+        location: { ...toLocation(save.location), savedByMe: true },
         savedAt: save.createdAt.toISOString(),
       })),
       nextCursor: page.nextCursor,
@@ -189,10 +205,10 @@ function tripAccessSelect(viewerId: string) {
 }
 
 // createMany with skipDuplicates is ON CONFLICT DO NOTHING, so saving twice
-// (or two requests at once) keeps one row. A foreign key error can mean the
-// target was deleted after validation.
+// (or two requests at once) keeps one row. A foreign key error means the trip
+// or post was deleted after the visibility check.
 async function insertIgnoringDuplicates(
-  kind: 'Trip' | 'Post' | 'Location',
+  kind: 'Trip' | 'Post',
   insert: () => Promise<unknown>,
 ) {
   try {

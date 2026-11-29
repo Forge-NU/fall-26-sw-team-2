@@ -67,16 +67,24 @@ describe('Saved places', () => {
       expect(prisma.placeSave.deleteMany).not.toHaveBeenCalled();
     },
   );
+  const fkError = () =>
+    new Prisma.PrismaClientKnownRequestError('fk', {
+      code: 'P2003',
+      clientVersion: 'test',
+    });
   it('returns 404 if a place is deleted between validation and insert', async () => {
-    prisma.placeSave.createMany.mockRejectedValue(
-      new Prisma.PrismaClientKnownRequestError('fk', {
-        code: 'P2003',
-        clientVersion: 'test',
-      }),
-    );
+    prisma.location.findUnique
+      .mockResolvedValueOnce({ provider: 'mapbox' })
+      .mockResolvedValueOnce(null);
+    prisma.placeSave.createMany.mockRejectedValue(fkError());
     await expect(service.savePlace(userId, locationId)).rejects.toThrow(
       NotFoundException,
     );
+  });
+  it('does not report a user foreign key failure as a missing place', async () => {
+    const failure = fkError();
+    prisma.placeSave.createMany.mockRejectedValue(failure);
+    await expect(service.savePlace(userId, locationId)).rejects.toBe(failure);
   });
   it('does not mask unrelated database errors', async () => {
     const failure = new Error('Database offline');
@@ -141,6 +149,7 @@ describe('Saved places', () => {
     expect(result.items[0]).toMatchObject({
       savedAt: date.toISOString(),
       location: {
+        savedByMe: true,
         latitude: 38.7,
         longitude: -9.2,
         rating: { average: 4.5, count: 2 },

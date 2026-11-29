@@ -9,7 +9,11 @@ import { StorageService } from '../storage/storage.service';
 import { toUserSummary, userSummarySelect } from '../common/user-summary';
 import { PostsService } from '../posts/posts.service';
 import { TripsService } from '../trips/trips.service';
-import { toLocation } from '../locations/locations.service';
+import {
+  LocationSaveRelations,
+  locationSaveInclude,
+  toLocation,
+} from '../locations/locations.service';
 import { toLocationRating } from '../locations/location-ratings';
 import { CUSTOM_PROVIDER } from '../locations/custom-locations';
 import { PaginationQueryDto } from '../common/pagination';
@@ -86,7 +90,7 @@ export class MapService {
 
     if (places.length <= MAX_MAP_PINS) {
       return {
-        pins: await this.placePins(places),
+        pins: await this.placePins(viewerId, places),
         clustered: false,
         totals: {
           locationCount: places.length,
@@ -106,6 +110,7 @@ export class MapService {
     const placePins = new Map(
       (
         await this.placePins(
+          viewerId,
           singles.map((c) => ({
             id: c.first_id,
             post_count: c.post_count,
@@ -155,7 +160,10 @@ export class MapService {
     id: string,
     query: LocationFilterQueryDto,
   ): Promise<LocationDetailResponse> {
-    const location = await this.prisma.location.findUnique({ where: { id } });
+    const location = await this.prisma.location.findUnique({
+      where: { id },
+      include: locationSaveInclude(viewerId),
+    });
     if (!location) {
       throw new NotFoundException('Location not found');
     }
@@ -176,6 +184,7 @@ export class MapService {
           providerPlaceId: mapboxId,
         },
       },
+      include: locationSaveInclude(viewerId),
     });
     if (!location) {
       throw new NotFoundException('Location not found');
@@ -267,10 +276,14 @@ export class MapService {
     return { items };
   }
 
-  private async placePins(rows: PlaceRow[]): Promise<MapPlacePin[]> {
+  private async placePins(
+    viewerId: string,
+    rows: PlaceRow[],
+  ): Promise<MapPlacePin[]> {
     if (rows.length === 0) return [];
     const locations = await this.prisma.location.findMany({
       where: { id: { in: rows.map((row) => row.id) } },
+      include: locationSaveInclude(viewerId),
     });
     const byId = new Map(locations.map((l) => [l.id, l]));
     // In the query's order. A place deleted in between is skipped.
@@ -290,7 +303,7 @@ export class MapService {
 
   private async toDetail(
     viewerId: string,
-    location: Location,
+    location: Location & LocationSaveRelations,
     filter: MapFilter,
   ): Promise<LocationDetailResponse> {
     const [counts] = await this.prisma.$queryRaw<Omit<PlaceRow, 'id'>[]>`

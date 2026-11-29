@@ -161,6 +161,21 @@ describe('Saved places HTTP + PostgreSQL', () => {
     }
   });
 
+  it('includes viewer save state on the map place sheet', async () => {
+    const detail = async () =>
+      (
+        (
+          await http()
+            .get(`/api/locations/${places[1].id}`)
+            .set(as(saver))
+            .expect(200)
+        ).body as LocationResponse
+      ).savedByMe;
+    expect(await detail()).toBe(false);
+    await http().post(path(places[1].id)).set(as(saver)).expect(200);
+    expect(await detail()).toBe(true);
+  });
+
   it('returns false for a custom pin on a post', async () => {
     const trip = await prisma.trip.create({
       data: {
