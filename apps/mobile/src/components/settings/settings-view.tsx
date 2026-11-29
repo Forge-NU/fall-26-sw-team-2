@@ -70,7 +70,7 @@ export function SettingsView() {
     confirmAction({
       title: 'Delete your account?',
       message:
-        "Your profile, trips, posts, stories, likes, saves and comments are deleted for good, including trips you share with collaborators. You can't undo this.",
+        "Your profile, posts, stories, likes, saves and comments are deleted for good. Trips you own are deleted for everyone on them, including collaborators. You can't undo this.",
       confirmLabel: 'Delete',
       destructive: true,
       // The alert closes on its own; the row shows the request running
