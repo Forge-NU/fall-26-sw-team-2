@@ -204,11 +204,14 @@ export function travelerChipLabel(name: string, isOwn: boolean): string {
   return isOwn ? 'Showing your places' : `Showing ${name}’s places`;
 }
 
-/** The empty card, for someone with no places on the map at all */
-export function travelerEmptyCopy(name: string, isOwn: boolean): { title: string; body: string } {
-  return isOwn
-    ? { title: 'You haven’t posted any places yet', body: 'Places show up here once you post from them.' }
-    : { title: `${name} hasn’t posted any places yet`, body: `Places show up here once ${name} posts from them.` };
+/**
+ * The empty card, for someone with no places on the map at all. `name` is
+ * null while (or if) their profile hasn't loaded.
+ */
+export function travelerEmptyCopy(name: string | null, isOwn: boolean): { title: string; body: string } {
+  if (isOwn) return { title: 'You haven’t posted any places yet', body: 'Places show up here once you post from them.' };
+  if (!name) return { title: 'No places posted yet', body: 'Places show up here once they post from them.' };
+  return { title: `${name} hasn’t posted any places yet`, body: `Places show up here once ${name} posts from them.` };
 }
 
 /** Every pin's whole world, for fetching all of one traveler's places at once */
@@ -216,15 +219,19 @@ export const WORLD_BOUNDS: MapBounds = { north: 90, south: -90, east: 180, west:
 
 /**
  * The box around every pin (a cluster counts with its bounds), or null with
- * none. Doesn't try to cross the antimeridian: places on both sides of it
- * give a box around the world the long way.
+ * none. Places on both sides of the antimeridian give a box around the world
+ * the long way, but a cluster whose own bounds cross it (west > east) is kept
+ * whole: its east is unwrapped past 180 while merging, and the result wraps
+ * back (west > east), which regionForBounds understands.
  */
 export function pinsExtent(pins: MapPin[]): MapBounds | null {
   let extent: MapBounds | null = null;
   for (const pin of pins) {
     const box =
       pin.kind === 'cluster'
-        ? pin.bounds
+        ? pin.bounds.west > pin.bounds.east
+          ? { ...pin.bounds, east: pin.bounds.east + 360 }
+          : pin.bounds
         : {
             north: pin.location.latitude,
             south: pin.location.latitude,
@@ -239,6 +246,11 @@ export function pinsExtent(pins: MapPin[]): MapBounds | null {
           west: Math.min(extent.west, box.west),
         }
       : { ...box };
+  }
+  if (extent && extent.east > 180) {
+    // Wider than the world: all of it. Otherwise wrap east back across 180.
+    if (extent.east - extent.west >= 360) return { ...extent, east: 180, west: -180 };
+    return { ...extent, east: extent.east - 360 };
   }
   return extent;
 }

@@ -137,7 +137,7 @@ A profile's **Map** button (your own or someone else's) opens the Maps tab filte
 - **Filters.** Every request sends `userId` instead of `audience`, so the pins, the place sheet and the Around card's top places are all that person's. The API's rules decide drafts: someone else's never show, and your own do on your own map. The Friends ▾ chip is hidden, since audience doesn't apply to one person. Category chips still work.
 - **The person chip** ("Showing Maya's places", or "Showing your places") sits under the chips. Its ✕ clears the filter and puts back the audience you had.
 - **Zoom to fit.** `useTravelerPins` asks for the person's pins over the whole world once (`WORLD_BOUNDS`, no category). `pinsExtent` takes the box around their places, using a cluster's `bounds` when there are more than 300, and the map animates to `fitRegion` of it once per tap. Their places win over the user's location.
-- **Empty.** If that request has no places, the Around card is replaced by the empty card ("Maya hasn't posted any places yet").
+- **Empty.** If that request has no places, the Around card is replaced by the empty card ("Maya hasn't posted any places yet"). The map zooms out to the world, and a location fix that comes later still centers on the user. A failed request toasts.
 - **The place sheet** adds "See everyone's posts here", which clears the filter and switches to Global so the same sheet shows everyone's posts.
 - **The Around card** counts their posts in view: "8 posts from Maya".
 

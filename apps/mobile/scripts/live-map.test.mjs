@@ -114,6 +114,16 @@ test("a traveler's extent covers their places and clusters", () => {
   assert.deepEqual(pinsExtent([at(35.0, 135.7), at(34.9, 135.8)]), { north: 35.0, south: 34.9, east: 135.8, west: 135.7 });
   const cluster = { kind: 'cluster', bounds: { north: 39, south: 38, east: -9, west: -10 } };
   assert.deepEqual(pinsExtent([at(35, 135), cluster]), { north: 39, south: 35, east: 135, west: -10 });
+  // A cluster across the antimeridian stays whole and the box wraps
+  const fiji = { kind: 'cluster', bounds: { north: -16, south: -19, east: -178, west: 177 } };
+  assert.deepEqual(pinsExtent([at(35, 135), fiji]), { north: 35, south: -19, east: -178, west: 135 });
+  assert.deepEqual(pinsExtent([fiji]), fiji.bounds);
+  assert.deepEqual(pinsExtent([at(0, -179.5), at(0, 179), fiji]), { north: 0, south: -19, east: 180, west: -180 });
+});
+
+test('a traveler with no profile loaded still gets empty copy', () => {
+  assert.equal(travelerEmptyCopy(null, false).title, 'No places posted yet');
+  assert.equal(travelerEmptyCopy(null, true).title, 'You haven’t posted any places yet');
 });
 
 test('fitting one place zooms to a neighborhood, not a building', () => {

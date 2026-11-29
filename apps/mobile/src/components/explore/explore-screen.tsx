@@ -118,19 +118,6 @@ export default function ExploreScreen({
   const [selected, setSelected] = useState<SheetPlace | null>(null);
   const [opening, setOpening] = useState(false);
 
-  // A new Map button tap: filter to that person and start over on their
-  // places. Set while rendering, not in an effect, so the old map never shows.
-  const [lastRequest, setLastRequest] = useState(travelerRequest);
-  if (travelerRequest !== lastRequest) {
-    setLastRequest(travelerRequest);
-    if (travelerRequest) {
-      setTraveler(travelerRequest);
-      setSelected(null);
-      setCategory(null);
-      setMenuOpen(false);
-    }
-  }
-
   // Location: the blue dot, Near me, and search's distance
   const [locationOn, setLocationOn] = useState(false);
   const [nearMe, setNearMe] = useState(false);
@@ -149,6 +136,23 @@ export default function ExploreScreen({
   const [searchSession, setSearchSession] = useState(newSearchSessionToken);
   const world = usePlaceSearch(query, searchSession);
   const [openingWorldId, setOpeningWorldId] = useState<string | null>(null);
+
+  // A new Map button tap: filter to that person and start over on their
+  // places, closing any open search so the chip and map show. Set while
+  // rendering, not in an effect, so the old map never shows.
+  const [lastRequest, setLastRequest] = useState(travelerRequest);
+  if (travelerRequest !== lastRequest) {
+    setLastRequest(travelerRequest);
+    if (travelerRequest) {
+      setTraveler(travelerRequest);
+      setSelected(null);
+      setCategory(null);
+      setMenuOpen(false);
+      setQuery('');
+      setSearchOpen(false);
+      setSearchFiltersOpen(false);
+    }
+  }
 
   const headerTop = insets.top + Spacing.two;
   const half = Math.round(screenH * 0.52);
@@ -229,26 +233,31 @@ export default function ExploreScreen({
 
   // Zoom to fit all of the traveler's pins, once per Map button tap
   const fittedRef = useRef<string | null>(null);
-  const { extent } = travelerPins;
+  const { extent, loaded: travelerLoaded } = travelerPins;
   useEffect(() => {
-    if (!mapReady || !traveler || !extent) return;
+    if (!mapReady || !traveler || !travelerLoaded) return;
     const key = `${traveler.userId}:${traveler.at}`;
     if (fittedRef.current === key) return;
     fittedRef.current = key;
-    // Their places win over the user's location, even if the fix comes later
-    centeredOnUserRef.current = true;
     setNearMe(false);
-    mapRef.current?.animateToRegion(fitRegion(extent), 450);
-  }, [mapReady, traveler, extent]);
+    if (extent) {
+      // Their places win over the user's location, even if the fix comes later
+      centeredOnUserRef.current = true;
+      mapRef.current?.animateToRegion(fitRegion(extent), 450);
+    } else {
+      // No places anywhere: show the whole world under the empty card. A
+      // location fix that comes later still centers on the user.
+      mapRef.current?.animateToRegion(WORLD_REGION, 450);
+    }
+  }, [mapReady, traveler, travelerLoaded, extent]);
 
   // The map ignores camera moves made before it has loaded, so wait for both
   useEffect(() => {
-    if (travelerId) centeredOnUserRef.current = true;
     if (!mapReady || !userStart || centeredOnUserRef.current) return;
     centeredOnUserRef.current = true;
     flyTo(userStart, USER_DELTA);
     setNearMe(true);
-  }, [mapReady, userStart, flyTo, travelerId]);
+  }, [mapReady, userStart, flyTo]);
 
   const closeSearch = () => {
     Keyboard.dismiss();
@@ -604,7 +613,7 @@ export default function ExploreScreen({
                 avatarUrl={travelerProfile.data?.avatarUrl ?? null}
                 onClear={() => setTraveler(null)}
               />
-              {travelerPins.empty && mode === 'idle' && travelerName ? (
+              {travelerPins.empty && mode === 'idle' ? (
                 <TravelerEmptyCard {...travelerEmptyCopy(travelerName, isOwnMap)} />
               ) : null}
             </>

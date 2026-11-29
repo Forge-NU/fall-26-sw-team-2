@@ -98,7 +98,8 @@ export function useTravelerPins(userId: string | null) {
     queryKey: queryKeys.mapPins(WORLD_BOUNDS, `user:${userId}`, null),
     queryFn: ({ signal }) => getMapPins(WORLD_BOUNDS, { audience: 'everyone', category: null, userId }, signal),
     enabled: userId !== null,
-    meta: { toast: false },
+    // No screen error state shows this failure (the map just doesn't zoom), so toast even on a first load
+    meta: { toast: true },
   });
   const extent = useMemo(() => (query.data ? pinsExtent(query.data.pins) : null), [query.data]);
   return {
