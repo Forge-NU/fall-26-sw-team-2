@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { parseDateOnly } from '../common/dates';
@@ -18,13 +19,18 @@ const owner = {
   avatarUrl: null,
 };
 
+const TRIP_ID = '11111111-1111-4111-8111-111111111111';
+const LISBON_ID = '22222222-2222-4222-8222-222222222222';
+const PHOTO_ID = '33333333-3333-4333-8333-333333333333';
+
 function makeTrip(overrides: Record<string, unknown> = {}) {
   return {
-    id: '11111111-1111-4111-8111-111111111111',
+    id: TRIP_ID,
     ownerId: owner.id,
     title: 'Lisbon',
     destination: 'Lisbon, Portugal',
-    description: null,
+    locationId: null,
+    coverMediaId: null,
     startDate: parseDateOnly('2026-10-12'),
     endDate: parseDateOnly('2026-10-16'),
     status: 'draft',
@@ -33,6 +39,8 @@ function makeTrip(overrides: Record<string, unknown> = {}) {
     updatedAt: new Date('2026-10-01T00:00:00Z'),
     owner,
     _count: { posts: 0, saves: 0 },
+    location: null,
+    coverMedia: null,
     members: [],
     posts: [],
     saves: [],
@@ -54,7 +62,8 @@ describe('TripsService', () => {
     },
     post: { count: jest.fn(), groupBy: jest.fn() },
     tripSave: { findFirst: jest.fn(), findMany: jest.fn() },
-    postMedia: { findMany: jest.fn() },
+    postMedia: { findMany: jest.fn(), findUnique: jest.fn() },
+    location: { findUnique: jest.fn() },
     story: { findMany: jest.fn() },
     user: { findUnique: jest.fn() },
     $transaction: jest.fn(),
@@ -117,6 +126,43 @@ describe('TripsService', () => {
       });
     });
 
+    it('saves the picked place', async () => {
+      prisma.location.findUnique.mockResolvedValue({ provider: 'mapbox' });
+      prisma.trip.create.mockResolvedValue(makeTrip());
+
+      await service.create(owner.id, {
+        title: 'Lisbon',
+        destination: 'Lisbon',
+        locationId: LISBON_ID,
+        startDate: '2026-10-12',
+        endDate: '2026-10-16',
+      });
+
+      expect(prisma.trip.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ locationId: LISBON_ID }) as unknown,
+        }),
+      );
+    });
+
+    it.each([
+      ['a dropped pin', { provider: 'custom' }],
+      ["a place that doesn't exist", null],
+    ])('rejects %s as the place', async (_, location) => {
+      prisma.location.findUnique.mockResolvedValue(location);
+
+      await expect(
+        service.create(owner.id, {
+          title: 'Lisbon',
+          destination: 'Lisbon',
+          locationId: LISBON_ID,
+          startDate: '2026-10-12',
+          endDate: '2026-10-16',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.trip.create).not.toHaveBeenCalled();
+    });
+
     it('rejects an end date before the start date', async () => {
       await expect(
         service.create(owner.id, {
@@ -175,6 +221,56 @@ describe('TripsService', () => {
   });
 
   describe('findOne', () => {
+    it('uses the picked trip photo before the first post photo', async () => {
+      prisma.trip.findUnique.mockResolvedValue(
+        makeTrip({
+          status: 'published',
+          coverMediaId: PHOTO_ID,
+          coverMedia: { s3Key: 'users/user_owner/posts/picked.jpg' },
+          posts: [{ media: [{ s3Key: 'users/user_owner/posts/a.jpg' }] }],
+          _count: { posts: 3, saves: 0 },
+        }),
+      );
+
+      const trip = await service.findOne('user_other', makeTrip().id);
+
+      expect(trip.coverImageUrl).toBe(
+        'https://s3/users/user_owner/posts/picked.jpg',
+      );
+      expect(trip.coverMediaId).toBe(PHOTO_ID);
+    });
+
+    it('returns the picked place', async () => {
+      prisma.trip.findUnique.mockResolvedValue(
+        makeTrip({
+          status: 'published',
+          locationId: LISBON_ID,
+          location: {
+            id: LISBON_ID,
+            provider: 'mapbox',
+            providerPlaceId: 'dXJuOm1ieHBsYzpMaXNib24',
+            name: 'Lisbon',
+            address: null,
+            latitude: new Prisma.Decimal(38.72),
+            longitude: new Prisma.Decimal(-9.14),
+            city: null,
+            region: 'Lisbon',
+            countryCode: 'PT',
+            category: null,
+            ratingCount: 0,
+            ratingSum: 0,
+            createdBy: null,
+            createdAt: new Date('2026-10-01T00:00:00Z'),
+            updatedAt: new Date('2026-10-01T00:00:00Z'),
+          },
+        }),
+      );
+
+      const trip = await service.findOne('user_other', makeTrip().id);
+
+      expect(trip.location).toMatchObject({ id: LISBON_ID, name: 'Lisbon' });
+    });
+
     it('uses the first photo of the first post as the cover', async () => {
       prisma.trip.findUnique.mockResolvedValue(
         makeTrip({
@@ -294,14 +390,53 @@ describe('TripsService', () => {
       expect(prisma.post.count).not.toHaveBeenCalled();
     });
 
-    it('clears the description with null or an empty string', async () => {
-      await service.update(owner.id, makeTrip().id, { description: null });
-      await service.update(owner.id, makeTrip().id, { description: '' });
-      for (const [args] of prisma.trip.update.mock.calls as [
-        { data: { description: unknown } },
-      ][]) {
-        expect(args.data.description).toBeNull();
-      }
+    it('sets the trip photo to one of its own photos', async () => {
+      prisma.postMedia.findUnique.mockResolvedValue({
+        mediaType: 'image',
+        post: { tripId: makeTrip().id },
+      });
+
+      await service.update(owner.id, makeTrip().id, { coverMediaId: PHOTO_ID });
+
+      expect(prisma.trip.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ coverMediaId: PHOTO_ID }) as unknown,
+        }),
+      );
+    });
+
+    it.each([
+      [
+        'a photo on another trip',
+        { mediaType: 'image', post: { tripId: 'other' } },
+      ],
+      ['a video', { mediaType: 'video', post: { tripId: TRIP_ID } }],
+      ["a photo that doesn't exist", null],
+    ])('rejects %s as the trip photo', async (_, media) => {
+      prisma.postMedia.findUnique.mockResolvedValue(media);
+
+      await expect(
+        service.update(owner.id, makeTrip().id, { coverMediaId: PHOTO_ID }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.trip.update).not.toHaveBeenCalled();
+    });
+
+    it('clears the trip photo and the place with null, without looking them up', async () => {
+      await service.update(owner.id, makeTrip().id, {
+        coverMediaId: null,
+        locationId: null,
+      });
+
+      expect(prisma.postMedia.findUnique).not.toHaveBeenCalled();
+      expect(prisma.location.findUnique).not.toHaveBeenCalled();
+      expect(prisma.trip.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            coverMediaId: null,
+            locationId: null,
+          }) as unknown,
+        }),
+      );
     });
   });
 

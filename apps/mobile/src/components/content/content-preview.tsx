@@ -45,13 +45,14 @@ const trip: TripResponse = {
   owner: maya,
   title: "5 Days in Lisbon",
   destination: "Lisbon, Portugal",
-  description: "Sunset viewpoints, custard tarts and a day trip to Sintra.",
+  location: null,
   startDate: "2026-09-12",
   endDate: "2026-09-16",
   status: "published",
   publishedAt: "2026-09-18T15:00:00Z",
   postCount: 6,
   coverImageUrl: photos[0].url,
+  coverMediaId: null,
   saveCount: 3,
   savedByMe: false,
   createdAt: "2026-09-10T12:00:00Z",
@@ -225,7 +226,6 @@ export function ContentPreview() {
           coverImageUrl: null,
           title: "Porto long weekend",
           destination: "Porto, Portugal",
-          description: null,
           postCount: 0,
         }}
       />

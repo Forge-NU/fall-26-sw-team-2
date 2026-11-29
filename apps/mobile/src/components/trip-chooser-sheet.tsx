@@ -1,176 +1,138 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { TripResponse } from 'shared-types';
 
-import { AppText } from '@/components/ui/app-text';
 import { BottomSheet } from '@/components/bottom-sheet';
-import { Icon } from '@/components/icon';
-import { Palette, Radii, Spacing } from '@/constants/theme';
+import { Icon, type IconName } from '@/components/icon';
+import { AppText } from '@/components/ui/app-text';
+import { Media } from '@/components/ui/media';
+import { StoryTokens } from '@/constants/story-tokens';
+import { Radii, Spacing, Theme } from '@/constants/theme';
+import { IconSizes } from '@/constants/icon-tokens';
 import { formatDateRange } from '@/utils/local-date';
 
-// The fields the chooser shows, so callers can pass a full TripResponse
-export type ChooserTrip = Pick<TripResponse, 'id' | 'title' | 'startDate' | 'endDate' | 'status'>;
+const T = StoryTokens.chooser;
 
-export function tripStatusLabel(trip: Pick<TripResponse, 'status'>): string {
-  return trip.status === 'published' ? 'Published' : 'Unpublished';
-}
+// The fields the chooser shows, so callers can pass a full TripResponse
+export type ChooserTrip = Pick<TripResponse, 'id' | 'title' | 'startDate' | 'endDate' | 'coverImageUrl'>;
 
 type TripChooserSheetProps = {
   visible: boolean;
-  title?: string;
   trips: ChooserTrip[];
   selectedId: string | null;
   onSelect: (tripId: string) => void;
-  /** Status line under each trip's dates. */
-  describe: (trip: ChooserTrip) => string;
-  /** Shows the "Post without a trip" row when provided. */
+  /** Shows the "Post without a trip" row when provided */
   onPostWithoutTrip?: () => void;
   onCreateTrip: () => void;
   onClose: () => void;
-  /** iOS only: called once the sheet has finished closing. */
+  /** iOS only: called once the sheet has finished closing */
   onDismiss?: () => void;
 };
 
-/** Pick one of your trips. Used by the story composer. */
+/** "Choose a trip" for a story (CREATE-04): your active trips, no trip, or a new one */
 export function TripChooserSheet({
   visible,
-  title = 'Choose a trip',
   trips,
   selectedId,
   onSelect,
-  describe,
   onPostWithoutTrip,
   onCreateTrip,
   onClose,
   onDismiss,
 }: TripChooserSheetProps) {
   return (
-    <BottomSheet visible={visible} onClose={onClose} onDismiss={onDismiss} title={title}>
-      <View style={styles.content}>
-        <View style={styles.trips}>
-          {trips.map((trip) => {
-            const selected = trip.id === selectedId;
-            return (
-              <Pressable
-                key={trip.id}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: selected }}
-                onPress={() => onSelect(trip.id)}
-                style={[styles.trip, selected && styles.tripSelected]}>
-                <Icon name="calendar-days" size={22} />
-                <View style={styles.tripDetails}>
-                  <AppText variant="label">
-                    {trip.title}
-                  </AppText>
-                  <AppText variant="caption" color="placeholderGray">
-                    {formatDateRange(trip.startDate, trip.endDate)} · {tripStatusLabel(trip)}
-                  </AppText>
-                  <AppText variant="caption" color="placeholderGray">
-                    {describe(trip)}
-                  </AppText>
-                </View>
-                <View style={[styles.radio, selected && styles.radioSelected]}>
-                  {selected && <View style={styles.radioDot} />}
-                </View>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {onPostWithoutTrip && (
+    <BottomSheet visible={visible} onClose={onClose} onDismiss={onDismiss} title="Choose a trip" gap={0}>
+      {trips.map((trip) => {
+        const selected = trip.id === selectedId;
+        return (
           <Pressable
-            accessibilityRole="button"
-            onPress={onPostWithoutTrip}
-            style={styles.withoutTrip}>
-            <Icon name="circle-minus" size={20} />
-            <AppText variant="caption" style={styles.grow}>
-              Post without a trip
-            </AppText>
-            <Icon name="chevron-right" />
+            key={trip.id}
+            accessibilityRole="radio"
+            accessibilityLabel={`${trip.title}, ${formatDateRange(trip.startDate, trip.endDate)}`}
+            accessibilityState={{ checked: selected }}
+            onPress={() => onSelect(trip.id)}
+            style={({ pressed }) => [styles.row, styles.divided, pressed && styles.pressed]}>
+            <Media seed={trip.id} url={trip.coverImageUrl ?? undefined} iconSize={IconSizes.accessory} style={styles.thumb} />
+            <View style={styles.text}>
+              <AppText variant="headline" numberOfLines={1}>
+                {trip.title}
+              </AppText>
+              <AppText variant="subhead" color="textSecondary" numberOfLines={1}>
+                {formatDateRange(trip.startDate, trip.endDate)}
+              </AppText>
+            </View>
+            <View style={[styles.radio, selected && styles.radioOn]}>
+              {selected ? <View style={styles.radioDot} /> : null}
+            </View>
           </Pressable>
-        )}
+        );
+      })}
 
-        <Pressable accessibilityRole="button" onPress={onCreateTrip} style={styles.createTrip}>
-          <View style={styles.createSymbol}>
-            <Icon name="plus" size={20} color="coral" />
-          </View>
-          <AppText variant="caption" style={styles.grow}>
-            Create trip
-          </AppText>
-          <Icon name="chevron-right" />
-        </Pressable>
-      </View>
+      {onPostWithoutTrip ? (
+        <ActionRow icon="circle-minus" label="Post without a trip" onPress={onPostWithoutTrip} divided />
+      ) : null}
+      <ActionRow icon="plus" label="New trip" onPress={onCreateTrip} tinted />
     </BottomSheet>
   );
 }
 
+function ActionRow({
+  icon,
+  label,
+  onPress,
+  divided,
+  tinted,
+}: {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  divided?: boolean;
+  /** The plus in a soft coral square, for New trip */
+  tinted?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, divided && styles.divided, pressed && styles.pressed]}>
+      <View style={[styles.symbol, tinted && styles.symbolTinted]}>
+        <Icon name={icon} size={IconSizes.row} color={tinted ? 'coral500' : 'neutral700'} />
+      </View>
+      <AppText variant="headline" style={styles.text}>
+        {label}
+      </AppText>
+      <Icon name="chevron-right" size={IconSizes.accessory} color="placeholderGray" />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  content: {
-    gap: Spacing.three,
-    paddingBottom: Spacing.two + Spacing.one,
-  },
-  trips: {
-    gap: Spacing.two,
-  },
-  trip: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.two,
-    padding: Spacing.two + Spacing.one,
-    borderRadius: Radii.pill,
-    borderWidth: 1,
-    borderColor: Palette.lightPink,
-    backgroundColor: Palette.warmWhite,
+    gap: Spacing.twelve,
+    paddingVertical: Spacing.twelve,
   },
-  tripSelected: {
-    borderColor: Palette.coral,
-    backgroundColor: Palette.peach,
-  },
-  tripDetails: {
-    flex: 1,
-    gap: Spacing.one,
-  },
-  withoutTrip: {
-    height: 54,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: Palette.lightPink,
-  },
-  createTrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  grow: {
-    flex: 1,
-  },
+  divided: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Theme.colors.border },
+  pressed: { opacity: 0.6 },
+  thumb: { width: T.thumbSize, height: T.thumbSize, borderRadius: T.thumbRadius },
+  text: { flex: 1, minWidth: 0 },
   radio: {
-    width: 18,
-    height: 18,
-    borderRadius: Radii.circle,
-    borderWidth: 1.5,
-    borderColor: Palette.placeholderGray,
+    width: T.radioSize,
+    height: T.radioSize,
+    borderRadius: Radii.full,
+    borderWidth: T.radioBorderWidth,
+    borderColor: T.radioBorder,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Palette.warmWhite,
   },
-  radioSelected: {
-    borderColor: Palette.coral,
-  },
-  radioDot: {
-    width: 8,
-    height: 8,
-    borderRadius: Radii.circle,
-    backgroundColor: Palette.coral,
-  },
-  createSymbol: {
-    width: 32,
-    height: 32,
-    borderRadius: Radii.small,
+  radioOn: { borderColor: T.radioOn },
+  radioDot: { width: T.radioDot, height: T.radioDot, borderRadius: Radii.full, backgroundColor: T.radioOn },
+  symbol: {
+    width: T.symbolSize,
+    height: T.symbolSize,
+    borderRadius: T.symbolRadius,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Palette.peach,
   },
+  symbolTinted: { backgroundColor: T.symbolBackground },
 });

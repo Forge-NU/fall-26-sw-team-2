@@ -10,14 +10,19 @@ export type TripResponse = {
   id: string;
   owner: UserSummary;
   title: string;
+  /** Display text for where the trip is. Free text on trips made before `location` existed. */
   destination: string;
-  description: string | null;
+  /** The place picked in New trip (a city, region or country), or null on older trips (#163) */
+  location: LocationResponse | null;
   startDate: string; // YYYY-MM-DD
   endDate: string; // YYYY-MM-DD
   status: TripStatus;
   publishedAt: string | null;
   postCount: number;
+  /** The trip photo the owner picked, else the first post's first photo */
   coverImageUrl: string | null;
+  /** The photo (MediaResponse.id) the owner picked as the trip photo; null means the default */
+  coverMediaId: string | null;
   saveCount: number;
   /** Whether the viewer has saved this trip */
   savedByMe: boolean;
@@ -41,14 +46,18 @@ export type ActiveTripsResponse = {
 export type CreateTripRequest = {
   title: string; // 1-100 characters
   destination: string; // 1-100 characters
-  description?: string | null;
+  /** From POST /api/locations/resolve; must be a Mapbox place, not a pin */
+  locationId?: string | null;
   startDate: string; // YYYY-MM-DD
   endDate: string; // YYYY-MM-DD
 };
 
-// PATCH /api/trips/:id. Only description can be cleared with null.
-export type UpdateTripRequest = Partial<Omit<CreateTripRequest, "description">> & {
-  description?: string | null;
+// PATCH /api/trips/:id. locationId and coverMediaId can be cleared with null;
+// the rest reject null.
+export type UpdateTripRequest = Partial<Omit<CreateTripRequest, "locationId">> & {
+  locationId?: string | null;
+  /** One of this trip's photos (MediaResponse.id), or null for the default */
+  coverMediaId?: string | null;
 };
 
 export type MediaType = "image" | "video";

@@ -20,7 +20,6 @@ describe('CreateStoryDto', () => {
     expect(
       await errorsFor({
         tripId: '11111111-1111-4111-8111-111111111111',
-        keepOnTrip: true,
         text: 'Hello',
         customLocationName: 'Somewhere',
         date: '2026-10-17',
@@ -46,14 +45,13 @@ describe('CreateStoryDto', () => {
     ]);
   });
 
-  it('rejects bad trip IDs, flags and dates', async () => {
+  it('rejects bad trip IDs and dates', async () => {
     expect(
       await errorsFor({
         tripId: 'not-a-uuid',
-        keepOnTrip: 'yes',
         date: '10/17/2026',
         storyDate: '2026-10-17T10:00:00Z',
       }),
-    ).toEqual(['tripId', 'keepOnTrip', 'date', 'storyDate']);
+    ).toEqual(['tripId', 'date', 'storyDate']);
   });
 });

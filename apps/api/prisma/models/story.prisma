@@ -1,6 +1,8 @@
 // One photo with optional text, location, and trip (#23 STORY-1). Visible to
 // everyone until expires_at. Unless keep_on_trip is set, the cleanup job then
 // deletes the row and its S3 object. A kept story stays on its trip's page.
+// Since #162 REB-5 the API sets keep_on_trip exactly when trip_id is set: a
+// story with a trip always stays on it.
 // The API sets created_at and expires_at from the database's clock, the one
 // reads compare against. The expires_at default covers direct inserts.
 // story_date is the day the story is from (within its trip's dates, or today

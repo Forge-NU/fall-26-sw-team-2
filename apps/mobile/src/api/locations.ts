@@ -51,13 +51,20 @@ type SuggestResponse = {
   }[];
 };
 
-export async function searchPlaces(query: string, sessionToken: string): Promise<PlaceSuggestion[]> {
-  if (!canSearchMapbox) return mockSearchPlaces(query);
+// `types` limits results to those Mapbox feature types, e.g. New trip's
+// cities, regions and countries (#163)
+export async function searchPlaces(
+  query: string,
+  sessionToken: string,
+  types?: readonly string[],
+): Promise<PlaceSuggestion[]> {
+  if (!canSearchMapbox) return mockSearchPlaces(query, types);
   const data = await mapboxGet<SuggestResponse>('/suggest', {
     q: query,
     session_token: sessionToken,
     limit: '8',
     language: 'en',
+    ...(types && { types: types.join(',') }),
   });
   return data.suggestions.map((s) => ({
     mapboxId: s.mapbox_id,

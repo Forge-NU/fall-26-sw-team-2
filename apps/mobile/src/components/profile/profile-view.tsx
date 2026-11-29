@@ -13,7 +13,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { IconButton } from '@/components/ui/icon-button';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { TabBar } from '@/components/ui/tab-bar';
-import { BottomTabInset, Palette, Spacing } from '@/constants/theme';
+import { Palette, Spacing } from '@/constants/theme';
 import { useInfiniteList } from '@/hooks/use-infinite-list';
 import { useCurrentUser, useSignOut } from '@/lib/current-user';
 import { uniqueById } from '@/lib/follow-cache';
@@ -123,6 +123,8 @@ export function ProfileView({ userId: routeUserId }: { userId?: string }) {
       {backBar}
       {tab === 'posts' ? (
         <FlatList
+          // Native tabs: clears the tab bar and lets content scroll behind it
+          contentInsetAdjustmentBehavior="automatic"
           key="posts"
           data={uniqueById(posts.items)}
           keyExtractor={(post) => post.id}
@@ -163,6 +165,8 @@ export function ProfileView({ userId: routeUserId }: { userId?: string }) {
         />
       ) : (
         <FlatList
+          // Native tabs: clears the tab bar and lets content scroll behind it
+          contentInsetAdjustmentBehavior="automatic"
           key="list"
           data={uniqueById(trips.items)}
           keyExtractor={(trip) => trip.id}
@@ -223,7 +227,7 @@ export function BackBar({ title, onBack, right }: { title?: string; onBack?: () 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Palette.warmWhite },
   centered: { alignSelf: 'center', marginTop: Spacing.six },
-  content: { paddingBottom: BottomTabInset + Spacing.four, flexGrow: 1 },
+  content: { paddingBottom: Spacing.four, flexGrow: 1 },
   rowWrap: { paddingHorizontal: Spacing.three },
   headerBlock: { gap: Spacing.three, padding: Spacing.three },
   separator: { height: Spacing.two },

@@ -105,7 +105,6 @@ describeDatabase('Advanced search HTTP + PostgreSQL', () => {
         ownerId: i === 6 ? 'search-viewer' : 'search-owner',
         title: 'Lisbon trip',
         destination: 'Lisbon',
-        description: 'Lisbon adventure',
         startDate: new Date(i === 4 ? '2026-06-01' : '2026-09-12'),
         endDate: new Date(i === 4 ? '2026-06-05' : '2026-09-16'),
         status: i >= 5 ? 'draft' : 'published',

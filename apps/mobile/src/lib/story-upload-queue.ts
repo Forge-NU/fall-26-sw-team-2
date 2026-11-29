@@ -138,10 +138,10 @@ async function attemptOnce(draft: StoryDraft, state: Progress) {
   }
 }
 
-// The new story shows in the bar, and on the trip page if it's kept there
+// The new story shows in the bar, and on its trip's page if it has a trip
 function refreshStories(draft: StoryDraft) {
   void queryClient.invalidateQueries({ queryKey: queryKeys.storiesFeed });
-  if (draft.tripId && draft.keepOnTrip) {
+  if (draft.tripId) {
     void queryClient.invalidateQueries({ queryKey: queryKeys.tripStories(draft.tripId) });
   }
 }

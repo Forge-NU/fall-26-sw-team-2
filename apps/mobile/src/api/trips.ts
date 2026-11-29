@@ -1,7 +1,6 @@
 import type {
   ActiveTripsResponse,
   CreateTripRequest,
-  PaginatedResponse,
   TripResponse,
   UpdateTripRequest,
 } from 'shared-types';
@@ -13,7 +12,6 @@ import {
   mockDeleteTrip,
   mockGetActiveTrips,
   mockGetTrip,
-  mockGetUserTrips,
   mockPublishTrip,
   mockUpdateTrip,
 } from '@/api/mock-backend';
@@ -36,19 +34,6 @@ export const getTrip = withMock({
   live: true,
   real: (id: string) => apiRequest<TripResponse>('GET', `/api/trips/${encodeURIComponent(id)}`),
   mock: mockGetTrip,
-});
-
-// Includes drafts only when userId is the signed-in user
-export const getUserTrips = withMock({
-  live: true,
-  real: (userId: string, cursor?: string | null) => {
-    const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
-    return apiRequest<PaginatedResponse<TripResponse>>(
-      'GET',
-      `/api/users/${encodeURIComponent(userId)}/trips${query}`,
-    );
-  },
-  mock: (userId: string, _cursor?: string | null) => mockGetUserTrips(userId),
 });
 
 export const updateTrip = withMock({

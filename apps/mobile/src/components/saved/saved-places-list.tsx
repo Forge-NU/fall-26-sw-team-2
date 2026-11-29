@@ -21,6 +21,8 @@ export function SavedPlacesList({ header, contentContainerStyle }: SavedPlacesLi
 
   return (
     <FlatList
+      // Native tabs: clears the tab bar and lets content scroll behind it
+      contentInsetAdjustmentBehavior="automatic"
       data={places}
       keyExtractor={(p) => p.id}
       ListHeaderComponent={header}

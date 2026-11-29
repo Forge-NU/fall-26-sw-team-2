@@ -7,6 +7,7 @@ import { BottomToolbar, ToolbarItem } from '@/components/bottom-toolbar';
 import { PostChooserSheet } from '@/components/post-chooser-sheet';
 import { Palette } from '@/constants/theme';
 
+/** The web tab bar (`app/(tabs)/_layout.web.tsx`). iOS and Android use the native bar in `app/(tabs)/_layout.tsx`. */
 export default function AppTabs() {
   const [postChooserOpen, setPostChooserOpen] = useState(false);
 
@@ -22,10 +23,10 @@ export default function AppTabs() {
           <TabTrigger name="saved" href="/saved" asChild>
             <ToolbarItem destination="saved" />
           </TabTrigger>
-          {/* Post opens the chooser instead of switching tabs; the composer is still a tab so it can show as active. */}
+          {/* Post opens the chooser instead of switching tabs */}
           <TabTrigger
-            name="story"
-            href="/story/new"
+            name="post"
+            href="/post"
             asChild
             onPress={(event) => {
               event.preventDefault();
@@ -39,25 +40,19 @@ export default function AppTabs() {
           <TabTrigger name="profile" href="/profile" asChild>
             <ToolbarItem destination="profile" />
           </TabTrigger>
-          {/* UI-1's component preview: dev-only and not shown in the bar. Open /components-preview in the browser. */}
-          {__DEV__ && (
-            <TabTrigger name="components-preview" href="/components-preview" style={styles.hidden} />
-          )}
-          {/* APP-1's data layer examples: dev-only and not shown in the bar. Open /api-examples. */}
-          {__DEV__ && <TabTrigger name="api-examples" href="/api-examples" style={styles.hidden} />}
         </BottomToolbar>
       </TabList>
 
       <PostChooserSheet
         visible={postChooserOpen}
         onClose={() => setPostChooserOpen(false)}
-        onCreateItinerary={() => {
+        onCreateTrip={() => {
           setPostChooserOpen(false);
           router.push('/trips/new');
         }}
         onPostStory={() => {
           setPostChooserOpen(false);
-          router.navigate('/story/new');
+          router.push('/story/new');
         }}
       />
     </Tabs>
@@ -71,8 +66,5 @@ const styles = StyleSheet.create({
   },
   slot: {
     flex: 1,
-  },
-  hidden: {
-    display: 'none',
   },
 });

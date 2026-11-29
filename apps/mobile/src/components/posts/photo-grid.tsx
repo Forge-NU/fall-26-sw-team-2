@@ -1,15 +1,18 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { AppText } from '@/components/ui/app-text';
 import { Media } from '@/components/ui/media';
-import { Palette } from '@/constants/palette';
-import { Radii, Spacing } from '@/constants/theme';
+import { PostTokens } from '@/constants/post-tokens';
+import { Spacing, Theme } from '@/constants/theme';
+import { IconSizes } from '@/constants/icon-tokens';
+
+const G = PostTokens.grid;
 
 export type GridPhoto = {
   uri: string;
-  // Upload state, once the post is being sent
+  // Upload state, once the post is being sent (#156 item 3)
   state?: 'pending' | 'uploaded' | 'failed';
 };
 
@@ -22,20 +25,26 @@ export type PhotoGridProps = {
   onRemove: (index: number) => void;
 };
 
-const COLUMNS = 4;
-
-// Picked photos in carousel order. The first one is the post's cover.
+/**
+ * Picked photos in carousel order (CREATE-08). The first one is the post's
+ * cover. While posting, each photo shows its own state: uploaded (green
+ * check), uploading (spinner) or failed (red !), as in CREATE-09a and 09b.
+ */
 export function PhotoGrid({ photos, max, adding = false, disabled = false, onAdd, onRemove }: PhotoGridProps) {
   const [width, setWidth] = useState(0);
   const canAdd = photos.length < max && !disabled;
-  const size = width > 0 ? (width - GAP * (COLUMNS - 1)) / COLUMNS : 0;
+  const size = width > 0 ? (width - G.gap * (G.columns - 1)) / G.columns : 0;
   const cellSize = { width: size, height: size };
 
   return (
     <View style={styles.grid} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
       {photos.map((photo, index) => (
-        <View key={`${photo.uri}-${index}`} style={[styles.cell, cellSize]}>
-          <Media seed={photo.uri} url={photo.uri} style={[StyleSheet.absoluteFill, styles.photo]} />
+        <View
+          key={`${photo.uri}-${index}`}
+          accessibilityLabel={`Photo ${index + 1}${index === 0 ? ', cover' : ''}${photo.state ? `, ${stateLabel(photo.state)}` : ''}`}
+          style={[styles.cell, cellSize]}>
+          <Media seed={photo.uri} url={photo.uri} style={StyleSheet.absoluteFill} />
+          {photo.state === 'pending' ? <View style={styles.pendingScrim} /> : null}
           {index === 0 ? (
             <View style={styles.cover}>
               <AppText variant="caption" style={styles.coverText}>
@@ -43,24 +52,7 @@ export function PhotoGrid({ photos, max, adding = false, disabled = false, onAdd
               </AppText>
             </View>
           ) : null}
-          {photo.state === 'uploaded' ? (
-            <View style={[styles.badge, styles.uploaded]}>
-              <Ionicons name="checkmark" size={12} color={Palette.white} />
-            </View>
-          ) : photo.state === 'failed' ? (
-            <View style={[styles.badge, styles.failed]}>
-              <Ionicons name="alert" size={12} color={Palette.white} />
-            </View>
-          ) : !disabled ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Remove photo ${index + 1}`}
-              hitSlop={Spacing.one}
-              onPress={() => onRemove(index)}
-              style={[styles.badge, styles.remove]}>
-              <Ionicons name="close" size={12} color={Palette.white} />
-            </Pressable>
-          ) : null}
+          <Badge photo={photo} index={index} disabled={disabled} onRemove={onRemove} />
         </View>
       ))}
       {canAdd ? (
@@ -71,10 +63,10 @@ export function PhotoGrid({ photos, max, adding = false, disabled = false, onAdd
           onPress={onAdd}
           style={({ pressed }) => [styles.cell, cellSize, styles.add, pressed && styles.pressed]}>
           {adding ? (
-            <ActivityIndicator color={Palette.coral} />
+            <ActivityIndicator color={Theme.colors.primary} />
           ) : (
             <>
-              <Ionicons name="images-outline" size={20} color={Palette.coral} />
+              <Icon name="images" size={IconSizes.action} color="coral600" />
               <AppText variant="caption" style={styles.addText}>
                 {photos.length === 0 ? 'Add photos' : 'Add more'}
               </AppText>
@@ -86,47 +78,88 @@ export function PhotoGrid({ photos, max, adding = false, disabled = false, onAdd
   );
 }
 
-const GAP = Spacing.two;
+function stateLabel(state: NonNullable<GridPhoto['state']>): string {
+  return state === 'uploaded' ? 'uploaded' : state === 'failed' ? "couldn't upload" : 'uploading';
+}
+
+type BadgeProps = { photo: GridPhoto; index: number; disabled: boolean; onRemove: (index: number) => void };
+
+// Top right of a photo: its upload state while posting, else the remove button
+function Badge({ photo, index, disabled, onRemove }: BadgeProps) {
+  if (photo.state === 'uploaded') {
+    return (
+      <View style={[styles.badge, styles.uploaded]}>
+        <Icon name="check" size={IconSizes.badge} color="white" />
+      </View>
+    );
+  }
+  if (photo.state === 'failed') {
+    return (
+      <View style={[styles.badge, styles.failed]}>
+        <Icon name="alert" size={IconSizes.badge} color="white" />
+      </View>
+    );
+  }
+  if (photo.state === 'pending') {
+    return (
+      <View style={[styles.badge, styles.remove]}>
+        <ActivityIndicator size="small" color={Theme.colors.primary} />
+      </View>
+    );
+  }
+  if (disabled) return null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Remove photo ${index + 1}`}
+      hitSlop={Spacing.two}
+      onPress={() => onRemove(index)}
+      style={[styles.badge, styles.remove]}>
+      <Icon name="x" size={IconSizes.badge} color="black" />
+    </Pressable>
+  );
+}
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: G.gap },
   cell: {
-    borderRadius: Radii.medium / 2,
+    borderRadius: G.radius,
     overflow: 'hidden',
-    backgroundColor: Palette.peach,
+    backgroundColor: Theme.colors.backgroundElement,
   },
-  // Let the cell's peach show instead of Media's per-photo tint
-  photo: { backgroundColor: 'transparent' },
+  pendingScrim: { ...StyleSheet.absoluteFill, backgroundColor: G.pendingScrim },
   cover: {
     position: 'absolute',
-    left: Spacing.one,
-    bottom: Spacing.one,
+    left: G.badgeInset,
+    bottom: G.badgeInset,
     paddingHorizontal: Spacing.two,
-    borderRadius: Radii.pill,
-    backgroundColor: Palette.coral,
+    paddingVertical: Spacing.half,
+    borderRadius: Spacing.two,
+    backgroundColor: G.coverBackground,
   },
-  coverText: { color: Palette.white },
+  coverText: { color: G.coverText },
   badge: {
     position: 'absolute',
-    top: Spacing.one,
-    right: Spacing.one,
-    width: 18,
-    height: 18,
-    borderRadius: Radii.circle,
+    top: G.badgeInset,
+    right: G.badgeInset,
+    width: G.badgeSize,
+    height: G.badgeSize,
+    borderRadius: G.badgeSize / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  remove: { backgroundColor: `${Palette.black}8C` },
-  uploaded: { backgroundColor: Palette.green600 },
-  failed: { backgroundColor: Palette.coral },
+  remove: { backgroundColor: G.removeBackground },
+  uploaded: { backgroundColor: G.uploaded },
+  failed: { backgroundColor: G.failed },
   add: {
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.one,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderStyle: 'dashed',
-    borderColor: Palette.coral,
+    borderColor: G.addBorder,
+    backgroundColor: G.addBackground,
   },
-  addText: { color: Palette.coral },
+  addText: { color: G.addText },
   pressed: { opacity: 0.7 },
 });

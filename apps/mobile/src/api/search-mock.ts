@@ -45,7 +45,7 @@ export function createSearchMock(data: SearchPreview = createSearchFixtures(), l
       people: data.people.filter(person => matches(`${person.username ?? ''} ${person.firstName} ${person.lastName}`)),
       places: data.places.filter(place => matches(`${place.name} ${place.city ?? ''} ${place.region ?? ''}`)
         && rated(place.id) && within(place)),
-      trips: data.trips.filter(trip => trip.status === 'published' && matches(`${trip.title} ${trip.destination} ${trip.description ?? ''}`)
+      trips: data.trips.filter(trip => trip.status === 'published' && matches(`${trip.title} ${trip.destination}`)
         && (!request.from || trip.endDate >= request.from) && (!request.to || trip.startDate <= request.to)
         && (request.radiusKm === undefined || data.posts.some(post => post.tripId === trip.id && within(post.location)))),
       posts: data.posts.filter(post => data.trips.some(trip => trip.id === post.tripId && trip.status === 'published')

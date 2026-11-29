@@ -1,5 +1,4 @@
 import {
-  IsBoolean,
   IsISO8601,
   IsOptional,
   IsString,
@@ -11,8 +10,9 @@ import { DATE_ONLY } from '../../common/dates';
 import { Trim } from '../../common/trim';
 import { CharLength } from '../../common/char-length';
 
-// At most one of locationId and customLocationName, and keepOnTrip only with
-// a tripId; the service checks those, since they depend on two fields.
+// At most one of locationId and customLocationName; the service checks that,
+// since it depends on two fields. A story with a trip always stays on it
+// (#162 REB-5), so there's no keepOnTrip to send.
 export class CreateStoryDto {
   // From the upload endpoint (#38), e.g. users/{userId}/stories/{uuid}.jpg
   @IsString()
@@ -23,11 +23,6 @@ export class CreateStoryDto {
   @IsOptional()
   @IsUUID('all')
   tripId?: string;
-
-  // "Add to trip": keep the story on the trip page after it expires
-  @IsOptional()
-  @IsBoolean()
-  keepOnTrip?: boolean;
 
   @IsOptional()
   @IsString()

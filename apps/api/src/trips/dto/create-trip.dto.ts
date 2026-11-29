@@ -1,4 +1,10 @@
-import { IsISO8601, IsOptional, IsString, Matches } from 'class-validator';
+import {
+  IsISO8601,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+} from 'class-validator';
 import { DATE_ONLY } from '../../common/dates';
 import { Trim } from '../../common/trim';
 import { CharLength } from '../../common/char-length';
@@ -14,11 +20,11 @@ export class CreateTripDto {
   @CharLength(1, 100)
   destination: string;
 
+  // The place picked in New trip (#163), from POST /api/locations/resolve.
+  // The service checks it's a Mapbox place, not a dropped pin.
   @IsOptional()
-  @Trim()
-  @IsString()
-  @CharLength(0, 1000)
-  description?: string | null;
+  @IsUUID('all')
+  locationId?: string | null;
 
   @Matches(DATE_ONLY, { message: 'startDate must be YYYY-MM-DD' })
   @IsISO8601({ strict: true })

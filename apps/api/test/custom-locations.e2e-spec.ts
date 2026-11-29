@@ -389,7 +389,6 @@ describe('Custom pins (e2e)', () => {
       await createPost(owner, trip, { locationId: postPin.id });
       await createStory(owner, {
         tripId: trip.id,
-        keepOnTrip: true,
         locationId: storyPin.id,
       });
 

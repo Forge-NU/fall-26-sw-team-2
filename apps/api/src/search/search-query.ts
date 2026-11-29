@@ -73,12 +73,9 @@ export function buildSearchSql(
       WHERE l.provider <> 'custom' AND ${match.where} AND ${distance(query)} AND ${rating(query)} AND ${category(query)}
       AND EXISTS (SELECT 1 FROM posts p JOIN trips t ON t.id = p.trip_id WHERE p.location_id = l.id AND ${published})`;
   } else if (type === 'trips') {
+    // Trips have no description any more (#163 REB-6)
     const match = matching(
-      [
-        Prisma.sql`t.title`,
-        Prisma.sql`t.destination`,
-        Prisma.sql`t.description`,
-      ],
+      [Prisma.sql`t.title`, Prisma.sql`t.destination`],
       query.q,
     );
     source = Prisma.sql`SELECT t.id::text AS id, ${match.score} AS score, t.published_at AS newest FROM trips t

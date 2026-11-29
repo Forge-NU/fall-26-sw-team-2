@@ -24,7 +24,7 @@ import { IconButton } from '@/components/ui/icon-button';
 import { Screen } from '@/components/ui/screen';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { Palette } from '@/constants/palette';
-import { Radii, Spacing, Typography } from '@/constants/theme';
+import { Radii, Spacing } from '@/constants/theme';
 import { useTripStories } from '@/hooks/use-stories';
 import { useTripMembers } from '@/hooks/use-trip-members';
 import { useTrip, useTripPosts } from '@/hooks/use-trips';
@@ -179,7 +179,6 @@ function TripBody({ dayParam, trip, posts, stories, isOwner, refreshing, onRefre
         <AppText variant="label" style={styles.muted}>
           {trip.destination} · {formatDateRange(trip.startDate, trip.endDate)}
         </AppText>
-        {trip.description ? <AppText variant="label" style={styles.description}>{trip.description}</AppText> : null}
         <StatRow items={stats} />
 
         {isOwner ? <PostDraftsBanner tripId={trip.id} /> : null}
@@ -316,7 +315,6 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   title: { flex: 1 },
   muted: { color: Palette.placeholderGray },
-  description: { fontWeight: Typography.body.fontWeight },
   center: { textAlign: 'center' },
   cover: { width: '100%', height: 140, borderRadius: Radii.medium },
   coverEmpty: {

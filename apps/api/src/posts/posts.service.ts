@@ -280,6 +280,9 @@ export class PostsService {
             countsTowardPlace(trip, nextRating));
 
         let removedKeys: string[] = [];
+        // The trip photo (#163) on this post, if it stays: its row is about to
+        // be recreated with a new id, which clears trips.cover_media_id
+        let keptCover: { tripId: string; s3Key: string } | null = null;
         if (media) {
           const newKeys = new Set(media.map((m) => m.s3Key));
           const current = await tx.postMedia.findMany({
@@ -289,6 +292,13 @@ export class PostsService {
           removedKeys = current
             .map((m) => m.s3Key)
             .filter((key) => !newKeys.has(key));
+          const cover = await tx.trip.findFirst({
+            where: { coverMedia: { postId: id } },
+            select: { id: true, coverMedia: { select: { s3Key: true } } },
+          });
+          if (cover?.coverMedia && newKeys.has(cover.coverMedia.s3Key)) {
+            keptCover = { tripId: cover.id, s3Key: cover.coverMedia.s3Key };
+          }
           await tx.postMedia.deleteMany({ where: { postId: id } });
         }
 
@@ -312,6 +322,20 @@ export class PostsService {
           },
           include: postInclude(userId),
         });
+
+        // Point the trip photo at the recreated row for the same photo
+        if (keptCover) {
+          const row = await tx.postMedia.findUnique({
+            where: { s3Key: keptCover.s3Key },
+            select: { id: true },
+          });
+          if (row) {
+            await tx.trip.update({
+              where: { id: keptCover.tripId },
+              data: { coverMediaId: row.id },
+            });
+          }
+        }
 
         if (!refreshPlaces) return { updated: edited, removedKeys };
         await refreshLocationRatings(tx, [current.location_id, nextLocationId]);

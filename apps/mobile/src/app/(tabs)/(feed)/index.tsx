@@ -1,7 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { memo, useCallback, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, Platform, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { FeedItem, FeedWheelPost } from 'shared-types';
 
 import { queryKeys } from '@/api/query-keys';
@@ -10,9 +11,8 @@ import { TripCard, TripCardSkeleton } from '@/components/content/trip-card';
 import { StoriesRow } from '@/components/feed/stories-row';
 import { EmptyState } from '@/components/ui/empty-state';
 import { LoadError } from '@/components/ui/load-error';
-import { Screen } from '@/components/ui/screen';
-import { YujiHeader } from '@/components/yuji-header';
-import { BottomTabInset, Spacing } from '@/constants/theme';
+import { YUJI_HEADER_HEIGHT, YujiHeader } from '@/components/yuji-header';
+import { Spacing, Theme } from '@/constants/theme';
 import { useFeed } from '@/hooks/use-feed';
 import { useCurrentUser } from '@/lib/current-user';
 import { shareTrip } from '@/lib/share-trip';
@@ -27,6 +27,8 @@ import { shareTrip } from '@/lib/share-trip';
 export default function FeedScreen() {
   const feed = useFeed('friends');
   const queryClient = useQueryClient();
+  const insets = useSafeAreaInsets();
+  const [scrolled, setScrolled] = useState(false);
   // Only a pull shows the spinner: the feed also refetches in the background,
   // e.g. after a follow (useFollow), and that shouldn't look like a pull
   const [pulling, setPulling] = useState(false);
@@ -41,14 +43,19 @@ export default function FeedScreen() {
   };
   const renderItem = useCallback(({ item }: { item: FeedItem }) => <FeedCard item={item} />, []);
 
+  // The page runs under the status bar and the header floats over it, so
+  // cards scroll behind the frosted header (FEED-01b). On iOS the list's
+  // automatic insets add the status bar on top (and the tab bar below), so it
+  // rests at -insets.top; elsewhere the content pads for it instead.
+  const autoTop = Platform.OS === 'ios' ? insets.top : 0;
   return (
-    <Screen edges={['top']} gutters={false} header={<YujiHeader />}>
+    <View style={styles.screen}>
       <FlatList
         data={feed.items}
         keyExtractor={(item) => item.trip.id}
         renderItem={renderItem}
         ListHeaderComponent={<StoriesRow />}
-        ListHeaderComponentStyle={styles.header}
+        ListHeaderComponentStyle={styles.listHeader}
         ListEmptyComponent={
           feed.isPending ? (
             <View style={[styles.gutter, styles.skeletons]}>
@@ -73,10 +80,19 @@ export default function FeedScreen() {
         onEndReachedThreshold={0.5}
         refreshing={pulling}
         onRefresh={() => void refresh()}
+        // Below the floating header
+        progressViewOffset={YUJI_HEADER_HEIGHT}
+        contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top - autoTop + YUJI_HEADER_HEIGHT + Spacing.two }]}
+        scrollIndicatorInsets={{ top: YUJI_HEADER_HEIGHT }}
+        onScroll={(e) => setScrolled(e.nativeEvent.contentOffset.y + autoTop > 0)}
+        scrollEventThrottle={16}
       />
-    </Screen>
+      <View style={styles.header}>
+        <YujiHeader scrolled={scrolled} topInset={insets.top} />
+      </View>
+    </View>
   );
 }
 
@@ -116,13 +132,14 @@ const FeedCard = memo(function FeedCard({ item }: { item: FeedItem }) {
 });
 
 const styles = StyleSheet.create({
-  header: {
+  screen: { flex: 1, backgroundColor: Theme.colors.background },
+  header: { position: 'absolute', top: 0, left: 0, right: 0 },
+  listHeader: {
     marginBottom: Spacing.three,
   },
   content: {
     flexGrow: 1,
-    paddingTop: Spacing.two + Spacing.one,
-    paddingBottom: BottomTabInset + Spacing.four,
+    paddingBottom: Spacing.four,
   },
   gutter: {
     paddingHorizontal: Spacing.three,

@@ -11,16 +11,17 @@ import { PhotoGrid } from '@/components/posts/photo-grid';
 import { TripSelect } from '@/components/posts/trip-select';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
+import { Chip } from '@/components/ui/chip';
 import { Input } from '@/components/ui/input';
-import { Pill } from '@/components/ui/pill';
 import { confirmAction } from '@/lib/confirm';
 import { Screen } from '@/components/ui/screen';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { StarRating } from '@/components/ui/star-rating';
 import { useToast } from '@/components/ui/toast-provider';
-import { Palette } from '@/constants/palette';
-import { Radii, Spacing } from '@/constants/theme';
-import { useMyTrips } from '@/hooks/use-trips';
+import { PostTokens } from '@/constants/post-tokens';
+import { Spacing } from '@/constants/theme';
+import { IconSizes } from '@/constants/icon-tokens';
+import { useMyTripPages, useTrip } from '@/hooks/use-trips';
 import { useCurrentUser } from '@/lib/current-user';
 import { choosePhotos } from '@/lib/media/pick-photos';
 import { preparePhoto } from '@/lib/media/prepare-photo';
@@ -32,6 +33,7 @@ import { canRateLocation } from '@/lib/picked-location';
 import { isSameRatablePlace } from '@/lib/rating';
 import { charCount } from '@/lib/trip-form';
 import { formatWeekdayDate, todayLocalIso, tripDayNumber, tripDays } from '@/utils/local-date';
+import { Icon } from '@/components/icon';
 
 // place: a place picked on the map (MAP-3 #47), see lib/composer-place.ts
 type Params = { tripId?: string; visitedOn?: string; draftId?: string; place?: string };
@@ -42,7 +44,9 @@ export default function NewPostScreen() {
   const queryClient = useQueryClient();
   const user = useCurrentUser();
   const [today] = useState(todayLocalIso);
-  const { data: trips = [], isLoading: tripsLoading } = useMyTrips();
+  // Your trips a page at a time, shared with the profile grid (#152)
+  const tripPages = useMyTripPages();
+  const trips = tripPages.items;
 
   const [draftId, setDraftId] = useState(() => params.draftId ?? newDraftId());
   const [tripId, setTripId] = useState<string | null>(params.tripId ?? null);
@@ -64,9 +68,13 @@ export default function NewPostScreen() {
   const [failedDraft, setFailedDraft] = useState<PostDraft | null>(null);
   const [errors, setErrors] = useState<PostFormErrors>({});
 
+  // A trip opened from its page or a draft may be older than the loaded
+  // pages, so it's fetched on its own (#152)
+  const tripInPages = tripId ? (trips.find((t) => t.id === tripId) ?? null) : null;
+  const tripOnItsOwn = useTrip(tripId ?? '', { enabled: tripId !== null && tripInPages === null });
   // No trip passed in (Create tab): suggest one until the user picks
   const trip: TripResponse | null = tripId
-    ? (trips.find((t) => t.id === tripId) ?? null)
+    ? (tripInPages ?? tripOnItsOwn.data ?? null)
     : suggestTrip(trips, today);
   const day = trip ? defaultVisitedOn(trip, today, visitedOn) : null;
   const uploading = progress !== null;
@@ -194,6 +202,10 @@ export default function NewPostScreen() {
   const captionLength = charCount(caption.trim());
   const photoState = (photo: DraftPhoto) =>
     photo.s3Key ? ('uploaded' as const) : failedDraft ? ('failed' as const) : uploading ? ('pending' as const) : undefined;
+  // A failed draft is already saved, so only a fresh post asks before closing
+  // The place the map's Log a visit opened with isn't something you'd lose
+  const pickedHere = location !== null && !(initialPlace?.kind === 'picked' && location === initialPlace.location);
+  const unsaved = !failedDraft && !uploading && (photos.length > 0 || caption.trim().length > 0 || pickedHere);
 
   return (
     <Screen
@@ -204,7 +216,7 @@ export default function NewPostScreen() {
             icon: 'x',
             label: 'Close',
             onPress: () =>
-              photos.length > 0 && !failedDraft && !uploading
+              unsaved
                 ? confirmAction({
                     title: 'Discard this post?',
                     confirmLabel: 'Discard',
@@ -225,20 +237,23 @@ export default function NewPostScreen() {
           keyboardShouldPersistTaps="handled">
           {failedDraft ? (
             <View style={styles.banner} accessibilityLiveRegion="polite">
-              <AppText variant="label">
-                {failedDraft.error ?? "Couldn't upload this post."} Your post is saved as a draft.
-              </AppText>
-              {/* Retry is the main button at the bottom */}
-              <Pressable
-                accessibilityRole="button"
-                disabled={uploading}
-                hitSlop={Spacing.two}
-                onPress={() => void discardDraft()}
-                style={styles.discard}>
-                <AppText variant="label" style={styles.discardText}>
-                  Discard draft
+              <Icon name="alert-circle" size={IconSizes.row} color="red600" />
+              <View style={styles.bannerText}>
+                <AppText variant="subhead" style={styles.bannerMessage}>
+                  {failedDraft.error ?? "Couldn't upload this post."} Your post is saved as a draft.
                 </AppText>
-              </Pressable>
+                {/* Try again is the main button at the bottom */}
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={uploading}
+                  hitSlop={Spacing.two}
+                  onPress={() => void discardDraft()}
+                  style={styles.discard}>
+                  <AppText variant="label" style={styles.bannerMessage}>
+                    Discard draft
+                  </AppText>
+                </Pressable>
+              </View>
             </View>
           ) : null}
 
@@ -246,15 +261,14 @@ export default function NewPostScreen() {
             <TripSelect
               trip={trip}
               subtitle={trip && day ? `Day ${tripDayNumber(trip.startDate, day)} · ${formatWeekdayDate(day)}` : ''}
-              trips={trips}
-              loading={tripsLoading}
+              trips={tripPages}
+              loading={tripId !== null && trip === null && tripOnItsOwn.isFetching}
               disabled={uploading}
               onChange={(next) => {
                 setTripId(next.id);
                 setVisitedOn(null);
                 setErrors(({ trip: _trip, ...rest }) => rest);
               }}
-              onCreateTrip={() => router.push('/trips/new')}
             />
           </Section>
 
@@ -262,12 +276,13 @@ export default function NewPostScreen() {
             <Section label="Choose trip day">
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.days}>
                 {tripDays(trip.startDate, trip.endDate).map((date, index) => (
-                  <Pill
+                  <Chip
                     key={date}
                     label={`Day ${index + 1}`}
                     accessibilityLabel={`Day ${index + 1}, ${formatWeekdayDate(date)}`}
-                    state={date === day ? 'selected' : 'default'}
-                    onPress={uploading ? undefined : () => setVisitedOn(date)}
+                    selected={date === day}
+                    disabled={uploading}
+                    onPress={() => setVisitedOn(date)}
                   />
                 ))}
               </ScrollView>
@@ -289,7 +304,7 @@ export default function NewPostScreen() {
           </Section>
 
           {/* Optional (#143 POST-4): a post can have no location */}
-          <Section label="Location (optional)">
+          <Section label="Location">
             <LocationPicker
               label=""
               trip={trip}
@@ -321,11 +336,16 @@ export default function NewPostScreen() {
 
           <Section
             label="Caption"
-            aside={`${captionLength.toLocaleString('en-US')} / ${POST_LIMITS.caption.toLocaleString('en-US')}`}>
+            // The count shows once it's close to the limit
+            aside={
+              captionLength > POST_LIMITS.caption * 0.8
+                ? `${captionLength.toLocaleString('en-US')} / ${POST_LIMITS.caption.toLocaleString('en-US')}`
+                : undefined
+            }>
             <Input
               value={caption}
               onChangeText={setCaption}
-              placeholder="What happened here? (optional)"
+              placeholder="What happened here?"
               accessibilityLabel="Caption"
               multiline
               editable={!uploading}
@@ -338,15 +358,19 @@ export default function NewPostScreen() {
 
       <View style={styles.footer}>
         {progress ? (
-          <AppText variant="caption" accessibilityLiveRegion="polite" style={styles.progress}>
+          <AppText variant="footnote" color="textSecondary" accessibilityLiveRegion="polite" style={styles.progress}>
             {progress.creating
               ? 'Saving post…'
               : `Uploading photo ${progress.current} of ${progress.total} (${Math.round(progress.fraction * 100)}%)`}
           </AppText>
         ) : null}
         <Button
-          title={failedDraft ? 'Retry upload' : 'Add post'}
-          loading={uploading || resolvingPlace}
+          title={failedDraft ? 'Try again' : 'Add post'}
+          size="large"
+          filled
+          // Resolving the map's new place comes first, then the upload's progress line takes over
+          loading={resolvingPlace}
+          disabled={uploading || resolvingPlace}
           onPress={() => void submit()}
           style={styles.submit}
         />
@@ -362,23 +386,23 @@ type SectionProps = {
   children: ReactNode;
 };
 
-// Left-aligned section label from the Add posts wireframe
+// Left-aligned section label (CREATE-07), with an optional count on the right
 function Section({ label, aside, error, children }: SectionProps) {
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
-        <AppText variant="caption" style={styles.sectionLabel}>
+        <AppText variant="footnote" color="textSecondary">
           {label}
         </AppText>
         {aside ? (
-          <AppText variant="caption" style={styles.sectionLabel}>
+          <AppText variant="footnote" color="textSecondary">
             {aside}
           </AppText>
         ) : null}
       </View>
       {children}
       {error ? (
-        <AppText variant="label" accessibilityLiveRegion="polite" style={styles.error}>
+        <AppText variant="footnote" color="error" accessibilityLiveRegion="polite">
           {error}
         </AppText>
       ) : null}
@@ -391,21 +415,19 @@ const styles = StyleSheet.create({
   body: { gap: Spacing.three, paddingBottom: Spacing.four },
   section: { gap: Spacing.two },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between' },
-  sectionLabel: { color: Palette.placeholderGray },
-  error: { color: Palette.coral },
   days: { gap: Spacing.two },
-  caption: { minHeight: 88, textAlignVertical: 'top' },
+  caption: { minHeight: Spacing.six + Spacing.four, textAlignVertical: 'top' },
   banner: {
-    gap: Spacing.two,
-    padding: Spacing.three - Spacing.one,
-    borderRadius: Radii.medium,
-    borderWidth: 1,
-    borderColor: Palette.coral,
-    backgroundColor: Palette.peach,
+    flexDirection: 'row',
+    gap: Spacing.twelve,
+    padding: Spacing.twelve,
+    borderRadius: PostTokens.banner.radius,
+    backgroundColor: PostTokens.banner.background,
   },
+  bannerText: { flex: 1, gap: Spacing.one },
+  bannerMessage: { color: PostTokens.banner.text },
   discard: { alignSelf: 'flex-start' },
-  discardText: { color: Palette.coral },
   footer: { gap: Spacing.two },
-  progress: { textAlign: 'center', color: Palette.placeholderGray },
+  progress: { textAlign: 'center' },
   submit: { width: '100%' },
 });

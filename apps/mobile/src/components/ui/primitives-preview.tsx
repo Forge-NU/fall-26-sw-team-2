@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
+import { RangeCalendar, RangeSummary } from '@/components/trips/range-calendar';
 import { Chip, GlassChip, MenuButton } from '@/components/ui/chip';
 import { DateField } from '@/components/ui/date-field';
 import { FiltersButton } from '@/components/ui/filters-button';
@@ -13,6 +14,7 @@ import { PlaceSave } from '@/components/ui/place-save';
 import { IconButton } from '@/components/ui/icon-button';
 import { Pill } from '@/components/ui/pill';
 import { Screen } from '@/components/ui/screen';
+import { SearchField } from '@/components/ui/search-field';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { StarRating } from '@/components/ui/star-rating';
@@ -23,6 +25,7 @@ import { RatingTokens, type RatingSize } from '@/constants/rating-tokens';
 import { Radii, Spacing, Theme } from '@/constants/theme';
 import { confirmAction } from '@/lib/confirm';
 import { ratingValueText } from '@/lib/rating';
+import { nextRange, tripRangeSummary, type DateRange } from '@/lib/trip-form';
 
 const SCREEN_STATES = ['content', 'loading', 'empty', 'error'] as const;
 const TEXT_STYLES = ['display', 'title', 'headline', 'body', 'button', 'subhead', 'footnote', 'label', 'caption'] as const;
@@ -44,6 +47,8 @@ export function PrimitivesPreview() {
   const [side, setSide] = useState<'posts' | 'bucket'>('posts');
   const [scope, setScope] = useState<'all' | 'people' | 'places' | 'trips' | 'posts'>('all');
   const [saved, setSaved] = useState(false);
+  const [search, setSearch] = useState('Lis');
+  const [range, setRange] = useState<DateRange>({ startDate: '2026-10-12', endDate: '2026-10-18' });
   const [menuValue, setMenuValue] = useState<'me' | 'friends' | 'everyone'>('friends');
 
   return (
@@ -243,6 +248,23 @@ export function PrimitivesPreview() {
           onChange={setEnd}
           error={start && end && end < start ? 'End is before start' : undefined}
         />
+      </View>
+
+      <AppText variant="supporting">Search field</AppText>
+      <View style={styles.full}>
+        <SearchField value={search} onChangeText={setSearch} placeholder="Search cities or countries" />
+      </View>
+
+      <AppText variant="supporting">Range calendar (New trip, Edit trip)</AppText>
+      <View style={styles.full}>
+        <RangeCalendar
+          startDate={range.startDate}
+          endDate={range.endDate}
+          onPressDay={(day) => setRange((current) => nextRange(current, day))}
+        />
+        {range.startDate && range.endDate ? (
+          <RangeSummary text={tripRangeSummary(range.startDate, range.endDate)} />
+        ) : null}
       </View>
 
       <AppText variant="supporting">Toggle</AppText>

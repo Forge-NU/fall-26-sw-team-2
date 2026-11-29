@@ -6,7 +6,7 @@ import { NotificationRow, NotificationSkeletons } from '@/components/notificatio
 import { EmptyState } from '@/components/ui/empty-state';
 import { Screen } from '@/components/ui/screen';
 import { ScreenHeader } from '@/components/ui/screen-header';
-import { Palette, Spacing } from '@/constants/theme';
+import { Spacing, Theme } from '@/constants/theme';
 import { useMarkAllReadOnOpen, useNotifications } from '@/hooks/use-notifications';
 import { isShownNotification } from '@/lib/notifications';
 
@@ -30,7 +30,7 @@ export default function NotificationsScreen() {
         <ScreenHeader
           title="Notifications"
           left={{
-            icon: 'arrow-left',
+            icon: 'chevron-left',
             label: 'Back',
             onPress: () => (router.canGoBack() ? router.back() : router.replace('/')),
           }}
@@ -39,6 +39,7 @@ export default function NotificationsScreen() {
       loading={list.isPending}
       loadingFallback={<NotificationSkeletons />}
       error={list.data ? null : list.error}
+      errorWhat="notifications"
       onRetry={() => void list.refetch()}>
       <FlatList
         data={rows}
@@ -48,11 +49,8 @@ export default function NotificationsScreen() {
         // In the list rather than Screen's `empty`, so pull to refresh still works
         ListEmptyComponent={
           <View style={styles.empty}>
-            <EmptyState
-              icon="notifications-outline"
-              title="No notifications yet"
-              description="Trip invites, and people joining your trips, show up here."
-            />
+            {/* Title only (NOTIF-03a) */}
+            <EmptyState icon="notifications-outline" title="No notifications yet" />
           </View>
         }
         ListFooterComponent={<ListFooter list={list} />}
@@ -74,5 +72,5 @@ function Separator() {
 const styles = StyleSheet.create({
   content: { flexGrow: 1, paddingBottom: Spacing.three },
   empty: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  separator: { height: StyleSheet.hairlineWidth, backgroundColor: Palette.peach, marginVertical: Spacing.three },
+  separator: { height: StyleSheet.hairlineWidth, backgroundColor: Theme.colors.border },
 });

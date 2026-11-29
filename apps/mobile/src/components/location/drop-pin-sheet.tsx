@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { Modal, Platform, StyleSheet, View } from 'react-native';
 
@@ -11,10 +10,12 @@ import { ScreenHeader } from '@/components/ui/screen-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast-provider';
 import { PinTokens } from '@/constants/pin-tokens';
-import { Palette, Radii, Spacing } from '@/constants/theme';
+import { Radii, Spacing } from '@/constants/theme';
+import { IconSizes } from '@/constants/icon-tokens';
 import { usePinStart } from '@/hooks/use-pin-start';
 import type { PickedLocation } from '@/lib/picked-location';
 import { roundPoint, type LatLng, type PinStartTrip } from '@/lib/pin-start';
+import { Icon } from '@/components/icon';
 
 export type DropPinSheetProps = {
   // The name typed in the search sheet
@@ -28,7 +29,7 @@ export type DropPinSheetProps = {
 // "Drop a pin" from the location picker (#94 LOC-2): a full-screen map with a
 // fixed pin in the middle. The user pans the map under it, and Confirm makes
 // the pin (POST /api/locations/resolve with kind 'pin'). A modal rather than a
-// route, since it opens from the picker's own modal.
+// route, since it opens from the picker's own modal. Styled to CREATE-12 (#162).
 export function DropPinSheet({ name, trip, onPick, onClose }: DropPinSheetProps) {
   const { showToast } = useToast();
   const start = usePinStart(trip);
@@ -51,14 +52,14 @@ export function DropPinSheet({ name, trip, onPick, onClose }: DropPinSheetProps)
   return (
     <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
       <Screen
-        header={<ScreenHeader title="Drop a pin" left={{ icon: 'arrow-left', label: 'Back', onPress: onClose }} />}>
+        header={<ScreenHeader title="Drop a pin" left={{ icon: 'chevron-left', label: 'Back', onPress: onClose }} />}>
         <View style={styles.name}>
-          <AppText variant="label" numberOfLines={1}>
+          <AppText variant="headline" numberOfLines={1}>
             {name}
           </AppText>
           {/* The web fallback explains itself */}
           {Platform.OS === 'web' ? null : (
-            <AppText variant="caption" style={styles.secondary}>
+            <AppText variant="subhead" color="textSecondary">
               Move the map to put the pin on the spot.
             </AppText>
           )}
@@ -76,13 +77,15 @@ export function DropPinSheet({ name, trip, onPick, onClose }: DropPinSheetProps)
 
         <View style={styles.footer}>
           <View style={styles.hint} accessibilityRole="text">
-            <Ionicons name="eye-outline" size={16} color={Palette.placeholderGray} />
-            <AppText variant="caption" style={styles.secondary}>
+            <Icon name="eye" size={IconSizes.inline} color="neutral500" />
+            <AppText variant="footnote" color="textSecondary">
               Anyone can see this pin.
             </AppText>
           </View>
           <Button
             title="Confirm pin"
+            size="large"
+            filled
             loading={saving}
             disabled={!center}
             onPress={() => void confirm()}
@@ -96,16 +99,14 @@ export function DropPinSheet({ name, trip, onPick, onClose }: DropPinSheetProps)
 
 const styles = StyleSheet.create({
   name: { alignItems: 'center', gap: Spacing.half },
-  secondary: { color: Palette.placeholderGray },
   map: {
     flex: 1,
-    borderRadius: Radii.medium,
-    borderWidth: 1,
-    borderColor: PinTokens.mapBorder,
+    borderRadius: Radii.lg,
+    backgroundColor: PinTokens.mapBorder,
     overflow: 'hidden',
   },
   loading: { flex: 1 },
-  footer: { gap: Spacing.two },
+  footer: { gap: Spacing.twelve },
   hint: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.one },
   confirm: { width: '100%' },
 });

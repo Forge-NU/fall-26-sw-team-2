@@ -6,9 +6,10 @@ import { searchPlaces } from '@/api/locations';
 export const MIN_PLACE_QUERY = 2;
 const DEBOUNCE_MS = 250;
 
-// Place search for the location picker. Waits for typing to pause and for at
-// least 2 characters (DOC-1) before calling Mapbox.
-export function usePlaceSearch(query: string, sessionToken: string) {
+// Place search for the location picker and New trip. Waits for typing to
+// pause and for at least 2 characters (DOC-1) before calling Mapbox. `types`
+// limits the kinds of place (see searchPlaces).
+export function usePlaceSearch(query: string, sessionToken: string, types?: readonly string[]) {
   const [debounced, setDebounced] = useState(query.trim());
 
   useEffect(() => {
@@ -18,8 +19,8 @@ export function usePlaceSearch(query: string, sessionToken: string) {
 
   const enabled = debounced.length >= MIN_PLACE_QUERY;
   const result = useQuery({
-    queryKey: ['places', 'search', debounced, sessionToken],
-    queryFn: () => searchPlaces(debounced, sessionToken),
+    queryKey: ['places', 'search', debounced, sessionToken, types?.join(',') ?? 'all'],
+    queryFn: () => searchPlaces(debounced, sessionToken, types),
     enabled,
     staleTime: 5 * 60_000,
     placeholderData: keepPreviousData,
