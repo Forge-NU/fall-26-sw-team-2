@@ -4,7 +4,7 @@ import type { TripMembersResponse } from 'shared-types';
 import { listTripMembers, removeTripMember } from '@/api/collaboration';
 import { queryKeys } from '@/api/query-keys';
 import { useCurrentUser } from '@/lib/current-user';
-import { withoutMember } from '@/lib/invites';
+import { withoutMember, withRestored } from '@/lib/invites';
 
 /**
  * Everyone on a trip, the owner first. Members only (404 for anyone else), so
@@ -36,8 +36,11 @@ export function useRemoveMember(tripId: string) {
       queryClient.setQueryData<TripMembersResponse>(key, (data) => ({ items: withoutMember(data?.items, userId) }));
       return { previous };
     },
-    onError: (_error, _userId, context) => {
-      if (context?.previous) queryClient.setQueryData(key, context.previous);
+    // Only this person comes back, so a removal that went through meanwhile stays
+    onError: (_error, userId, context) => {
+      queryClient.setQueryData<TripMembersResponse>(key, (data) => ({
+        items: withRestored(data?.items, context?.previous?.items, userId),
+      }));
     },
     onSettled: (_data, error, userId) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.planningTrips });

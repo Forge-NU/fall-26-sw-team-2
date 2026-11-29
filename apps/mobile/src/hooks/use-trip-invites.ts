@@ -5,7 +5,7 @@ import { cancelTripInvite, listTripInvites, sendTripInvite } from '@/api/collabo
 import { queryKeys } from '@/api/query-keys';
 import { isSearchable, search } from '@/api/search';
 import { useDebounced } from '@/hooks/use-search';
-import { withInvite, withoutInvite } from '@/lib/invites';
+import { withInvite, withoutInvite, withRestored } from '@/lib/invites';
 
 const DEBOUNCE_MS = 300;
 
@@ -84,8 +84,11 @@ export function useCancelInvite(tripId: string) {
       queryClient.setQueryData<TripInvitesResponse>(key, (data) => ({ items: withoutInvite(data?.items, inviteId) }));
       return { previous };
     },
-    onError: (_error, _inviteId, context) => {
-      if (context?.previous) queryClient.setQueryData(key, context.previous);
+    // Only this invite comes back, so a cancel that went through meanwhile stays gone
+    onError: (_error, inviteId, context) => {
+      queryClient.setQueryData<TripInvitesResponse>(key, (data) => ({
+        items: withRestored(data?.items, context?.previous?.items, inviteId),
+      }));
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: key, exact: true }),
   });

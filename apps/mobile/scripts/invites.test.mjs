@@ -9,6 +9,7 @@ import {
   withInvite,
   withoutInvite,
   withoutMember,
+  withRestored,
 } from '../src/lib/invites.ts';
 
 const invite = (id, inviteeId) => ({ id, invitee: { id: inviteeId } });
@@ -58,4 +59,19 @@ test('memberAvatars shows the first five and counts the rest', () => {
 test('peopleLabel', () => {
   assert.equal(peopleLabel(1), '1 person');
   assert.equal(peopleLabel(4), '4 people');
+});
+
+test('withRestored puts back only the failed item, where it was', () => {
+  const [a, b, c] = [invite('a', 'u1'), invite('b', 'u2'), invite('c', 'u3')];
+  // Cancelled A, then B; A failed but B went through: only A comes back
+  assert.deepEqual(withRestored([c], [a, b, c], 'a'), [a, c]);
+  assert.deepEqual(withRestored([a], [a, b, c], 'c'), [a, c]);
+  assert.deepEqual(withRestored([a, c], [a, b, c], 'b'), [a, b, c]);
+  // An invite sent meanwhile stays
+  const d = invite('d', 'u4');
+  assert.deepEqual(withRestored([d, b], [a, b], 'a'), [d, a, b]);
+  // Already back, or never there
+  assert.deepEqual(withRestored([a], [a], 'a'), [a]);
+  assert.deepEqual(withRestored([a], undefined, 'x'), [a]);
+  assert.deepEqual(withRestored(undefined, [a], 'a'), [a]);
 });

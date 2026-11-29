@@ -207,7 +207,7 @@ Sends nothing to the owner, who can invite the same person again. Marks the invi
 ### Notifications (#132 NOTIF-1, built)
 
 **`GET /api/me/notifications`** → 200 paginated `NotificationResponse`
-Your notifications, newest first (`created_at`, then `id`). Each has the `actor`, a `trip` summary (`id`, `title`, `startDate`, `endDate`) and, for `trip_invite`, the invite's current `{ id, status }`, so an invite answered or cancelled elsewhere never offers Accept again. An invitee sees a draft's title and dates this way, which is intended.
+Your notifications, newest first (`created_at`, then `id`). Each has the `actor`, a `trip` summary (`id`, `title`, `startDate`, `endDate`, and `canOpen`: whether you own it, are on it or it's published, so an old accepted invite stops opening a draft you've left) and, for `trip_invite`, the invite's current `{ id, status }`, so an invite answered or cancelled elsewhere never offers Accept again. An invitee sees a draft's title and dates this way, which is intended.
 
 **`GET /api/me/notifications/unread-count`** → 200 `UnreadCountResponse` `{ count }`
 Uses the partial index, so it stays cheap as the inbox grows.

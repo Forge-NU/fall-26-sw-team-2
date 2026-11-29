@@ -2,7 +2,12 @@ import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import type { TripInviteResponse, TripInvitesResponse } from 'shared-types';
+import type {
+  NotificationResponse,
+  PaginatedResponse,
+  TripInviteResponse,
+  TripInvitesResponse,
+} from 'shared-types';
 import { Trip, User } from '../src/generated/prisma/client';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { MAX_TRIP_PEOPLE } from '../src/trips/trip-rules';
@@ -345,6 +350,34 @@ describe('Trip invites (e2e)', () => {
           actorId: invitee.id,
         }),
       ]);
+    });
+
+    it("an accepted invite stops opening the trip once they've left it", async () => {
+      const row = await invite(invitee);
+      await http()
+        .post(`/api/invites/${row.id}/accept`)
+        .set(as(invitee))
+        .expect(200);
+      const canOpen = async (user: User) => {
+        const res = await http()
+          .get('/api/me/notifications')
+          .set(as(user))
+          .expect(200);
+        const items = (res.body as PaginatedResponse<NotificationResponse>)
+          .items;
+        return items
+          .filter((n) => n.trip?.id === draft.id)
+          .map((n) => n.trip?.canOpen);
+      };
+      expect(await canOpen(invitee)).toEqual([true]);
+      // The owner's "joined" row always opens their own trip
+      expect(await canOpen(owner)).toEqual([true]);
+
+      await http()
+        .delete(`/api/trips/${draft.id}/members/${invitee.id}`)
+        .set(as(invitee))
+        .expect(204);
+      expect(await canOpen(invitee)).toEqual([false]);
     });
 
     it('two accepts at once create one member', async () => {

@@ -112,6 +112,8 @@ describe('Notifications and invite answers (e2e)', () => {
             title: 'Lisbon with friends',
             startDate: '2026-12-04',
             endDate: '2026-12-08',
+            // A draft they're not on yet
+            canOpen: false,
           },
           invite: { id: row.id, status: 'pending' },
           readAt: null,

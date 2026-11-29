@@ -55,10 +55,13 @@ export const MEMBERS_SEE_DRAFTS = true;
  * a trip you're on: someone joining yours, or an invite you accepted. A pending,
  * declined or cancelled invite's trip may be a draft you can't see, and so is an
  * accepted one until members can see drafts. "Joined" rows go to the owner,
- * who can always see their own trip.
+ * who can always see their own trip. Nothing opens once the API says you
+ * can't open the trip anymore (you left or were removed from a draft).
  */
 export function notificationTripId(n: NotificationResponse, membersSeeDrafts = MEMBERS_SEE_DRAFTS): string | null {
   if (!n.trip) return null;
+  // `=== false`, so an API from before canOpen still opens accepted invites
+  if (n.trip.canOpen === false) return null;
   if (n.type === 'trip_invite_accepted') return n.trip.id;
   return membersSeeDrafts && n.invite?.status === 'accepted' ? n.trip.id : null;
 }
@@ -72,7 +75,10 @@ export function loadedSinceOpen(openedAt: number, list: { dataUpdatedAt: number;
   return !list.isFetching && list.dataUpdatedAt >= openedAt;
 }
 
-/** Sets one invite's status in every loaded page, for the optimistic Accept / Decline. */
+/**
+ * Sets one invite's status in every loaded page, for the optimistic Accept /
+ * Decline. Accepting puts you on the trip, so it can open too.
+ */
 export function setInviteStatus(
   data: NotificationPages | undefined,
   inviteId: string,
@@ -85,7 +91,15 @@ export function setInviteStatus(
       page.items.some((n) => n.invite?.id === inviteId)
         ? {
             ...page,
-            items: page.items.map((n) => (n.invite?.id === inviteId ? { ...n, invite: { ...n.invite, status } } : n)),
+            items: page.items.map((n) =>
+              n.invite?.id === inviteId
+                ? {
+                    ...n,
+                    invite: { ...n.invite, status },
+                    trip: n.trip && status === 'accepted' ? { ...n.trip, canOpen: true } : n.trip,
+                  }
+                : n,
+            ),
           }
         : page,
     ),

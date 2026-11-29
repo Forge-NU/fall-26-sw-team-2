@@ -62,8 +62,9 @@ export default function TripScreen() {
     void trip.refetch();
     void posts.refetch();
     void stories.refetch();
-    // The members row's list, if it's loaded (members only)
+    // The members row's list, and the owner's pending invites, if loaded
     void queryClient.invalidateQueries({ queryKey: queryKeys.tripMembers(id), exact: true });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.tripInvites(id), exact: true });
   };
 
   return (

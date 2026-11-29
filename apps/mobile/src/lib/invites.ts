@@ -64,3 +64,22 @@ export function memberAvatars<T>(members: T[], max = 5): { shown: T[]; more: num
 export function peopleLabel(count: number): string {
   return count === 1 ? '1 person' : `${count} people`;
 }
+
+/**
+ * Puts one item back after its optimistic removal failed, where it was in
+ * `previous`, without undoing anything else that changed since (another
+ * cancel or removal that went through, an invite sent meanwhile).
+ */
+export function withRestored<T extends { id: string }>(
+  current: T[] | undefined,
+  previous: T[] | undefined,
+  id: string,
+): T[] {
+  const list = current ?? [];
+  const index = (previous ?? []).findIndex((item) => item.id === id);
+  if (index === -1 || list.some((item) => item.id === id)) return list;
+  const later = new Set(previous!.slice(index + 1).map((item) => item.id));
+  const at = list.findIndex((item) => later.has(item.id));
+  const item = previous![index];
+  return at === -1 ? [...list, item] : [...list.slice(0, at), item, ...list.slice(at)];
+}

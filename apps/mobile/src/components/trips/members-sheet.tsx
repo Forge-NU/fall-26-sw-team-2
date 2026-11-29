@@ -1,8 +1,11 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
+import { useEffect } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import type { TripMemberResponse, TripResponse } from 'shared-types';
 
 import { MAX_TRIP_PEOPLE } from '@/api/collaboration';
+import { queryKeys } from '@/api/query-keys';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { UserRow } from '@/components/content/user-row';
 import { leaveTrip } from '@/components/trips/trip-error-state';
@@ -38,8 +41,20 @@ export function MembersSheet({ visible, onClose, trip, isOwner }: MembersSheetPr
   const remove = useRemoveMember(trip.id);
   const cancel = useCancelInvite(trip.id);
 
+  const queryClient = useQueryClient();
+
+  // The sheet stays mounted with the trip page, so its lists would otherwise
+  // only load once. Someone may have accepted, declined or left since.
+  useEffect(() => {
+    if (!visible) return;
+    void queryClient.invalidateQueries({ queryKey: queryKeys.tripMembers(trip.id), exact: true });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.tripInvites(trip.id), exact: true });
+  }, [visible, queryClient, trip.id]);
+
   const people = members.data?.items ?? [];
   const pending = isOwner ? (invites.data?.items ?? []) : [];
+  // Until the invites load, the owner doesn't know if there's room
+  const invitesReady = !isOwner || invites.data != null;
   const full = isTripFull(people.length, pending.length);
 
   const confirmRemove = (member: TripMemberResponse) =>
@@ -99,6 +114,10 @@ export function MembersSheet({ visible, onClose, trip, isOwner }: MembersSheetPr
           />
         ))}
 
+        {isOwner && invites.isError && !invites.data ? (
+          <LoadError what="pending invites" onRetry={() => void invites.refetch()} />
+        ) : null}
+
         {pending.length > 0 ? (
           <>
             <AppText variant="subheading">Pending invites</AppText>
@@ -124,7 +143,7 @@ export function MembersSheet({ visible, onClose, trip, isOwner }: MembersSheetPr
       subtitle={members.data ? peopleLabel(people.length) : undefined}>
       {body}
       {isOwner ? (
-        full ? (
+        !invitesReady ? null : full ? (
           <AppText variant="caption" color="textSecondary" style={styles.center}>
             This trip is full ({MAX_TRIP_PEOPLE} people, counting pending invites).
           </AppText>
