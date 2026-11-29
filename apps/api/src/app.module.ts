@@ -15,8 +15,9 @@ import { WebhooksModule } from './webhooks/webhooks.module';
 import { SearchModule } from './search/search.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { InvitesModule } from './invites/invites.module';
-
+import { FeedModule } from './feed/feed.module';
 import { MapModule } from './map/map.module';
+
 @Module({
   imports: [
     UsersModule,
@@ -33,6 +34,7 @@ import { MapModule } from './map/map.module';
     SearchModule,
     NotificationsModule,
     InvitesModule,
+    FeedModule,
     MapModule,
   ],
   controllers: [AppController],

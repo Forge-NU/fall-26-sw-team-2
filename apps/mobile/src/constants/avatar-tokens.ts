@@ -11,6 +11,10 @@ export const AvatarTokens = {
     small: {
       diameter: 32,
     },
+    // Rows in a list, like the map's "People who logged this"
+    row: {
+      diameter: 40,
+    },
     medium: {
       diameter: 48,
     },

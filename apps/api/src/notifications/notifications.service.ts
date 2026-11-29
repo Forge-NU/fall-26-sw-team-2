@@ -26,14 +26,27 @@ const INBOX = keyset<
   { field: 'id', direction: 'desc', type: 'uuid' },
 ]);
 
-const notificationInclude = {
-  actor: { select: userSummarySelect },
-  trip: { select: { id: true, title: true, startDate: true, endDate: true } },
-  invite: { select: { id: true, status: true } },
-} satisfies Prisma.NotificationInclude;
+// The trip's owner, status and the recipient's membership say whether they
+// can open it (canOpen)
+const notificationInclude = (recipientId: string) =>
+  ({
+    actor: { select: userSummarySelect },
+    trip: {
+      select: {
+        id: true,
+        title: true,
+        startDate: true,
+        endDate: true,
+        ownerId: true,
+        status: true,
+        members: { where: { userId: recipientId }, select: { userId: true } },
+      },
+    },
+    invite: { select: { id: true, status: true } },
+  }) satisfies Prisma.NotificationInclude;
 
 type NotificationRow = Prisma.NotificationGetPayload<{
-  include: typeof notificationInclude;
+  include: ReturnType<typeof notificationInclude>;
 }>;
 
 // The in-app inbox (#132 NOTIF-1). Rows are written by the features that
@@ -57,7 +70,7 @@ export class NotificationsService {
         recipientId: userId,
         ...INBOX.after(INBOX.decode(query.cursor, list)),
       },
-      include: notificationInclude,
+      include: notificationInclude(userId),
       orderBy: INBOX.orderBy,
       take: limit + 1,
     });
@@ -96,6 +109,10 @@ export class NotificationsService {
         title: row.trip.title,
         startDate: formatDateOnly(row.trip.startDate),
         endDate: formatDateOnly(row.trip.endDate),
+        canOpen:
+          row.trip.ownerId === row.recipientId ||
+          row.trip.members.length > 0 ||
+          row.trip.status === 'published',
       },
       invite: row.invite && { id: row.invite.id, status: row.invite.status },
       readAt: row.readAt?.toISOString() ?? null,

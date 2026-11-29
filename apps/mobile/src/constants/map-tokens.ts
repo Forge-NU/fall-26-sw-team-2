@@ -22,26 +22,44 @@ export const MapStyleColors = {
   waterLabel: '#6C9893',
 } as const;
 
-// Sizes on the map tab (#81) that aren't on the spacing scale
+// Sizes on the map tab (#81, MAP-3 #47) that aren't on the spacing scale
 export const MapTokens = {
   // Height of the panel's drag area around the handle
   handleZone: 28,
-  // Zoom and locate buttons
-  controlSize: 52,
-  // Place detail: the big average rating, its bars and the photo strip
-  ratingWidth: 76,
-  ratingSize: 44,
-  ratingLineHeight: 48,
-  barHeight: 6,
-  photo: { width: 160, height: 108 },
-  // Rating pins are drawn into a fixed frame, so their text sizes are fixed too
+  // The search bar over the map
+  searchBarHeight: 52,
+  searchIconSize: 20,
+  // The Around card's round icon, its rows' thumbnails, and the chevron
+  aroundIcon: 40,
+  aroundIconGlyph: 22,
+  aroundChevron: 20,
+  thumbnail: 44,
+  // The place sheet: its close button, the rating line's star and the photo strip
+  closeButton: 32,
+  closeGlyph: 18,
+  ratingStar: 16,
+  photo: { width: 120, height: 150 },
+  // Pins are drawn into a fixed frame, so their sizes are fixed too
   pin: {
-    reviewsSize: 11,
-    ratingSize: 15,
-    // Busier places get bigger numbers, up to ratingSize + ratingGrowth
-    ratingGrowth: 5,
-    calloutLineHeight: 21,
-    // Keeps pin labels readable over busy map tiles (warm white, nearly opaque)
-    halo: 'rgba(255, 252, 250, 0.95)',
+    frameWidth: 150,
+    labelHeight: 16,
+    labelGap: 2,
+    bubbleHeight: 28,
+    bubblePaddingLeft: 8,
+    bubblePaddingRight: 10,
+    starSize: 12,
+    tailWidth: 10,
+    tailHeight: 6,
+    // An unrated place, a dropped pin or a place not yet on Yuji
+    dot: 26,
+    dotInner: 9,
+    dotBorder: 3,
+    // The tapped place, under the open sheet
+    selectedDot: 22,
+    cluster: 40,
+    // Room around the marker so its shadow isn't clipped
+    padding: 4,
+    // Keeps pin labels readable over busy map tiles (white, nearly opaque)
+    halo: 'rgba(255, 255, 255, 0.95)',
   },
 } as const;

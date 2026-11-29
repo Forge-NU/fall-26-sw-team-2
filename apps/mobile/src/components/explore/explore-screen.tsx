@@ -1,106 +1,125 @@
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Keyboard, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, Keyboard, Linking, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import MapView, { type Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type {
+  LocationCategory,
+  MapAudience,
+  MapPlacePin,
+  PlaceSuggestion,
+  PostResponse,
+  SearchPlace,
+  TripResponse,
+} from 'shared-types';
 
-import { newSearchSessionToken, retrievePlace } from '@/api/locations';
-import { savedPlaces, useSavedPlaces } from '@/components/saved/saved-places';
-import { AudienceToggle } from '@/components/explore/audience-toggle';
-import { FiltersMenu } from '@/components/explore/filters-menu';
+import { newSearchSessionToken, retrievePlace, type MapboxPlace } from '@/api/locations';
+import { lookupMapboxPlace, type MapFilters } from '@/api/map';
 import { AroundCard } from '@/components/explore/map-cards';
-import { MapControls } from '@/components/explore/map-controls';
-import { PlaceActions, PlaceDetailBody } from '@/components/explore/place-detail';
-import { RatingPin } from '@/components/explore/rating-pin';
-import { SearchBar } from '@/components/explore/search-bar';
-import { SearchResultsPanel } from '@/components/search/search-results-panel';
+import { mapStyle } from '@/components/explore/map-style';
+import { MapTop } from '@/components/explore/map-top';
+import { PlaceActions, PlaceSheetBody, type SheetPlace } from '@/components/explore/place-sheet';
+import { MapPin } from '@/components/explore/rating-pin';
+import { Sheet } from '@/components/explore/sheet';
 import { SearchFiltersSheet } from '@/components/search/search-filters-sheet';
+import { SearchResultsPanel } from '@/components/search/search-results-panel';
 import { BottomSheet } from '@/components/bottom-sheet';
-import { TripCard } from '@/components/content/trip-card';
 import { PostCard } from '@/components/content/post-card';
+import { TripCard } from '@/components/content/trip-card';
 import { Button } from '@/components/ui/button';
-import type { PlaceSuggestion, PostResponse, SearchPlace, TripResponse } from 'shared-types';
+import { useToast } from '@/components/ui/toast-provider';
+import { MapTokens } from '@/constants/map-tokens';
+import { Colors, Spacing } from '@/constants/theme';
+import { useMapPins } from '@/hooks/use-map-pins';
+import { usePlaceSearch } from '@/hooks/use-place-search';
+import { useSearch } from '@/hooks/use-search';
+import { confirmAction } from '@/lib/confirm';
+import { encodeComposerPlace } from '@/lib/composer-place';
+import { useCurrentUser } from '@/lib/current-user';
+import {
+  aroundSubtitle,
+  aroundTitle,
+  DEFAULT_AUDIENCE,
+  deltaForFeature,
+  regionForBounds,
+  WORLD_REGION,
+  type LatLng,
+  type MapRegion,
+} from '@/lib/map/live-map';
+import { regionFor } from '@/lib/map-zoom';
 import type { Coordinate, LocationPermission } from '@/lib/search/filters';
 import { isSearchOpen } from '@/lib/search/search-view';
-import { useSearch } from '@/hooks/use-search';
-import { Sheet } from '@/components/explore/sheet';
-import { mapStyle } from '@/components/explore/map-style';
-import { LISBON_REGION, PLACES } from '@/components/explore/mock-data';
-import { formatCount } from '@/components/explore/explore-theme';
-import type { LatLng, PinItem, Place } from '@/components/explore/types';
-import { useToast } from '@/components/ui/toast-provider';
-import { useExplore } from '@/hooks/use-explore';
-import { usePlaceSearch } from '@/hooks/use-place-search';
-import { useCurrentUser } from '@/lib/current-user';
-import { regionFor, zoomRegion } from '@/lib/map-zoom';
 
-const SEARCH_BAR_HEIGHT = 56;
+// How far in to zoom on the user, and on a place when its sheet opens
+const USER_DELTA = 0.02;
+const PLACE_DELTA = 0.014;
 
-// How far to zoom for a real-world place, by its Mapbox feature type.
-function deltaForFeature(type: string | undefined): number {
-  switch (type) {
-    case 'country':
-      return 14;
-    case 'region':
-      return 4;
-    case 'district':
-      return 1;
-    case 'place':
-    case 'locality':
-      return 0.15;
-    case 'neighborhood':
-      return 0.04;
-    default:
-      return 0.02; // a point of interest, address or street
-  }
-}
+const placeKey = (place: SheetPlace) => (place.kind === 'yuji' ? place.location.id : `mapbox-${place.place.mapboxId}`);
 
+/** The Maps tab on live data (MAP-3 #47, docs/architecture/map.md) */
 export default function ExploreScreen() {
   const insets = useSafeAreaInsets();
   const { showToast } = useToast();
+  const currentUser = useCurrentUser();
   const mapRef = useRef<MapView>(null);
-  // Where the map is heading: set when we animate it, and reset to the real region
-  // once it settles, so taps made mid-animation build on the region it's going to.
-  const targetRegionRef = useRef<Region>(LISBON_REGION);
   const [sheetHeight] = useState(() => new Animated.Value(0));
   const [screenH, setScreenH] = useState(700);
   const [screenW, setScreenW] = useState(390);
-  const [idleStackH, setIdleStackH] = useState(0);
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  // Filters and the map's settled region
+  const [audience, setAudience] = useState<MapAudience>(DEFAULT_AUDIENCE);
+  const [category, setCategory] = useState<LocationCategory | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  // The map reports its region once it settles; until then, the world it starts on
+  const [region, setRegion] = useState<MapRegion>(WORLD_REGION);
+  const filters = useMemo<MapFilters>(() => ({ audience, category }), [audience, category]);
+  const map = useMapPins(region, filters);
+
+  // The open place sheet
+  const [selected, setSelected] = useState<SheetPlace | null>(null);
+  const [opening, setOpening] = useState(false);
+
+  // Location: the blue dot, Near me, and search's distance
   const [locationOn, setLocationOn] = useState(false);
+  const [nearMe, setNearMe] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [permission, setPermission] = useState<LocationPermission>('undetermined');
+  const [userPosition, setUserPosition] = useState<Coordinate | null>(null);
+  const [mapCenter, setMapCenter] = useState<Coordinate>(WORLD_REGION);
+
+  // Search
+  const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchFiltersOpen, setSearchFiltersOpen] = useState(false);
-  const [permission, setPermission] = useState<LocationPermission>('undetermined');
-  const [nearMe, setNearMe] = useState<Coordinate | null>(null);
-  const [mapCenter, setMapCenter] = useState<Coordinate>(LISBON_REGION);
-  const [locating, setLocating] = useState(false);
   const [previewContent, setPreviewContent] = useState<{ trip: TripResponse } | { post: PostResponse } | null>(null);
-
-  const ex = useExplore(LISBON_REGION);
-  const currentUser = useCurrentUser();
-  const saved = useSavedPlaces();
-  const { setSelectedId, setQuery, onRegionChange } = ex;
-
   // Real-world places from Mapbox, shown under the app's own results. A Mapbox
   // session is the /suggest calls plus one /retrieve, so start a new one after each pick.
   const [searchSession, setSearchSession] = useState(newSearchSessionToken);
-  const world = usePlaceSearch(ex.query, searchSession);
+  const world = usePlaceSearch(query, searchSession);
   const [openingWorldId, setOpeningWorldId] = useState<string | null>(null);
 
-  const headerTop = insets.top + 8;
+  const headerTop = insets.top + Spacing.two;
   const half = Math.round(screenH * 0.52);
-  const full = Math.max(half + 1, Math.round(screenH - headerTop - SEARCH_BAR_HEIGHT - 10));
+  const full = Math.max(half + 1, Math.round(screenH - headerTop - MapTokens.searchBarHeight - Spacing.twelve));
   const snapPoints = useMemo(() => [half, full], [half, full]);
 
-  const mode = ex.selected ? 'detail' : searchOpen || ex.query.trim() ? 'results' : 'idle';
+  const mode = selected ? 'detail' : searchOpen || query.trim() ? 'results' : 'idle';
   // Search stays open (text, tab, filters) while a result is opened on top and
   // when a map pin is tapped mid-search; it resets once it's closed.
-  const searchActive = isSearchOpen(searchOpen, ex.query);
-  const search = useSearch({ query: ex.query, active: searchActive, centers: { permission, nearMe, mapCenter } });
-  // Leaving the screen only closes the filters sheet; the search itself stays
-  useFocusEffect(useCallback(() => () => setSearchFiltersOpen(false), []));
+  const searchActive = isSearchOpen(searchOpen, query);
+  const search = useSearch({ query, active: searchActive, centers: { permission, nearMe: userPosition, mapCenter } });
+  // Leaving the screen only closes the menus; the search itself stays
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        setSearchFiltersOpen(false);
+        setMenuOpen(false);
+      },
+      [],
+    ),
+  );
 
   useEffect(() => {
     if (mode === 'idle') sheetHeight.setValue(0);
@@ -119,29 +138,16 @@ export default function ExploreScreen() {
     };
   }, []);
 
-  // Controls ride on top of the sheet, then fade once it's dragged past half height.
-  const lift = sheetHeight.interpolate({ inputRange: [0, half], outputRange: [0, -half], extrapolate: 'clamp' });
-  const fadeWithSheet = sheetHeight.interpolate({
-    inputRange: [half + 20, half + 90],
-    outputRange: [1, 0],
-    extrapolate: 'clamp',
-  });
-
-  const animateTo = useCallback((region: Region, duration: number) => {
-    targetRegionRef.current = region;
-    mapRef.current?.animateToRegion(region, duration);
-  }, []);
-
   const aspect = screenW / screenH;
   const flyTo = useCallback(
     (c: LatLng, delta: number, leaveRoomForSheet = false) => {
       const center = { latitude: c.latitude - (leaveRoomForSheet ? delta * 0.22 : 0), longitude: c.longitude };
-      animateTo(regionFor(center, delta, aspect), 450);
+      mapRef.current?.animateToRegion(regionFor(center, delta, aspect), 450);
     },
-    [animateTo, aspect],
+    [aspect],
   );
 
-  // Open on the user's location. Lisbon stays as the fallback if they decline or it fails.
+  // Start on the user's location if they allow it, else the whole world
   const [mapReady, setMapReady] = useState(false);
   const [userStart, setUserStart] = useState<LatLng | null>(null);
   const centeredOnUserRef = useRef(false);
@@ -160,10 +166,10 @@ export default function ExploreScreen() {
           (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
         if (cancelled) return;
         const here = { latitude: pos.coords.latitude, longitude: pos.coords.longitude };
-        setNearMe(here);
+        setUserPosition(here);
         setUserStart(here);
       } catch {
-        // Location Services off or the request failed: stay on the default region.
+        // Location Services off or the request failed: stay on the world
       }
     })();
     return () => {
@@ -171,43 +177,89 @@ export default function ExploreScreen() {
     };
   }, []);
 
-  // The map ignores camera moves made before it has loaded, so wait for both.
+  // The map ignores camera moves made before it has loaded, so wait for both
   useEffect(() => {
     if (!mapReady || !userStart || centeredOnUserRef.current) return;
     centeredOnUserRef.current = true;
-    flyTo(userStart, 0.02);
-    // The map doesn't always report this first move, so update what depends on the region now
-    // (the Around card, and search's map-center distance) instead of waiting for it.
-    const region = targetRegionRef.current;
-    setMapCenter({ latitude: region.latitude, longitude: region.longitude });
-    onRegionChange(region);
-  }, [mapReady, userStart, flyTo, onRegionChange]);
+    flyTo(userStart, USER_DELTA);
+    setNearMe(true);
+  }, [mapReady, userStart, flyTo]);
 
-  const selectPlace = useCallback(
-    (place: Place) => {
+  const closeSearch = () => {
+    Keyboard.dismiss();
+    setQuery('');
+    setSearchOpen(false);
+    setSearchFiltersOpen(false);
+  };
+
+  const openPlace = useCallback(
+    (place: SheetPlace) => {
       Keyboard.dismiss();
-      setFiltersOpen(false);
-      flyTo(place.coordinate, 0.014, true);
-      setSelectedId(place.id);
+      setMenuOpen(false);
+      const at = place.kind === 'yuji' ? place.location : place.place;
+      flyTo(at, PLACE_DELTA, true);
+      setSelected(place);
     },
-    [flyTo, setSelectedId],
+    [flyTo],
   );
 
-  // Countries and areas zoom in one level; places open their details.
-  const onPinPress = useCallback(
-    (pin: PinItem) => {
-      if (pin.place) selectPlace(pin.place);
-      else flyTo(pin.coordinate, pin.zoomDelta);
+  // A Mapbox place may already be on Yuji (posted at, saved or in a bucket):
+  // then it's that place's sheet. Otherwise it's a new place, and nothing is
+  // stored until someone posts there or saves it.
+  const openMapboxPlace = useCallback(
+    async (place: MapboxPlace) => {
+      const found = await lookupMapboxPlace(place.mapboxId, filters);
+      openPlace(found ? { kind: 'yuji', location: found } : { kind: 'new', place });
     },
-    [flyTo, selectPlace],
+    [filters, openPlace],
+  );
+
+  const onPinPress = useCallback(
+    (id: string) => {
+      const pin = map.pins.find((p) => (p.kind === 'place' ? p.location.id : p.id) === id);
+      if (pin?.kind === 'cluster') {
+        mapRef.current?.animateToRegion(regionForBounds(pin.bounds), 450);
+        return;
+      }
+      if (pin?.kind === 'place') {
+        openPlace({ kind: 'yuji', location: pin.location });
+        return;
+      }
+      const mapbox = map.newPlaces.find((p) => `mapbox-${p.mapboxId}` === id);
+      if (mapbox && !opening) {
+        setOpening(true);
+        openMapboxPlace(mapbox)
+          .catch(() => showToast({ message: 'Couldn’t open that place. Try again.', variant: 'error' }))
+          .finally(() => setOpening(false));
+      }
+    },
+    [map.pins, map.newPlaces, openPlace, openMapboxPlace, opening, showToast],
   );
 
   const openSearchPlace = (place: SearchPlace) => {
-    Keyboard.dismiss();
-    setQuery(''); setSearchOpen(false);
-    const known = PLACES.find(item => item.id === place.id);
-    if (known) selectPlace(known);
-    else flyTo(place, 0.014, true);
+    closeSearch();
+    openPlace({ kind: 'yuji', location: place });
+  };
+
+  const openWorldPlace = async (suggestion: PlaceSuggestion) => {
+    if (openingWorldId) return;
+    setOpeningWorldId(suggestion.mapboxId);
+    try {
+      const found = await retrievePlace(suggestion.mapboxId, searchSession);
+      if (found.kind !== 'mapbox') return;
+      closeSearch();
+      // A city or country just moves the map; a point of interest opens its sheet
+      if (suggestion.featureType && suggestion.featureType !== 'poi') {
+        flyTo(found, deltaForFeature(suggestion.featureType));
+        return;
+      }
+      await openMapboxPlace(found);
+    } catch {
+      showToast({ message: 'Couldn’t open that place. Try again.', variant: 'error' });
+    } finally {
+      setOpeningWorldId(null);
+      setSearchSession(newSearchSessionToken());
+    }
   };
 
   // Profiles open above the tabs, so Back returns to this search
@@ -217,54 +269,76 @@ export default function ExploreScreen() {
     else router.push({ pathname: '/users/[id]', params: { id: userId } });
   };
 
-  const openWorldPlace = async (pl: PlaceSuggestion) => {
-    if (openingWorldId) return;
-    setOpeningWorldId(pl.mapboxId);
-    try {
-      const found = await retrievePlace(pl.mapboxId, searchSession);
-      if (found.kind !== 'mapbox') return;
-      Keyboard.dismiss();
-      setQuery(''); setSearchOpen(false);
-      flyTo({ latitude: found.latitude, longitude: found.longitude }, deltaForFeature(pl.featureType));
-    } catch {
-      showToast({ message: 'Couldn’t open that place. Try again.', variant: 'error' });
-    } finally {
-      setOpeningWorldId(null);
-      setSearchSession(newSearchSessionToken());
-    }
-  };
+  const locationIsOff = () =>
+    confirmAction({
+      title: 'Location is off',
+      confirmLabel: 'Open Settings',
+      cancelLabel: 'Not now',
+      onConfirm: () => void Linking.openSettings(),
+    });
 
-  const zoomBy = (factor: number) => animateTo(zoomRegion(targetRegionRef.current, factor), 250);
-
+  // Near me, and search's "near me" distance
   const locate = async (forSearch = false) => {
     if (locating) return;
     setLocating(true);
+    const fallBack = () => {
+      if (forSearch) search.setFilters((f) => ({ ...f, distanceSource: 'mapCenter' }));
+    };
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       setPermission(status === 'granted' ? 'granted' : 'denied');
-      if (status !== 'granted') {
-        if (forSearch) search.setFilters((filters) => ({ ...filters, distanceSource: 'mapCenter' }));
-        showToast({ message: 'Allow location access in Settings to see where you are.', variant: 'error' });
+      if (status !== 'granted' || !(await Location.hasServicesEnabledAsync())) {
+        fallBack();
+        locationIsOff();
         return;
       }
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       setLocationOn(true);
-      setNearMe({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
-      if (!forSearch) flyTo(pos.coords, 0.02);
+      setUserPosition({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
+      if (!forSearch) {
+        flyTo(pos.coords, USER_DELTA);
+        setNearMe(true);
+      }
     } catch {
-      if (forSearch) search.setFilters((filters) => ({ ...filters, distanceSource: 'mapCenter' }));
-      // Location Services off, or the position request failed or timed out
-      showToast({ message: 'Couldn’t find your location. Check that Location Services is on.', variant: 'error' });
-    } finally { setLocating(false); }
+      // The position request failed or timed out. Not an error the person
+      // caused, so it's an info toast, not red.
+      fallBack();
+      showToast({ message: 'Couldn’t find your location', variant: 'info' });
+    } finally {
+      setLocating(false);
+    }
   };
 
-  const calloutLine = (pin: PinItem) => {
-    const friends = pin.place?.stats.friends.people ?? 0;
-    if (friends > 0) return `${friends} ${friends === 1 ? 'friend' : 'friends'} visited`;
-    return `${formatCount(pin.place?.stats.global.reviews ?? 0)} reviews`;
-  };
+  // The Around card: the visible pins' most common city, and the best places in view
+  const topPlaces = useMemo(
+    () =>
+      map.pins
+        .filter((p): p is MapPlacePin => p.kind === 'place')
+        .sort(
+          (a, b) =>
+            (b.rating?.average ?? -1) - (a.rating?.average ?? -1) ||
+            (b.rating?.count ?? 0) - (a.rating?.count ?? 0) ||
+            b.postCount - a.postCount,
+        )
+        .slice(0, 3),
+    [map.pins],
+  );
 
-  const selected = ex.selected;
+  const selectedKey = selected ? placeKey(selected) : null;
+  const logVisit =
+    selected && (selected.kind === 'new' || selected.location.provider === 'mapbox')
+      ? () =>
+          router.push({
+            pathname: '/posts/new',
+            params: {
+              place: encodeComposerPlace(
+                selected.kind === 'new'
+                  ? { kind: 'new', place: selected.place }
+                  : { kind: 'picked', location: { kind: 'mapbox', location: selected.location } },
+              ),
+            },
+          })
+      : undefined;
 
   return (
     <View
@@ -272,12 +346,11 @@ export default function ExploreScreen() {
       onLayout={(e) => {
         setScreenH(e.nativeEvent.layout.height);
         setScreenW(e.nativeEvent.layout.width);
-      }}
-    >
+      }}>
       <MapView
         ref={mapRef}
         style={StyleSheet.absoluteFill}
-        initialRegion={LISBON_REGION}
+        initialRegion={WORLD_REGION}
         customMapStyle={mapStyle}
         mapType={Platform.OS === 'ios' ? 'mutedStandard' : 'standard'}
         showsUserLocation={locationOn}
@@ -286,150 +359,185 @@ export default function ExploreScreen() {
         showsCompass={false}
         toolbarEnabled={false}
         onMapReady={() => setMapReady(true)}
-        onRegionChangeComplete={(r) => {
-          targetRegionRef.current = r;
+        onPanDrag={() => setNearMe(false)}
+        onRegionChangeComplete={(r: Region) => {
+          setRegion(r);
           setMapCenter({ latitude: r.latitude, longitude: r.longitude });
-          onRegionChange(r);
         }}
         onPress={(e) => {
           if (e.nativeEvent.action === 'marker-press') return;
           Keyboard.dismiss();
-          setFiltersOpen(false);
-          setSelectedId(null);
-        }}
-      >
-        {ex.pins.map((pin) => (
-          <RatingPin
-            // Remount when selection changes so iOS doesn't keep the old pin
-            // "selected" and ignore the next tap on it.
-            key={`${pin.key}-${pin.kind === 'place' && selected?.id === pin.id ? 'on' : 'off'}`}
-            item={pin}
-            weight={ex.weightOf(pin.stats.reviews)}
-            selected={pin.kind === 'place' && selected?.id === pin.id}
-            calloutLine={pin.kind === 'place' ? calloutLine(pin) : undefined}
-            onPress={onPinPress}
+          setMenuOpen(false);
+          setSelected(null);
+        }}>
+        {map.pins.map((pin) => {
+          if (pin.kind === 'cluster') {
+            return (
+              <MapPin
+                key={`cluster-${pin.id}`}
+                id={pin.id}
+                coordinate={pin}
+                pin={{ kind: 'cluster', count: pin.locationCount }}
+                accessibilityLabel={`${pin.locationCount} places. Zoom in`}
+                onPress={onPinPress}
+              />
+            );
+          }
+          const { location } = pin;
+          const isSelected = selectedKey === location.id;
+          return (
+            <MapPin
+              // Remount on selection so iOS doesn't keep the old pin "selected" and ignore the next tap
+              key={`${location.id}-${isSelected ? 'on' : 'off'}`}
+              id={location.id}
+              coordinate={location}
+              pin={
+                isSelected
+                  ? { kind: 'selected', name: location.name }
+                  : pin.rating
+                    ? { kind: 'rated', name: location.name, rating: pin.rating.average }
+                    : { kind: 'unrated', name: location.name }
+              }
+              accessibilityLabel={
+                pin.rating
+                  ? `${location.name}, rated ${pin.rating.average.toFixed(1)}`
+                  : `${location.name}, no ratings yet`
+              }
+              onPress={onPinPress}
+            />
+          );
+        })}
+        {map.newPlaces.map((place) => {
+          const id = `mapbox-${place.mapboxId}`;
+          return (
+            <MapPin
+              key={`${id}-${selectedKey === id ? 'on' : 'off'}`}
+              id={id}
+              coordinate={place}
+              pin={selectedKey === id ? { kind: 'selected', name: place.name } : { kind: 'unrated', name: place.name }}
+              accessibilityLabel={`${place.name}, not on Yuji yet`}
+              onPress={onPinPress}
+            />
+          );
+        })}
+        {/* A place opened from search that has no pin in view */}
+        {selected &&
+        !map.pins.some((p) => p.kind === 'place' && p.location.id === selectedKey) &&
+        !map.newPlaces.some((p) => `mapbox-${p.mapboxId}` === selectedKey) ? (
+          <MapPin
+            key={`search-${selectedKey}`}
+            id={selectedKey ?? ''}
+            coordinate={selected.kind === 'yuji' ? selected.location : selected.place}
+            pin={{ kind: 'selected', name: selected.kind === 'yuji' ? selected.location.name : selected.place.name }}
+            accessibilityLabel={selected.kind === 'yuji' ? selected.location.name : selected.place.name}
+            onPress={() => undefined}
           />
-        ))}
+        ) : null}
       </MapView>
 
       {mode === 'idle' && (
-        <View style={styles.idleStack} onLayout={(e) => setIdleStackH(e.nativeEvent.layout.height)}>
+        <View style={styles.idleStack} pointerEvents="box-none">
           <AroundCard
-            title={ex.around.title}
-            subtitle={ex.around.subtitle}
-            items={ex.topItems}
-            onSelect={(it) => onPinPress(it.pin)}
+            title={aroundTitle(map.pins)}
+            subtitle={aroundSubtitle(audience, category, map.totals)}
+            places={topPlaces}
+            onSelect={(pin) => openPlace({ kind: 'yuji', location: pin.location })}
           />
         </View>
       )}
-
-      <MapControls
-        bottom={mode === 'idle' ? idleStackH + 28 : 12}
-        translateY={lift}
-        opacity={fadeWithSheet}
-        onZoomIn={() => zoomBy(0.5)}
-        onZoomOut={() => zoomBy(2)}
-        onLocate={() => { void locate(); }}
-      />
 
       {mode !== 'idle' && (
         <Sheet
           height={sheetHeight}
           snapPoints={snapPoints}
           snapIndex={mode === 'results' && keyboardVisible ? 1 : 0}
-          contentKey={selected ? `place-${selected.id}` : 'results'}
+          contentKey={selectedKey ?? 'results'}
           onDismiss={() => {
-            if (selected) setSelectedId(null);
-            else {
-              Keyboard.dismiss();
-              setQuery('');
-              setSearchOpen(false);
-              setSearchFiltersOpen(false);
-            }
+            if (selected) setSelected(null);
+            else closeSearch();
           }}
-          footer={
-            selected ? (
-              <PlaceActions
-                saved={saved.some((p) => p.id === selected.id)}
-                // The composer can't take a place yet, so this opens it empty
-                onLogVisit={() => router.push('/posts/new')}
-                onToggleSave={() => savedPlaces.toggle(selected)}
-              />
-            ) : undefined
-          }
-        >
-          {selected && ex.selectedArea ? (
-            <PlaceDetailBody
-              place={selected}
-              area={ex.selectedArea}
-              audience={ex.audience}
-              onClose={() => setSelectedId(null)}
-            />
+          footer={selected && logVisit ? <PlaceActions onLogVisit={logVisit} /> : undefined}>
+          {selected ? (
+            <PlaceSheetBody key={selectedKey} place={selected} filters={filters} onClose={() => setSelected(null)} />
           ) : (
-            <SearchResultsPanel search={search} onFilters={() => { Keyboard.dismiss(); setSearchFiltersOpen(true); }}
+            <SearchResultsPanel
+              search={search}
+              onFilters={() => {
+                Keyboard.dismiss();
+                setSearchFiltersOpen(true);
+              }}
+              filtersOpen={searchFiltersOpen}
               onPlace={openSearchPlace}
               onProfile={openProfile}
-              onTrip={trip => { if (trip.id.startsWith('search-trip-')) setPreviewContent({ trip }); else router.push({ pathname: '/trips/[id]', params: { id: trip.id } }); }}
-              onPost={post => setPreviewContent({ post })}
-              world={{ places: world.suggestions, searching: world.searching, openingId: openingWorldId, onPress: (pl) => void openWorldPlace(pl) }} />
+              onTrip={(trip) => {
+                if (trip.id.startsWith('search-trip-')) setPreviewContent({ trip });
+                else router.push({ pathname: '/trips/[id]', params: { id: trip.id } });
+              }}
+              onPost={(post) => setPreviewContent({ post })}
+              world={{
+                places: world.suggestions,
+                searching: world.searching,
+                openingId: openingWorldId,
+                onPress: (pl) => void openWorldPlace(pl),
+              }}
+            />
           )}
         </Sheet>
       )}
 
-      {filtersOpen && (
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={() => setFiltersOpen(false)}
-          accessibilityLabel="Close filters"
-        />
-      )}
+      <MapTop
+        top={headerTop}
+        query={query}
+        onChangeQuery={(t) => {
+          setQuery(t);
+          setSearchOpen(true);
+          setSelected(null);
+          setMenuOpen(false);
+        }}
+        onFocusSearch={() => {
+          setSearchOpen(true);
+          setMenuOpen(false);
+        }}
+        showChips={mode !== 'results'}
+        audience={audience}
+        menuOpen={menuOpen}
+        onToggleMenu={() => setMenuOpen((open) => !open)}
+        onAudience={(next) => {
+          setAudience(next);
+          setMenuOpen(false);
+        }}
+        nearMe={nearMe}
+        onNearMe={() => void locate()}
+        category={category}
+        onCategory={setCategory}
+      />
 
-      <View style={[styles.header, { paddingTop: headerTop }]} pointerEvents="box-none">
-        <SearchBar
-          value={ex.query}
-          onChangeText={(t) => {
-            setQuery(t);
-            setSearchOpen(true);
-            setSelectedId(null);
-            setFiltersOpen(false);
-          }}
-          filtersHighlighted={mode === 'results' ? searchFiltersOpen || search.activeFilterCount > 0 : filtersOpen || ex.category !== 'all'}
-          filtersExpanded={mode === 'results' ? searchFiltersOpen : filtersOpen}
-          filterCount={mode === 'results' ? search.activeFilterCount : 0}
-          onFocus={() => setSearchOpen(true)}
-          onPressFilters={() => {
-            Keyboard.dismiss();
-            if (mode === 'results') setSearchFiltersOpen(true);
-            else setFiltersOpen((o) => !o);
-          }}
-        />
-        <Animated.View style={[styles.under, { opacity: fadeWithSheet }]} pointerEvents="box-none">
-          <AudienceToggle value={ex.audience} onChange={ex.setAudience} />
-        </Animated.View>
-        {filtersOpen && (
-          <View style={[styles.menu, { top: headerTop + SEARCH_BAR_HEIGHT + 10 }]}>
-            <FiltersMenu
-              value={ex.category}
-              onApply={(c) => {
-                ex.setCategory(c);
-                setFiltersOpen(false);
-              }}
-            />
-          </View>
-        )}
-      </View>
-      <SearchFiltersSheet visible={searchFiltersOpen && searchActive} onClose={() => setSearchFiltersOpen(false)}
-        tab={search.tab} value={search.filters} onChange={search.setFilters}
-        centers={{ permission, nearMe, mapCenter }} locating={locating} onRequestLocation={() => { void locate(true); }} />
+      <SearchFiltersSheet
+        visible={searchFiltersOpen && searchActive}
+        onClose={() => setSearchFiltersOpen(false)}
+        tab={search.tab}
+        value={search.filters}
+        onChange={search.setFilters}
+        centers={{ permission, nearMe: userPosition, mapCenter }}
+        locating={locating}
+        onRequestLocation={() => {
+          void locate(true);
+        }}
+      />
       <BottomSheet visible={previewContent !== null} onClose={() => setPreviewContent(null)} title="Search result">
         <ScrollView>
-          {previewContent && ('trip' in previewContent ? <TripCard trip={previewContent.trip} /> : <PostCard post={previewContent.post} />)}
-          {previewContent && 'post' in previewContent && !previewContent.post.tripId.startsWith('search-trip-') &&
-            <Button title="View trip" onPress={() => {
-              const { tripId: id, visitedOn: day } = previewContent.post;
-              setPreviewContent(null);
-              router.push({ pathname: '/trips/[id]', params: { id, day } });
-            }} />}
+          {previewContent &&
+            ('trip' in previewContent ? <TripCard trip={previewContent.trip} /> : <PostCard post={previewContent.post} />)}
+          {previewContent && 'post' in previewContent && !previewContent.post.tripId.startsWith('search-trip-') && (
+            <Button
+              title="View trip"
+              onPress={() => {
+                const { tripId: id, visitedOn: day } = previewContent.post;
+                setPreviewContent(null);
+                router.push({ pathname: '/trips/[id]', params: { id, day } });
+              }}
+            />
+          )}
         </ScrollView>
       </BottomSheet>
     </View>
@@ -437,9 +545,6 @@ export default function ExploreScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#C4DDD9' },
-  header: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 16 },
-  under: { marginTop: 12, gap: 12, alignItems: 'flex-start' },
-  menu: { position: 'absolute', left: 16, right: 16 },
-  idleStack: { position: 'absolute', left: 16, right: 16, bottom: 16, gap: 12 },
+  root: { flex: 1, backgroundColor: Colors.light.backgroundElement },
+  idleStack: { position: 'absolute', left: Spacing.three, right: Spacing.three, bottom: Spacing.three },
 });

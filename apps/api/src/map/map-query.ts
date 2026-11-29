@@ -103,3 +103,51 @@ export function buildClustersSql(
     ORDER BY post_count DESC, cx, cy
     LIMIT ${MAX_MAP_PINS}`;
 }
+
+// One person's matching posts at a place (GET /api/locations/:id/people)
+export type PersonRow = {
+  owner_id: string;
+  save_count: number;
+  review_count: number;
+  post_count: number;
+  trip_id: string;
+  trip_title: string;
+};
+
+/**
+ * The people with matching posts at one place, with their saves and reviews
+ * there, ordered by `sort`. A post's author is its trip's owner. Saves are
+ * counted per post first, so joining them can't multiply the other counts.
+ */
+export function buildPeopleSql(
+  viewerId: string,
+  filter: MapFilter,
+  locationId: string,
+  sort: 'saves' | 'reviews',
+  limit: number,
+): Prisma.Sql {
+  const order =
+    sort === 'reviews'
+      ? Prisma.sql`review_count DESC, save_count DESC`
+      : Prisma.sql`save_count DESC, review_count DESC`;
+  return Prisma.sql`
+    WITH matching AS (
+      SELECT t.owner_id, t.id AS trip_id, t.title AS trip_title, p.rating,
+        p.created_at, p.id,
+        (SELECT count(*) FROM post_saves s WHERE s.post_id = p.id)::int AS saves
+      FROM posts p
+      JOIN trips t ON t.id = p.trip_id
+      JOIN locations l ON l.id = p.location_id
+      WHERE p.location_id = ${locationId}::uuid AND ${mapFilterSql(viewerId, filter)}
+    )
+    SELECT owner_id,
+      sum(saves)::int AS save_count,
+      count(rating)::int AS review_count,
+      count(*)::int AS post_count,
+      (array_agg(trip_id ORDER BY created_at DESC, id DESC))[1] AS trip_id,
+      (array_agg(trip_title ORDER BY created_at DESC, id DESC))[1] AS trip_title
+    FROM matching
+    GROUP BY owner_id
+    ORDER BY ${order}, post_count DESC, owner_id
+    LIMIT ${limit}`;
+}

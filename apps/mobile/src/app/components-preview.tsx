@@ -101,7 +101,7 @@ export default function ComponentsPreview() {
 
         <View style={styles.avatarSection}>
           <View style={styles.avatarRow}>
-            {(['compact', 'small', 'medium', 'large'] as const).map((size: AvatarSize) => (
+            {(['compact', 'small', 'row', 'medium', 'large'] as const).map((size: AvatarSize) => (
               <View key={size} style={styles.avatarExample}>
                 <View style={styles.avatarSizeSlot}><Avatar name="Ruoxi Wang" size={size} /></View>
                 <AppText variant="label">{size}</AppText>

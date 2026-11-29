@@ -1,9 +1,19 @@
-import type { PlaceSuggestion, ResolveLocationRequest, ResolveLocationResponse } from 'shared-types';
+import type {
+  LocationCategory,
+  MapBounds,
+  PlaceSuggestion,
+  ResolveLocationRequest,
+  ResolveLocationResponse,
+} from 'shared-types';
 
 import { ApiError, apiRequest } from '@/api/client';
 import { getMockMode, withMock } from '@/api/mock';
 import { mockGeocodePlace, mockResolveLocation, mockRetrievePlace, mockSearchPlaces } from '@/api/mock-backend';
 import type { LatLng } from '@/lib/pin-start';
+import { categoryFromMapbox, MAPBOX_CATEGORY } from '@/lib/map/live-map';
+
+/** A Mapbox place as POST /api/locations/resolve takes it, before it's on Yuji */
+export type MapboxPlace = Extract<ResolveLocationRequest, { kind: 'mapbox' }>;
 
 // Public token, bundled into the app. Search falls back to mock places without
 // it, or when EXPO_PUBLIC_API_MOCKS=all.
@@ -72,6 +82,7 @@ type RetrieveResponse = {
       name: string;
       full_address?: string;
       address?: string;
+      poi_category_ids?: string[];
       context?: {
         place?: { name?: string };
         region?: { name?: string };
@@ -89,7 +100,13 @@ export async function retrievePlace(mapboxId: string, sessionToken: string): Pro
   });
   const feature = data.features[0];
   if (!feature) throw new ApiError(404, 'Place not found');
-  const { properties: p, geometry } = feature;
+  return toMapboxPlace(feature);
+}
+
+// A Search Box feature as a resolve body. The category is prefilled from
+// Mapbox's POI categories (map.md "Categories"); first write wins on the API.
+function toMapboxPlace({ properties: p, geometry }: RetrieveResponse['features'][number]): MapboxPlace {
+  const category = categoryFromMapbox(p.poi_category_ids);
   return {
     kind: 'mapbox',
     mapboxId: p.mapbox_id,
@@ -100,7 +117,35 @@ export async function retrievePlace(mapboxId: string, sessionToken: string): Pro
     city: p.context?.place?.name ?? null,
     region: p.context?.region?.name ?? null,
     ...(p.context?.country?.country_code && { countryCode: p.context.country.country_code }),
+    ...(category && { category }),
   };
+}
+
+/**
+ * Mapbox places of one category in view, for places not yet on Yuji (MAP-3
+ * #47). At most 25, Mapbox's limit. The box can't cross the antimeridian, so
+ * that viewport gets none. No session token: Mapbox bills these per request.
+ */
+export async function searchMapboxCategory(
+  category: LocationCategory,
+  bounds: MapBounds,
+  signal?: AbortSignal,
+): Promise<MapboxPlace[]> {
+  if (!canSearchMapbox || bounds.west > bounds.east) return [];
+  const query = new URLSearchParams({
+    access_token: MAPBOX_TOKEN ?? '',
+    bbox: [bounds.west, bounds.south, bounds.east, bounds.north].join(','),
+    limit: '25',
+    language: 'en',
+  });
+  const response = await fetch(
+    `${SEARCH_BOX_URL}/category/${encodeURIComponent(MAPBOX_CATEGORY[category])}?${query}`,
+    { signal },
+  );
+  if (!response.ok) throw new ApiError(response.status, `Mapbox /category failed with ${response.status}`);
+  const data = (await response.json()) as RetrieveResponse;
+  // Found under this chip, so it takes the chip's category
+  return data.features.map((feature) => ({ ...toMapboxPlace(feature), category }));
 }
 
 type GeocodeResponse = {

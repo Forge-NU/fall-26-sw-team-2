@@ -1,327 +1,216 @@
-import { LinearGradient } from "expo-linear-gradient";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { useState } from "react";
-import type { PostResponse, TripResponse } from "shared-types";
-import { Icon } from "@/components/icon";
-import { AppText } from "@/components/ui/app-text";
-import { Media } from "@/components/ui/media";
-import { Palette, Radii, Spacing } from "@/constants/theme";
-import { ContentTokens } from "@/constants/content-tokens";
-import { UserRow } from "./user-row";
-import { StatRow, type Stat } from "./stat-row";
-import { CardLink } from "./card-link";
-import { ShareAction } from "./share-action";
-import { formatDateRange } from "@/utils/local-date";
-import { postPlaceName } from "@/lib/post-location";
+import { LinearGradient } from 'expo-linear-gradient';
+import { Pressable, StyleSheet, View } from 'react-native';
+import type { FeedWheelPost, TripResponse } from 'shared-types';
 
-type TripSummary = Pick<
-  TripResponse,
-  | "id"
-  | "owner"
-  | "title"
-  | "destination"
-  | "status"
-  | "coverImageUrl"
-> &
-  Partial<
-    Omit<
-      TripResponse,
-      | "id"
-      | "owner"
-      | "title"
-      | "destination"
-      | "status"
-      | "coverImageUrl"
-    >
-  >;
-export type TripDayPreview = {
-  day: number;
-  title: string;
-  coverUrl?: string;
-  visitedOn?: PostResponse["visitedOn"];
-};
+import { Icon } from '@/components/icon';
+import { AppText } from '@/components/ui/app-text';
+import { Avatar } from '@/components/ui/avatar';
+import { IconButton } from '@/components/ui/icon-button';
+import { Media } from '@/components/ui/media';
+import { Skeleton } from '@/components/ui/skeleton';
+import { AvatarTokens } from '@/constants/avatar-tokens';
+import { ContentTokens } from '@/constants/content-tokens';
+import { Colors, Radii, Spacing } from '@/constants/theme';
+import { TripCardTokens } from '@/constants/trip-card-tokens';
+import { toggleSave } from '@/lib/engagement';
+import { formatAge } from '@/utils/format-age';
+import { formatCount } from '@/utils/format-count';
+import { formatShortDateRange } from '@/utils/local-date';
+
+import { TripWheel } from './trip-wheel';
+
 export type TripCardProps = {
-  trip: TripSummary;
-  posts?: readonly PostResponse[];
-  dayPreviews?: readonly TripDayPreview[];
-  meta?: string;
-  verified?: boolean;
-  stops?: number;
-  stats?: readonly Stat[];
-  caption?: string;
-  lovedBy?: string;
+  trip: TripResponse;
+  /** Every like on the trip's posts, summed (the feed's likeCount). The heart is hidden without it. */
+  likeCount?: number;
+  /** The wheel (the feed's wheelPosts). No wheel without them. */
+  wheelPosts?: readonly FeedWheelPost[];
+  /** A tap on the big photo: opens the trip from the top */
   onPress?: () => void;
+  /** A tap on a wheel post: opens the trip on that post's day, at that post */
+  onPostPress?: (post: FeedWheelPost) => void;
   onUserPress?: () => void;
-  onDayPress?: (visitedOn: string) => void;
   onShare?: () => void;
 };
-export function TripCard({
-  trip,
-  posts,
-  dayPreviews,
-  meta,
-  verified,
-  stops,
-  stats,
-  caption,
-  lovedBy,
-  onPress,
-  onUserPress,
-  onDayPress,
-  onShare,
-}: TripCardProps) {
-  const [width, setWidth] = useState(0);
-  const previews =
-    dayPreviews ??
-    [...new Set(posts?.map((post) => post.visitedOn))].sort().map((date) => ({
-      day: trip.startDate
-        ? Math.round(
-            (Date.parse(date) - Date.parse(trip.startDate)) / 86400000,
-          ) + 1
-        : 1,
-      // The day's first post that has a location (#143 POST-4: not every post does)
-      title:
-        posts
-          ?.filter((post) => post.visitedOn === date)
-          .map(postPlaceName)
-          .find((name) => name !== null) ?? trip.destination,
-      visitedOn: date,
-      coverUrl: posts
-        ?.filter((post) => post.visitedOn === date)
-        .flatMap((post) => post.media)
-        .find((media) => media.mediaType === "image")?.url,
-    }));
-  const [featured, ...rest] = previews;
-  const days =
-    trip.startDate && trip.endDate
-      ? Math.round(
-          (Date.parse(trip.endDate) - Date.parse(trip.startDate)) / 86400000,
-        ) + 1
-      : previews.length;
-  const canOpenDay = Boolean(onDayPress);
-  const openDay = (day: TripDayPreview) => {
-    if (day.visitedOn) onDayPress?.(day.visitedOn);
-  };
+
+/**
+ * The trip card (#27 FEED-2, "Trip card / Full" in the v2 wireframes): who
+ * posted it and when, the big photo with the title and where and when, the
+ * wheel of posts, then likes, save and share. The one TripCard: the feed,
+ * Saved, search and the map use it.
+ */
+export function TripCard({ trip, likeCount, wheelPosts, onPress, onPostPress, onUserPress, onShare }: TripCardProps) {
+  const ownerName = `${trip.owner.firstName} ${trip.owner.lastName}`.trim();
+  // "Kyoto, Japan" → "Kyoto"
+  const place = trip.destination.split(',')[0].trim();
+
   return (
     <View style={styles.card}>
-      <View style={styles.actions}>
-        <View style={styles.author}>
-          <UserRow
-            user={trip.owner}
-            subtitle={meta ?? trip.destination}
-            onPress={onUserPress}
-            verified={verified}
-          />
-        </View>
-      </View>
-      <View style={styles.identity}>
-        <View style={styles.metaRow}>
-          <AppText
-            variant="caption"
-            color={trip.status === "draft" ? "textAccent" : "textSecondary"}
-          >
-            {trip.status === "draft" ? "Draft itinerary" : "ITINERARY"}
+      <Pressable
+        accessibilityRole={onUserPress ? 'button' : undefined}
+        accessibilityLabel={onUserPress ? `Open ${ownerName}'s profile` : undefined}
+        disabled={!onUserPress}
+        onPress={onUserPress}
+        style={styles.author}>
+        <Avatar name={ownerName} uri={trip.owner.avatarUrl} size="medium" />
+        <View style={styles.nameRow}>
+          <AppText variant="headline" numberOfLines={1} style={styles.name}>
+            {ownerName}
           </AppText>
-          <AppText variant="caption" color="placeholderGray">
-            {days} {days === 1 ? "day" : "days"}
-            {stops !== undefined
-              ? ` · ${stops} stops`
-              : trip.postCount !== undefined
-                ? ` · ${trip.postCount} posts`
-                : ""}
-          </AppText>
-        </View>
-        <AppText variant="heading">{trip.title}</AppText>
-      </View>
-      {featured ? (
-        <View style={styles.previews}>
-          <Pressable
-            accessibilityRole={canOpenDay ? "button" : undefined}
-            accessibilityLabel={`View day ${featured.day}, ${featured.title}`}
-            disabled={!canOpenDay}
-            onPress={() => openDay(featured)}
-            style={styles.featured}
-          >
-            <Media
-              seed={`${trip.id}-day${featured.day}`}
-              url={featured.coverUrl}
-              iconSize={Spacing.five}
-              style={StyleSheet.absoluteFill}
-            />
-            <LinearGradient
-              colors={[`${Palette.black}00`, `${Palette.black}CC`]}
-              locations={[0.35, 1]}
-              style={StyleSheet.absoluteFill}
-            />
-            <View style={styles.featuredCaption}>
-              <AppText variant="caption" color="warmWhite">
-                Day {featured.day}
-                {canOpenDay ? " · View day" : ""}
-              </AppText>
-              <AppText variant="heading" color="warmWhite">
-                {featured.title}
-              </AppText>
-            </View>
-            {canOpenDay && (
-              <View style={styles.viewDay}>
-                <Icon name="arrow-up-right" />
-              </View>
-            )}
-          </Pressable>
-          {rest.length > 0 && (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator
-              contentContainerStyle={styles.moreDays}
-              onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-            >
-              {rest.map((day) => (
-                <Pressable
-                  key={day.day}
-                  accessibilityRole={canOpenDay ? "button" : undefined}
-                  accessibilityLabel={`View day ${day.day}, ${day.title}`}
-                  disabled={!canOpenDay}
-                  onPress={() => openDay(day)}
-                  style={[
-                    styles.dayPreview,
-                    {
-                      width: Math.max(
-                        ContentTokens.minDayWidth,
-                        (width - Spacing.two) / 2,
-                      ),
-                    },
-                  ]}
-                >
-                  <View style={styles.dayImage}>
-                    <Media
-                      seed={`${trip.id}-day${day.day}`}
-                      url={day.coverUrl}
-                      style={StyleSheet.absoluteFill}
-                    />
-                    <View style={styles.dayLabel}>
-                      <AppText variant="caption" color="warmWhite">
-                        Day {day.day}
-                      </AppText>
-                    </View>
-                  </View>
-                  <AppText variant="caption">{day.title}</AppText>
-                </Pressable>
-              ))}
-            </ScrollView>
-          )}
-        </View>
-      ) : trip.coverImageUrl ? (
-        <View style={styles.featured}>
-          <Media
-            seed={trip.id}
-            url={trip.coverImageUrl}
-            style={StyleSheet.absoluteFill}
-          />
-        </View>
-      ) : null}
-      {stats && <StatRow items={stats} />}
-      {(caption || lovedBy) && (
-        <View style={styles.caption}>
-          {caption && <AppText variant="caption">{caption}</AppText>}
-          {lovedBy && (
-            <AppText variant="caption" color="placeholderGray">
-              {lovedBy}
+          {trip.publishedAt ? (
+            <AppText variant="subhead" color="textSecondary">
+              · {formatAge(trip.publishedAt)}
             </AppText>
-          )}
+          ) : null}
         </View>
-      )}
-      {trip.startDate && trip.endDate && (
-        <AppText variant="caption" color="placeholderGray">
-          {formatDateRange(trip.startDate, trip.endDate)}
-        </AppText>
-      )}
-      {(onPress || onShare) && (
-        <View style={[styles.actions, styles.footer]}>
-          {onPress && <CardLink title="View itinerary" onPress={onPress} />}
-          {onShare && <ShareAction label="Share itinerary" onPress={onShare} />}
+      </Pressable>
+
+      <Pressable
+        accessibilityRole={onPress ? 'button' : undefined}
+        accessibilityLabel={`${trip.title}, ${place}, ${formatShortDateRange(trip.startDate, trip.endDate)}`}
+        disabled={!onPress}
+        onPress={onPress}
+        style={styles.hero}>
+        <Media seed={trip.id} url={trip.coverImageUrl ?? undefined} iconSize={40} style={StyleSheet.absoluteFill} />
+        <LinearGradient
+          colors={[...TripCardTokens.heroScrim.colors]}
+          locations={[...TripCardTokens.heroScrim.locations]}
+          style={StyleSheet.absoluteFill}
+        />
+        <View style={styles.heroText}>
+          <AppText variant="title" color="onAccent" numberOfLines={2}>
+            {trip.title}
+          </AppText>
+          <AppText variant="label" color="onAccent" numberOfLines={1}>
+            {place} · {formatShortDateRange(trip.startDate, trip.endDate)}
+          </AppText>
         </View>
-      )}
+      </Pressable>
+
+      {wheelPosts && wheelPosts.length > 0 ? (
+        // Keyed on the posts, so a refetch that changes them starts the wheel
+        // again on the new middle post
+        <TripWheel
+          key={wheelPosts.map((post) => post.id).join('|')}
+          posts={wheelPosts}
+          onPostPress={onPostPress}
+          style={styles.wheel}
+        />
+      ) : null}
+
+      <View style={styles.social}>
+        <View style={styles.counts}>
+          {likeCount !== undefined ? (
+            <View
+              accessible
+              accessibilityLabel={`${likeCount} ${likeCount === 1 ? 'like' : 'likes'}`}
+              style={styles.count}>
+              <Icon name="heart" size={22} />
+              <AppText variant="label">{formatCount(likeCount)}</AppText>
+            </View>
+          ) : null}
+          <View style={styles.count}>
+            <IconButton
+              icon="bookmark"
+              selectedIcon="bookmark-filled"
+              selected={trip.savedByMe}
+              iconSize={22}
+              accessibilityLabel={trip.savedByMe ? 'Unsave trip' : 'Save trip'}
+              onPress={() => toggleSave('trip', trip)}
+              style={styles.countButton}
+            />
+            <AppText variant="label">{formatCount(trip.saveCount)}</AppText>
+          </View>
+        </View>
+        {onShare ? <IconButton icon="send" iconSize={22} accessibilityLabel="Share trip" onPress={onShare} /> : null}
+      </View>
     </View>
   );
 }
+
+/** A grey card in TripCard's shape, while the feed loads. */
+export function TripCardSkeleton() {
+  const avatar = AvatarTokens.sizes.medium.diameter;
+  return (
+    <View style={[styles.card, styles.skeleton]} accessibilityLabel="Loading trip">
+      <View style={styles.author}>
+        <Skeleton circle width={avatar} height={avatar} />
+        <Skeleton width="45%" />
+      </View>
+      <Skeleton height={TripCardTokens.heroHeight} style={styles.skeletonHero} />
+      <Skeleton width="40%" style={styles.skeletonPlace} />
+      <View style={styles.social}>
+        <Skeleton width="30%" />
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  footer: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Palette.peach,
-    paddingTop: Spacing.two,
-  },
   card: {
-    backgroundColor: Palette.white,
-    borderColor: Palette.peach,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: Radii.pill,
+    backgroundColor: Colors.light.card,
+    borderRadius: Radii.lg,
+    overflow: 'hidden',
+    gap: Spacing.twelve,
+    paddingTop: Spacing.twelve,
+    paddingHorizontal: Spacing.twelve,
+    paddingBottom: Spacing.one,
+  },
+  author: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  nameRow: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+  },
+  name: {
+    flexShrink: 1,
+  },
+  hero: {
+    height: TripCardTokens.heroHeight,
+    borderRadius: Radii.md,
+    overflow: 'hidden',
+    justifyContent: 'flex-end',
+  },
+  heroText: {
+    padding: Spacing.twelve,
+  },
+  // The wheel runs past the card's padding to its edges, like the frame
+  wheel: {
+    marginHorizontal: -Spacing.twelve,
+  },
+  social: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  counts: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: Spacing.three,
-    padding: Spacing.three,
   },
-  author: { flex: 1, minWidth: 0 },
-  identity: {
-    gap: Spacing.two,
-  },
-  metaRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: Spacing.two,
-    justifyContent: "space-between",
-  },
-  previews: {
-    gap: Spacing.two,
-  },
-  featured: {
-    height: Spacing.six * 3,
-    borderRadius: Radii.medium,
-    overflow: "hidden",
-  },
-  featuredCaption: {
-    position: "absolute",
-    left: Spacing.three,
-    bottom: Spacing.three,
-    right: Spacing.six,
+  count: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: Spacing.one,
+    minHeight: ContentTokens.actionSize,
   },
-  viewDay: {
-    position: "absolute",
-    right: Spacing.three,
-    bottom: Spacing.three,
-    width: Spacing.five,
-    height: Spacing.five,
-    borderRadius: Radii.small,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: Palette.warmWhite,
+  skeleton: {
+    paddingBottom: Spacing.twelve,
   },
-  moreDays: {
-    flexDirection: "row",
-    gap: Spacing.two,
+  skeletonHero: {
+    borderRadius: Radii.md,
   },
-  dayPreview: {
-    gap: Spacing.two,
+  skeletonPlace: {
+    alignSelf: 'center',
   },
-  dayImage: {
-    height: Spacing.six + Spacing.four,
-    borderRadius: Radii.small,
-    overflow: "hidden",
-  },
-  dayLabel: {
-    position: "absolute",
-    top: Spacing.one,
-    left: Spacing.one,
-    paddingHorizontal: Spacing.one,
-    paddingVertical: Spacing.one,
-    borderRadius: Radii.small,
-    backgroundColor: Palette.black,
-  },
-  actions: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: Spacing.two,
-  },
-  caption: {
-    gap: Spacing.one,
+  // The icon sits flush left like the frame; the 44pt tap target stays
+  countButton: {
+    marginHorizontal: -Spacing.two,
   },
 });

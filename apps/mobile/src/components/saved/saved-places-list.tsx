@@ -1,13 +1,13 @@
 import type { ReactElement } from 'react';
 import { FlatList, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { AREA_BY_ID } from '@/components/explore/mock-data';
 import { ListEmpty } from '@/components/content/list-states';
 import { Icon } from '@/components/icon';
 import { savedPlaces, useSavedPlaces } from '@/components/saved/saved-places';
 import { AppText } from '@/components/ui/app-text';
 import { IconButton } from '@/components/ui/icon-button';
 import { Palette, Radii, Spacing } from '@/constants/theme';
+import { placeSubtitle } from '@/lib/map/live-map';
 
 type SavedPlacesListProps = {
   /** Shown above the list, like the Trips and Posts tabs' intro line */
@@ -15,7 +15,7 @@ type SavedPlacesListProps = {
   contentContainerStyle?: StyleProp<ViewStyle>;
 };
 
-/** List of places saved from the Maps tab. */
+/** Saved places. In memory until the Save a place sheet (#139 PLACE-2) makes them real. */
 export function SavedPlacesList({ header, contentContainerStyle }: SavedPlacesListProps) {
   const places = useSavedPlaces();
 
@@ -31,7 +31,7 @@ export function SavedPlacesList({ header, contentContainerStyle }: SavedPlacesLi
         <ListEmpty
           icon="bookmark-outline"
           title="No saved places yet"
-          description="Tap Save place on any spot in Maps and it shows up here."
+          description="Places you save show up here."
         />
       }
       renderItem={({ item }) => (
@@ -44,13 +44,15 @@ export function SavedPlacesList({ header, contentContainerStyle }: SavedPlacesLi
               {item.name}
             </AppText>
             <AppText variant="caption" color="placeholderGray" numberOfLines={1}>
-              {item.type} · {item.neighborhood}, {AREA_BY_ID[item.areaId].name}
+              {placeSubtitle(item)}
             </AppText>
           </View>
-          <View style={styles.rating}>
-            <Icon name="star" size={Spacing.three} color="coral" />
-            <AppText variant="label">{item.stats.global.rating.toFixed(1)}</AppText>
-          </View>
+          {item.rating ? (
+            <View style={styles.rating}>
+              <Icon name="star" size={Spacing.three} color="coral" />
+              <AppText variant="label">{item.rating.average.toFixed(1)}</AppText>
+            </View>
+          ) : null}
           <IconButton
             icon="bookmark"
             selectedIcon="bookmark-filled"

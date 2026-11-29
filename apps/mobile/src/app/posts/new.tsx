@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { TripResponse } from 'shared-types';
 
+import { resolveLocation } from '@/api/locations';
 import { queryKeys } from '@/api/query-keys';
 import { LocationPicker, type PickedLocation } from '@/components/location/location-picker';
 import { PhotoGrid } from '@/components/posts/photo-grid';
@@ -27,13 +28,15 @@ import { preparePhoto } from '@/lib/media/prepare-photo';
 import { deleteDraft, getDraft, listDrafts, newDraftId, type DraftPhoto, type PostDraft } from '@/lib/post-drafts';
 import { defaultVisitedOn, POST_LIMITS, suggestTrip, validatePostForm, type PostFormErrors } from '@/lib/post-form';
 import { isDraftInFlight, submitPostDraft, type UploadProgress } from '@/lib/post-upload';
+import { decodeComposerPlace, previewLocation } from '@/lib/composer-place';
 import { canRateLocation } from '@/lib/picked-location';
 import { isSameRatablePlace } from '@/lib/rating';
 import { charCount } from '@/lib/trip-form';
 import { formatWeekdayDate, todayLocalIso, tripDayNumber, tripDays } from '@/utils/local-date';
 import { Icon } from '@/components/icon';
 
-type Params = { tripId?: string; visitedOn?: string; draftId?: string };
+// place: a place picked on the map (MAP-3 #47), see lib/composer-place.ts
+type Params = { tripId?: string; visitedOn?: string; draftId?: string; place?: string };
 
 export default function NewPostScreen() {
   const params = useLocalSearchParams<Params>();
@@ -49,7 +52,15 @@ export default function NewPostScreen() {
   const [tripId, setTripId] = useState<string | null>(params.tripId ?? null);
   const [visitedOn, setVisitedOn] = useState<string | null>(params.visitedOn ?? null);
   const [photos, setPhotos] = useState<DraftPhoto[]>([]);
-  const [location, setLocation] = useState<PickedLocation | null>(null);
+  const [initialPlace] = useState(() => decodeComposerPlace(params.place));
+  const [location, setLocation] = useState<PickedLocation | null>(
+    initialPlace?.kind === 'picked' ? initialPlace.location : null,
+  );
+  // A Mapbox place from the map that isn't on Yuji yet. It's only stored once
+  // the post is submitted, so backing out leaves nothing behind.
+  const [newPlace, setNewPlace] = useState(initialPlace?.kind === 'new' ? initialPlace.place : null);
+  const [resolvingPlace, setResolvingPlace] = useState(false);
+  const shownLocation = location ?? (newPlace ? previewLocation(newPlace) : null);
   const [rating, setRating] = useState<number | null>(null);
   const [caption, setCaption] = useState('');
   const [addingPhotos, setAddingPhotos] = useState(false);
@@ -85,6 +96,7 @@ export default function NewPostScreen() {
       setVisitedOn(draft.visitedOn);
       setPhotos(draft.photos);
       setLocation(draft.location);
+      setNewPlace(null);
       setRating(canRateLocation(draft.location) ? (draft.rating ?? null) : null);
       setCaption(draft.caption);
       setFailedDraft(draft);
@@ -134,6 +146,22 @@ export default function NewPostScreen() {
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0 || !trip || !day) return;
 
+    // Store the map's new place first, now that it's getting a post
+    let picked = location;
+    if (!picked && newPlace) {
+      setResolvingPlace(true);
+      try {
+        picked = await resolveLocation(newPlace);
+      } catch {
+        showToast({ message: "Couldn't add that place. Try again.", variant: 'error' });
+        return;
+      } finally {
+        setResolvingPlace(false);
+      }
+      setLocation(picked);
+      setNewPlace(null);
+    }
+
     setFailedDraft(null);
     const result = await submitPostDraft(
       {
@@ -141,8 +169,8 @@ export default function NewPostScreen() {
         tripId: trip.id,
         visitedOn: day,
         caption,
-        location,
-        rating: canRateLocation(location) ? rating : null,
+        location: picked,
+        rating: canRateLocation(picked) ? rating : null,
         photos,
         status: 'uploading',
         error: null,
@@ -175,7 +203,9 @@ export default function NewPostScreen() {
   const photoState = (photo: DraftPhoto) =>
     photo.s3Key ? ('uploaded' as const) : failedDraft ? ('failed' as const) : uploading ? ('pending' as const) : undefined;
   // A failed draft is already saved, so only a fresh post asks before closing
-  const unsaved = !failedDraft && !uploading && (photos.length > 0 || caption.trim().length > 0 || location !== null);
+  // The place the map's Log a visit opened with isn't something you'd lose
+  const pickedHere = location !== null && !(initialPlace?.kind === 'picked' && location === initialPlace.location);
+  const unsaved = !failedDraft && !uploading && (photos.length > 0 || caption.trim().length > 0 || pickedHere);
 
   return (
     <Screen
@@ -278,21 +308,22 @@ export default function NewPostScreen() {
             <LocationPicker
               label=""
               trip={trip}
-              value={location}
+              value={shownLocation}
               onChange={(next) => {
                 // A rating belongs to one place, so a different place (or a custom name) starts unrated
-                if (!isSameRatablePlace(location, next)) setRating(null);
+                if (!isSameRatablePlace(shownLocation, next)) setRating(null);
+                setNewPlace(null);
                 setLocation(next);
               }}
             />
-            {location?.kind === 'custom' ? (
+            {shownLocation?.kind === 'custom' ? (
               <AppText variant="caption" color="placeholderGray">
                 Pick a place from search or drop a pin to rate it
               </AppText>
             ) : null}
           </Section>
 
-          {canRateLocation(location) ? (
+          {canRateLocation(shownLocation) ? (
             <Section label="Rate this place">
               <StarRating
                 value={rating}
@@ -337,7 +368,9 @@ export default function NewPostScreen() {
           title={failedDraft ? 'Try again' : 'Add post'}
           size="large"
           filled
-          disabled={uploading}
+          // Resolving the map's new place comes first, then the upload's progress line takes over
+          loading={resolvingPlace}
+          disabled={uploading || resolvingPlace}
           onPress={() => void submit()}
           style={styles.submit}
         />

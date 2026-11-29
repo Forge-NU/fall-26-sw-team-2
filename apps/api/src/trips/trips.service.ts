@@ -147,9 +147,11 @@ export class TripsService {
   }
 
   // Several trips in one query, keyed by id, for callers that already have
-  // the ids (search). Search never shows someone else's draft, even one the
-  // viewer is on, so this is published-or-own. Trips the viewer can't see, or
-  // that no longer exist, are left out rather than thrown.
+  // the ids (search, and the feed's cards). Neither shows someone else's
+  // draft, even one the viewer is on, so this is published-or-own. Trips the
+  // viewer can't see, or that no longer exist, are left out rather than
+  // thrown: the feed relies on this so a trip deleted mid-request doesn't fail
+  // the whole page.
   async findManyForViewer(
     viewerId: string,
     ids: string[],

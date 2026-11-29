@@ -1,38 +1,40 @@
 import { router } from 'expo-router';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 import type { StoryGroup } from 'shared-types';
 
-import { StoryUploadPills } from '@/components/story/story-upload-pill';
-import { AppText } from '@/components/ui/app-text';
-import { Avatar } from '@/components/ui/avatar';
-import { Skeleton } from '@/components/ui/skeleton';
-import { AvatarTokens } from '@/constants/avatar-tokens';
-import { Palette, Radii, Spacing } from '@/constants/theme';
+import { StoryBubble, StoryBubbleSkeleton } from '@/components/feed/story-bubble';
+import { Spacing } from '@/constants/theme';
 import { useStoriesFeed } from '@/hooks/use-stories';
 import { useStoryUploads } from '@/hooks/use-story-uploads';
 import { useCurrentUser } from '@/lib/current-user';
+import { isGroupSeen, useSeenStories } from '@/lib/story-seen';
+import { showFailedStoryActions } from '@/lib/story-upload-actions';
 import { storyOwnerName } from '@/lib/stories';
 
 /**
- * The stories bar at the top of the feed (#25 STORY-3): the user and the people
- * they follow with active stories. The user's own posting or failed stories
- * show first, as upload pills (#101).
+ * The stories bar at the top of the feed (#25 STORY-3, redesigned in #27
+ * FEED-2, frames FEED-04a to e): your bubble first, then the people you
+ * follow with active stories. Your bubble shows a story you're posting
+ * (spinning ring) or one that failed (red ring; tap for Try again or Discard).
+ * Someone's ring turns grey once you've opened all their stories on this phone.
  */
 export function StoriesRow() {
   const user = useCurrentUser();
   const { groups, isPending, loadMore } = useStoriesFeed();
-  const hasUploads = useStoryUploads().length > 0;
+  const seen = useSeenStories();
+  const others = groups.filter((group) => group.owner.id !== user.id);
+  const ownGroup = groups.find((group) => group.owner.id === user.id);
 
   return (
     <FlatList
       horizontal
-      data={groups}
+      data={others}
       keyExtractor={(group) => group.owner.id}
-      renderItem={({ item }) => <StoryBubble group={item} isOwn={item.owner.id === user.id} />}
+      renderItem={({ item }) => <PersonBubble group={item} seen={isGroupSeen(item, seen)} />}
       ListHeaderComponent={
-        <View style={[styles.row, hasUploads && groups.length > 0 && styles.rowSpaced]}>
-          <StoryUploadPills />
-          {isPending ? <LoadingBubbles /> : null}
+        <View style={styles.row}>
+          <OwnBubble ownGroup={ownGroup} avatarUrl={user.avatarUrl} />
+          {isPending ? [0, 1, 2].map((key) => <StoryBubbleSkeleton key={key} />) : null}
         </View>
       }
       ItemSeparatorComponent={Separator}
@@ -44,35 +46,81 @@ export function StoriesRow() {
   );
 }
 
-function StoryBubble({ group, isOwn }: { group: StoryGroup; isOwn: boolean }) {
-  const name = storyOwnerName(group.owner);
-  const label = isOwn ? 'Your story' : group.owner.firstName || name;
-  const count = group.stories.length;
+function openStories(ownerId: string) {
+  router.push({ pathname: '/stories/[ownerId]', params: { ownerId } });
+}
 
+function newStory() {
+  router.navigate('/story/new');
+}
+
+// Your bubble: failed stories win over ones posting, which win over your own
+// stories. Failed ones are handled one at a time from the sheet (the badge
+// counts them); the next shows once one is retried or discarded. Otherwise
+// tapping opens your stories, or the composer if you have none, and the +
+// starts a new one, also while one is posting.
+function OwnBubble({ ownGroup, avatarUrl }: { ownGroup: StoryGroup | undefined; avatarUrl: string | null }) {
+  const uploads = useStoryUploads();
+  const failed = uploads.filter((upload) => upload.status === 'failed');
+  const posting = uploads.filter((upload) => upload.status !== 'failed');
+  const openOwn = () => (ownGroup ? openStories(ownGroup.owner.id) : newStory());
+
+  if (failed.length > 0) {
+    const [first] = failed;
+    return (
+      <StoryBubble
+        state="failed"
+        label="Try again"
+        photoUri={first.draft.photo.uri}
+        failedCount={failed.length}
+        accessibilityLabel={
+          failed.length > 1
+            ? `${failed.length} stories didn't post. Try again or discard them one at a time.`
+            : "Your story didn't post. Try again or discard it."
+        }
+        onPress={() => showFailedStoryActions(first.id)}
+      />
+    );
+  }
+  if (posting.length > 0) {
+    return (
+      <StoryBubble
+        state="posting"
+        label="Posting…"
+        photoUri={posting[0].draft.photo.uri}
+        accessibilityLabel={posting.length > 1 ? `Posting ${posting.length} stories` : 'Posting your story'}
+        onPress={ownGroup ? openOwn : undefined}
+        onAddPress={newStory}
+      />
+    );
+  }
+  const count = ownGroup?.stories.length ?? 0;
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${isOwn ? 'Your' : `${name}'s`} story, ${count} ${count === 1 ? 'photo' : 'photos'}`}
-      onPress={() => router.push({ pathname: '/stories/[ownerId]', params: { ownerId: group.owner.id } })}
-      style={({ pressed }) => [styles.bubble, pressed && styles.pressed]}>
-      <Avatar name={name} uri={group.owner.avatarUrl} size="small" />
-      <AppText variant="caption" numberOfLines={1}>
-        {label}
-      </AppText>
-    </Pressable>
+    <StoryBubble
+      state="own"
+      label="Your story"
+      photoUri={avatarUrl}
+      accessibilityLabel={
+        count > 0 ? `Your story, ${count} ${count === 1 ? 'photo' : 'photos'}` : 'Your story. Add a story.'
+      }
+      onPress={openOwn}
+      onAddPress={newStory}
+    />
   );
 }
 
-function LoadingBubbles() {
-  // Bubble-sized: a UserRow-sized avatar plus the bubble's padding
-  return [0, 1, 2].map((key) => (
-    <Skeleton
-      key={key}
-      width={Spacing.six + Spacing.three}
-      height={AvatarTokens.sizes.small.diameter + Spacing.two}
-      style={styles.loading}
+function PersonBubble({ group, seen }: { group: StoryGroup; seen: boolean }) {
+  const name = storyOwnerName(group.owner);
+  const count = group.stories.length;
+  return (
+    <StoryBubble
+      state={seen ? 'seen' : 'unseen'}
+      label={group.owner.firstName || name}
+      photoUri={group.owner.avatarUrl}
+      accessibilityLabel={`${name}'s story, ${count} ${count === 1 ? 'photo' : 'photos'}${seen ? ', seen' : ''}`}
+      onPress={() => openStories(group.owner.id)}
     />
-  ));
+  );
 }
 
 function Separator() {
@@ -87,30 +135,9 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     gap: Spacing.two,
-  },
-  rowSpaced: {
     marginRight: Spacing.two,
   },
   separator: {
     width: Spacing.two,
-  },
-  bubble: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    maxWidth: 140,
-    paddingLeft: Spacing.one,
-    paddingRight: Spacing.three,
-    paddingVertical: Spacing.one,
-    borderRadius: Radii.circle,
-    borderWidth: 1,
-    borderColor: Palette.lightPink,
-    backgroundColor: Palette.warmWhite,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-  loading: {
-    borderRadius: Radii.circle,
   },
 });

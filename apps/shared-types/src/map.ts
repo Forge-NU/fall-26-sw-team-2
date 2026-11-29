@@ -1,3 +1,5 @@
+import type { PostResponse } from './content.js';
+import type { UserSummary } from './index.js';
 import type { LocationCategory, LocationRating, LocationResponse } from './locations.js';
 
 // The map (MAP-2 #46). Endpoints, limits and rules: docs/architecture/map.md.
@@ -98,3 +100,42 @@ export interface MapPinsResponse {
 export type LocationDetailResponse = LocationResponse & {
   postCount: number;
 };
+
+/**
+ * GET /api/locations/:id/photos (with the MapFilterQuery params): the place's
+ * most-saved posts, for the place sheet's "Most-saved photos" (MAP-3 #47).
+ * At most 10, most saves first, then newest. Each post's first media item is
+ * its photo.
+ */
+export interface LocationPhotosResponse {
+  items: PostResponse[];
+}
+
+/** How GET /api/locations/:id/people is ordered */
+export type LocationPeopleSort = 'saves' | 'reviews';
+
+/** GET /api/locations/:id/people query: the filters, plus sort (default saves) */
+export interface LocationPeopleQuery extends MapFilterQuery {
+  sort?: LocationPeopleSort;
+}
+
+/** Someone with matching posts at a place, for "People who logged this" */
+export interface LocationPerson {
+  user: UserSummary;
+  /** Saves on their matching posts here */
+  saveCount: number;
+  /** Their matching posts here with a rating */
+  reviewCount: number;
+  /** Their matching posts here */
+  postCount: number;
+  /** The trip of their newest matching post here */
+  trip: { id: string; title: string };
+}
+
+/**
+ * GET /api/locations/:id/people: at most 20 of the people with matching posts
+ * at a place. The sort's count first, then the other count, then most posts.
+ */
+export interface LocationPeopleResponse {
+  items: LocationPerson[];
+}

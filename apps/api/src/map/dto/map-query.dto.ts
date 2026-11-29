@@ -10,6 +10,8 @@ import {
 } from 'class-validator';
 import type {
   LocationCategory,
+  LocationPeopleQuery,
+  LocationPeopleSort,
   MapAudience,
   MapFilterQuery,
   MapPinsQuery,
@@ -63,4 +65,14 @@ export class LocationListQueryDto
   @IsOptional() @IsIn(AUDIENCES) audience?: MapAudience;
   @IsOptional() @IsString() @MaxLength(255) userId?: string;
   @IsOptional() @IsIn(LOCATION_CATEGORIES) category?: LocationCategory;
+}
+
+// A location's people: the filters, plus how to order them
+export class LocationPeopleQueryDto
+  extends LocationFilterQueryDto
+  implements LocationPeopleQuery
+{
+  @IsOptional()
+  @IsIn(['saves', 'reviews'])
+  sort?: LocationPeopleSort;
 }

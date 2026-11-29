@@ -1,49 +1,82 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import type { LocationCategory, MapPlacePin } from 'shared-types';
 
+import { Icon, type IconName } from '@/components/icon';
+import { AppText } from '@/components/ui/app-text';
+import { MapTokens } from '@/constants/map-tokens';
 import { ShadowTokens } from '@/constants/shadow-tokens';
-import { Palette, Radii, Spacing, Typography } from '@/constants/theme';
-import type { AroundItem } from '@/hooks/use-explore';
+import { Colors, Radii, Spacing } from '@/constants/theme';
+import { placeSubtitle } from '@/lib/map/live-map';
+
+const CATEGORY_ICON: Record<LocationCategory, IconName> = {
+  food: 'utensils',
+  hotels: 'bed',
+  sightseeing: 'camera',
+  activities: 'sparkle',
+};
 
 interface AroundProps {
   title: string;
   subtitle: string;
-  items: AroundItem[];
-  onSelect: (item: AroundItem) => void;
+  /** The top places in view, best rated first */
+  places: MapPlacePin[];
+  onSelect: (pin: MapPlacePin) => void;
 }
 
-/** "Around Lisbon" card. Expands to show the highest-rated spots in view. */
-export function AroundCard({ title, subtitle, items, onSelect }: AroundProps) {
+/** "Around Lisbon" card at the bottom of the idle map. Expands to the top places in view. */
+export function AroundCard({ title, subtitle, places, onSelect }: AroundProps) {
   const [open, setOpen] = useState(false);
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, open && styles.cardOpen]}>
       <Pressable
         style={styles.header}
         onPress={() => setOpen((o) => !o)}
         accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-      >
-        <MaterialCommunityIcons name="account-multiple-outline" size={30} color={Palette.black} />
-        <View style={styles.headerText}>
-          <Text style={styles.title}>{title}</Text>
-          <Text style={styles.subtitle}>{subtitle}</Text>
+        accessibilityLabel={`${title}, ${subtitle}`}
+        accessibilityHint={open ? 'Hides the top places' : 'Shows the top places in view'}
+        accessibilityState={{ expanded: open }}>
+        <View style={styles.icon}>
+          <Icon name="users" size={MapTokens.aroundIconGlyph} color="coral500" />
         </View>
-        <MaterialCommunityIcons name={open ? 'chevron-down' : 'chevron-up'} size={26} color={Palette.black} />
+        <View style={styles.headerText}>
+          <AppText variant="headline">{title}</AppText>
+          <AppText variant="subhead" color="textSecondary">
+            {subtitle}
+          </AppText>
+        </View>
+        <Icon name={open ? 'chevron-down' : 'chevron-up'} size={MapTokens.aroundChevron} color="neutral500" />
       </Pressable>
       {open && (
         <View style={styles.list}>
-          {items.length === 0 ? (
-            <Text style={styles.subtitle}>Nothing rated here yet. Try Global.</Text>
+          {places.length === 0 ? (
+            <AppText variant="subhead" color="textSecondary" style={styles.empty}>
+              Nothing logged here yet. Try Global or zoom out.
+            </AppText>
           ) : (
-            items.map((it) => (
-              <Pressable key={it.key} style={styles.row} onPress={() => onSelect(it)}>
-                <Text style={styles.rowName} numberOfLines={1}>
-                  {it.name}
-                </Text>
-                <MaterialCommunityIcons name="star" size={14} color={Palette.coral} />
-                <Text style={styles.rowRating}>{it.rating.toFixed(1)}</Text>
+            places.map((pin, index) => (
+              <Pressable
+                key={pin.location.id}
+                accessibilityRole="button"
+                onPress={() => onSelect(pin)}
+                style={[styles.row, index < places.length - 1 && styles.rowDivider]}>
+                <View style={styles.thumb}>
+                  <Icon
+                    name={pin.location.category ? CATEGORY_ICON[pin.location.category] : 'map-pin'}
+                    size={MapTokens.aroundIconGlyph}
+                    color="coral600"
+                  />
+                </View>
+                <View style={styles.rowText}>
+                  <AppText variant="headline" numberOfLines={1}>
+                    {pin.location.name}
+                  </AppText>
+                  <AppText variant="subhead" color="textSecondary" numberOfLines={1}>
+                    {placeSubtitle(pin.location)}
+                  </AppText>
+                </View>
+                {/* The Place save + comes with the Save a place sheet (#139 PLACE-2) */}
               </Pressable>
             ))
           )}
@@ -54,13 +87,35 @@ export function AroundCard({ title, subtitle, items, onSelect }: AroundProps) {
 }
 
 const styles = StyleSheet.create({
-  card: { padding: Spacing.three, borderRadius: Radii.pill, backgroundColor: Palette.white, ...ShadowTokens.floating },
-  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  card: {
+    padding: Spacing.three,
+    gap: Spacing.twelve,
+    borderRadius: Radii.lg,
+    backgroundColor: Colors.light.background,
+    ...ShadowTokens.floating,
+  },
+  cardOpen: { paddingBottom: Spacing.one },
+  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.twelve },
+  icon: {
+    width: MapTokens.aroundIcon,
+    height: MapTokens.aroundIcon,
+    borderRadius: Radii.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.light.accentSubtle,
+  },
   headerText: { flex: 1, gap: Spacing.half },
-  title: { ...Typography.subheading, color: Palette.black },
-  subtitle: { ...Typography.label, fontWeight: Typography.body.fontWeight, color: Palette.placeholderGray },
-  list: { marginTop: Spacing.three, paddingTop: Spacing.two, borderTopWidth: 1, borderTopColor: Palette.peach },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, paddingVertical: Spacing.two },
-  rowName: { flex: 1, ...Typography.body, color: Palette.black },
-  rowRating: { ...Typography.label, color: Palette.black },
+  list: { paddingTop: Spacing.one, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Colors.light.border },
+  empty: { paddingVertical: Spacing.twelve },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.twelve, paddingVertical: Spacing.twelve },
+  rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Colors.light.border },
+  thumb: {
+    width: MapTokens.thumbnail,
+    height: MapTokens.thumbnail,
+    borderRadius: Radii.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.light.accentSubtle,
+  },
+  rowText: { flex: 1, minWidth: 0 },
 });

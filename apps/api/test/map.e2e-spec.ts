@@ -4,6 +4,8 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import type {
   LocationDetailResponse,
+  LocationPeopleResponse,
+  LocationPhotosResponse,
   MapPinsResponse,
   MapPlacePin,
   PaginatedResponse,
@@ -464,6 +466,140 @@ describe('Map (e2e)', () => {
         `/api/locations/${cove.id}/posts`,
       );
       expect(page.items).toHaveLength(1);
+    });
+  });
+
+  // MAP-3 (#47): the place sheet's most-saved photos and people
+  describe('location photos and people', () => {
+    let popular: Location;
+    let friendFive: string; // friend, 5 stars, 1 save
+    let friendFour: string; // friend, 4 stars, no saves
+    let otherThree: string; // other, 3 stars, 2 saves
+
+    const get = <T>(user: User, path: string, query = {}) =>
+      http()
+        .get(path)
+        .query(query)
+        .set(as(user))
+        .expect(200)
+        .then((res) => res.body as T);
+
+    beforeAll(async () => {
+      // Outside `box`, so the pins tests above don't see it
+      popular = await place(-47.5, -142, { name: 'Popular place' });
+      friendFive = (
+        await post(friendTrip, popular, 5, {
+          createdAt: new Date('2026-06-02T10:00:00Z'),
+        })
+      ).id;
+      friendFour = (
+        await post(friendTrip, popular, 4, {
+          createdAt: new Date('2026-06-04T10:00:00Z'),
+        })
+      ).id;
+      otherThree = (await post(otherTrip, popular, 3)).id;
+      // A draft's post never counts, however many saves it has
+      const draft = await post(friendDraft, popular, 1);
+      await prisma.postSave.createMany({
+        data: [
+          { userId: me.id, postId: otherThree },
+          { userId: friend.id, postId: otherThree },
+          { userId: me.id, postId: friendFive },
+          { userId: me.id, postId: draft.id },
+          { userId: other.id, postId: draft.id },
+          { userId: friend.id, postId: draft.id },
+        ],
+      });
+    });
+
+    it('lists the most-saved posts first, then the newest', async () => {
+      const photos = await get<LocationPhotosResponse>(
+        me,
+        `/api/locations/${popular.id}/photos`,
+      );
+      expect(photos.items.map((p) => p.id)).toEqual([
+        otherThree,
+        friendFive,
+        friendFour,
+      ]);
+      expect(photos.items.map((p) => p.saveCount)).toEqual([2, 1, 0]);
+      expect(photos.items[0].media).toHaveLength(1);
+
+      const friends = await get<LocationPhotosResponse>(
+        me,
+        `/api/locations/${popular.id}/photos`,
+        { audience: 'friends' },
+      );
+      expect(friends.items.map((p) => p.id)).toEqual([friendFive, friendFour]);
+    });
+
+    it("counts each person's saves and reviews here, sorted either way", async () => {
+      const bySaves = await get<LocationPeopleResponse>(
+        me,
+        `/api/locations/${popular.id}/people`,
+      );
+      expect(
+        bySaves.items.map(({ user, ...counts }) => ({
+          id: user.id,
+          ...counts,
+        })),
+      ).toEqual([
+        {
+          id: other.id,
+          saveCount: 2,
+          reviewCount: 1,
+          postCount: 1,
+          trip: { id: otherTrip.id, title: otherTrip.title },
+        },
+        {
+          id: friend.id,
+          saveCount: 1,
+          reviewCount: 2,
+          postCount: 2,
+          trip: { id: friendTrip.id, title: friendTrip.title },
+        },
+      ]);
+
+      const byReviews = await get<LocationPeopleResponse>(
+        me,
+        `/api/locations/${popular.id}/people`,
+        { sort: 'reviews' },
+      );
+      expect(byReviews.items.map((p) => p.user.id)).toEqual([
+        friend.id,
+        other.id,
+      ]);
+
+      const friends = await get<LocationPeopleResponse>(
+        me,
+        `/api/locations/${popular.id}/people`,
+        { audience: 'friends', category: 'food' },
+      );
+      expect(friends.items.map((p) => p.user.id)).toEqual([friend.id]);
+
+      await http()
+        .get(`/api/locations/${popular.id}/people`)
+        .query({ sort: 'likes' })
+        .set(as(me))
+        .expect(400);
+    });
+
+    it('has the same 404s as the other location pages', async () => {
+      for (const path of ['photos', 'people']) {
+        await http()
+          .get(`/api/locations/${myPin.id}/${path}`)
+          .set(as(other))
+          .expect(404);
+        await http()
+          .get(`/api/locations/${randomUUID()}/${path}`)
+          .set(as(me))
+          .expect(404);
+      }
+      const empty = await get<LocationPhotosResponse>(
+        other,
+        `/api/locations/${draftOnly.id}/photos`,
+      );
+      expect(empty.items).toEqual([]);
     });
   });
 
