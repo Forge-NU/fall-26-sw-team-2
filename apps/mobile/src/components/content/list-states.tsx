@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { LoadError } from "@/components/ui/load-error";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Palette, Spacing } from "@/constants/theme";
+import { SkeletonTokens } from "@/constants/skeleton-tokens";
+import { Palette, Radii, Spacing } from "@/constants/theme";
 import type { useInfiniteList } from "@/hooks/use-infinite-list";
 
 // The same states as #84's profile lists, so the two can share this once it merges
@@ -27,20 +28,23 @@ type ListEmptyProps = {
   title: string;
   description?: string;
   icon?: ComponentProps<typeof EmptyState>["icon"];
-  /** Card-sized skeletons rather than user rows */
+  /** Card skeletons (an image block and two lines) rather than user rows */
   cards?: boolean;
+  /** The empty and error states with the icon on a coral circle (SAVED-04) */
+  badge?: boolean;
   /** Finishes the error's "Couldn't load …", e.g. "your saved posts" */
   errorWhat?: string;
 };
 
 /** What a list shows with no rows: skeletons, the first-load error, or empty. */
-export function ListEmpty({ list, title, description, icon, cards, errorWhat }: ListEmptyProps) {
+export function ListEmpty({ list, title, description, icon, cards, badge, errorWhat }: ListEmptyProps) {
+  const variant = badge ? "badge" : "plain";
   if (list?.isPending) {
     return (
-      <View style={styles.skeletons}>
+      <View style={cards ? styles.cardSkeletons : styles.skeletons}>
         {[0, 1, 2].map((i) =>
           cards ? (
-            <Skeleton key={i} height={Spacing.six * 4} />
+            <CardSkeleton key={i} />
           ) : (
             <View key={i} style={styles.skeletonRow}>
               <Skeleton circle width={Spacing.five + Spacing.two} height={Spacing.five + Spacing.two} />
@@ -53,10 +57,35 @@ export function ListEmpty({ list, title, description, icon, cards, errorWhat }: 
   }
   if (list?.isError) {
     return (
-      <LoadError what={errorWhat} onRetry={() => void list.refetch()} style={styles.centered} />
+      <LoadError
+        what={errorWhat}
+        variant={variant}
+        onRetry={() => void list.refetch()}
+        style={badge ? styles.badge : styles.centered}
+      />
     );
   }
-  return <EmptyState icon={icon} title={title} description={description} style={styles.centered} />;
+  return (
+    <EmptyState
+      icon={icon}
+      title={title}
+      description={description}
+      variant={variant}
+      style={badge ? styles.badge : styles.centered}
+    />
+  );
+}
+
+/** The kit's Card skeleton: an image block, then a wide and a narrow line */
+function CardSkeleton() {
+  const T = SkeletonTokens.card;
+  return (
+    <View style={styles.card}>
+      <Skeleton height={T.imageHeight} style={styles.cardImage} />
+      <Skeleton width={T.lineWide} height={T.lineWideHeight} style={styles.line} />
+      <Skeleton width={T.lineNarrow} height={T.lineNarrowHeight} style={styles.line} />
+    </View>
+  );
 }
 
 /** Spinner while the next page loads, or a retry after it fails. */
@@ -79,7 +108,13 @@ export function ListFooter({ list }: { list: List }) {
 
 const styles = StyleSheet.create({
   skeletons: { gap: Spacing.three, paddingVertical: Spacing.three },
+  cardSkeletons: { gap: Spacing.three },
+  card: { gap: Spacing.twelve },
+  cardImage: { borderRadius: Radii.lg },
+  line: { borderRadius: Radii.full },
   skeletonRow: { flexDirection: "row", alignItems: "center", gap: Spacing.two },
   centered: { alignSelf: "center", marginTop: Spacing.five },
+  // The badge state brings its own padding (SAVED-04: right under the tabs)
+  badge: { alignSelf: "center" },
   footer: { alignItems: "center", gap: Spacing.two, paddingVertical: Spacing.three },
 });

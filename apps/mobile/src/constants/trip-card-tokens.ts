@@ -3,6 +3,8 @@ import { Palette } from './palette';
 // The trip card (#27 FEED-2, frame "Trip card / Full" in the v2 wireframes)
 export const TripCardTokens = {
   heroHeight: 252,
+  // The compact card's photo (frame "Trip card", used by Saved)
+  compactImageHeight: 160,
   // The photo's fade, so the title stays readable: clear at the top, the
   // design's two bg/scrim layers stacked at the bottom
   heroScrim: {

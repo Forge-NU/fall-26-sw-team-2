@@ -11,7 +11,12 @@ import { tripShareContent } from '@/lib/trip-page';
  */
 export function shareTrip(trip: Pick<TripResponse, 'id' | 'title' | 'destination'>) {
   const url = Linking.createURL(`/trips/${trip.id}`);
-  Share.share(tripShareContent(trip, url, Platform.OS)).catch((error: unknown) => {
+  openShareSheet(tripShareContent(trip, url, Platform.OS));
+}
+
+/** The native share sheet, with a toast where sharing isn't available */
+export function openShareSheet(content: { message: string; url?: string }) {
+  Share.share(content).catch((error: unknown) => {
     // Closing the browser's share sheet rejects with AbortError; that's not a failure
     if (error instanceof Error && error.name === 'AbortError') return;
     // e.g. a browser without navigator.share

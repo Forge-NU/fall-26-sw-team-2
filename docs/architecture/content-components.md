@@ -12,9 +12,9 @@ Import components from `@/components/content/<file-name>`.
 
 | Component | Main props / usage |
 | --- | --- |
-| `TripCard` | `trip`, optional `likeCount` and `wheelPosts` (from the feed, `FeedItem`). Redesigned in #27 FEED-2 ("Trip card / Full" in the v2 wireframes): author and time, the big photo with title and dates, a snapping wheel of posts (`trip-wheel.tsx`) with the middle post's place, then likes (not tappable), save and share. Callbacks: `onPress` (the photo), `onPostPress(post)` (a wheel post), `onUserPress` and `onShare`. Without `wheelPosts` or `likeCount` those parts are hidden. `TripCardSkeleton` is its loading shape. |
-| `PostCard` | `post`, optional `stats`, `onPress`, `onUserPress` and `onShare`. Shows photos, location, rating, caption and date. |
-| `MediaCarousel` | `items`: image media. Supports swiping, arrows, page count and empty/failed-image fallbacks. Single photos hide paging controls. |
+| `TripCard` | `trip`, optional `likeCount` and `wheelPosts` (from the feed, `FeedItem`). Redesigned in #27 FEED-2 ("Trip card / Full" in the v2 wireframes): author and time, the big photo with title and dates, a snapping wheel of posts (`trip-wheel.tsx`) with the middle post's place, then likes (not tappable), save and share. Callbacks: `onPress` (the photo), `onPostPress(post)` (a wheel post), `onUserPress` and `onShare`. Without `wheelPosts` or `likeCount` those parts are hidden. `TripCardSkeleton` is its loading shape. `variant="compact"` (Figma "Trip card", REB-10 #167) is just the photo, the title and "Apr 3 – 9 · Maya Patel", for Saved. |
+| `PostCard` | `post`, optional `stats`, `onPress`, `onUserPress`, `onShare` and `onLikesPress`. Redesigned in REB-10 #167 (Figma "Post card"): no border; the author with the place and their rating on one line; square photos; likes and comments on the left, the page dots (`PhotoDots`) in the middle, save and share on the right; then the caption and the date. A tap on the photo or caption calls `onPress`. Share with `sharePost` (`lib/share-post.ts`), the post's version of `shareTrip`. |
+| `MediaCarousel` | `items`: image media. Supports swiping, arrows, page count and empty/failed-image fallbacks. Single photos hide paging controls. `variant="card"` is PostCard's: square, large radius, no badge or arrows, with `onIndexChange` for dots drawn outside it. |
 | `UserRow` | `user`, optional `subtitle`, `verified`, `onPress` and button `action`. |
 | `StatRow` | `items`: counts with labels, optional icons, selection state and callbacks. |
 

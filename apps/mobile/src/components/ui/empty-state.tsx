@@ -11,6 +11,8 @@ export type EmptyStateProps = ViewProps & {
   description?: string;
   icon?: ComponentProps<typeof Ionicons>['name'];
   action?: ButtonProps;
+  /** badge: the icon on a coral circle and a larger title (Figma: Empty state), as in AUTH-08 */
+  variant?: 'plain' | 'badge';
 };
 
 export function EmptyState({
@@ -18,24 +20,40 @@ export function EmptyState({
   description,
   icon = 'file-tray-outline',
   action,
+  variant = 'plain',
   style,
   ...props
 }: EmptyStateProps) {
+  const badge = variant === 'badge';
+  const B = EmptyStateTokens.badge;
   return (
-    <View {...props} style={[styles.container, style]}>
-      <Ionicons
-        name={icon}
-        size={EmptyStateTokens.iconSize}
-        color={EmptyStateTokens.iconColor}
-        accessible={false}
-      />
-      <View style={styles.copy}>
-        <AppText accessibilityRole="header" style={[EmptyStateTokens.titleTypography, styles.text]}>
+    <View {...props} style={[styles.container, badge && styles.badgeContainer, style]}>
+      {badge ? (
+        <View style={styles.badge}>
+          <Ionicons name={icon} size={B.iconSize} color={B.iconColor} accessible={false} />
+        </View>
+      ) : (
+        <Ionicons
+          name={icon}
+          size={EmptyStateTokens.iconSize}
+          color={EmptyStateTokens.iconColor}
+          accessible={false}
+        />
+      )}
+      <View style={[styles.copy, badge && styles.badgeCopy]}>
+        <AppText accessibilityRole="header" style={[badge ? B.titleTypography : EmptyStateTokens.titleTypography, styles.text]}>
           {title}
         </AppText>
-        {description ? <AppText style={styles.text}>{description}</AppText> : null}
+        {description ? (
+          <AppText
+            variant={badge ? 'subhead' : undefined}
+            color={badge ? 'textSecondary' : undefined}
+            style={styles.text}>
+            {description}
+          </AppText>
+        ) : null}
       </View>
-      {action ? <View style={styles.action}><Button {...action} /></View> : null}
+      {action ? <View style={!badge && styles.action}><Button {...action} /></View> : null}
     </View>
   );
 }
@@ -56,4 +74,19 @@ const styles = StyleSheet.create({
   },
   action: { marginTop: EmptyStateTokens.actionMarginTop },
   text: { textAlign: 'center' },
+  badgeContainer: {
+    maxWidth: EmptyStateTokens.badge.maxWidth,
+    paddingHorizontal: EmptyStateTokens.badge.paddingHorizontal,
+    paddingVertical: EmptyStateTokens.badge.paddingVertical,
+    gap: EmptyStateTokens.badge.gap,
+  },
+  badge: {
+    width: EmptyStateTokens.badge.size,
+    height: EmptyStateTokens.badge.size,
+    borderRadius: EmptyStateTokens.badge.borderRadius,
+    backgroundColor: EmptyStateTokens.badge.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeCopy: { maxWidth: undefined, gap: EmptyStateTokens.badge.copyGap },
 });

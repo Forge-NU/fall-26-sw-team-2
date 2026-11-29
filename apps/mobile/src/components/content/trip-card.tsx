@@ -7,6 +7,7 @@ import { AppText } from '@/components/ui/app-text';
 import { Avatar } from '@/components/ui/avatar';
 import { IconButton } from '@/components/ui/icon-button';
 import { Media } from '@/components/ui/media';
+import { AnimatedPressable, usePressScale } from '@/components/ui/press-scale';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AvatarTokens } from '@/constants/avatar-tokens';
 import { ContentTokens } from '@/constants/content-tokens';
@@ -31,18 +32,37 @@ export type TripCardProps = {
   onPostPress?: (post: FeedWheelPost) => void;
   onUserPress?: () => void;
   onShare?: () => void;
+  /**
+   * compact: just the photo, the title, and "dates · owner" (frame "Trip card",
+   * SAVED-01a). The counts, wheel and actions are the full card's.
+   */
+  variant?: 'full' | 'compact';
 };
 
 /**
  * The trip card (#27 FEED-2, "Trip card / Full" in the v2 wireframes): who
  * posted it and when, the big photo with the title and where and when, the
  * wheel of posts, then likes, save and share. The one TripCard: the feed,
- * Saved, search and the map use it.
+ * Saved, search and the map use it, Saved in its compact variant.
  */
-export function TripCard({ trip, likeCount, wheelPosts, onPress, onPostPress, onUserPress, onShare }: TripCardProps) {
+export function TripCard({
+  trip,
+  likeCount,
+  wheelPosts,
+  onPress,
+  onPostPress,
+  onUserPress,
+  onShare,
+  variant = 'full',
+}: TripCardProps) {
   const ownerName = `${trip.owner.firstName} ${trip.owner.lastName}`.trim();
   // "Kyoto, Japan" → "Kyoto"
   const place = trip.destination.split(',')[0].trim();
+
+  if (variant === 'compact') {
+    return <CompactTripCard trip={trip} ownerName={ownerName} onPress={onPress} />;
+  }
+
 
   return (
     <View style={styles.card}>
@@ -128,6 +148,32 @@ export function TripCard({ trip, likeCount, wheelPosts, onPress, onPostPress, on
   );
 }
 
+/** Frame "Trip card": the photo, then the title and "Apr 3 – 9 · Maya Patel" */
+function CompactTripCard({ trip, ownerName, onPress }: { trip: TripResponse; ownerName: string; onPress?: () => void }) {
+  const { animatedStyle, pressIn, pressOut } = usePressScale(Boolean(onPress));
+  const meta = `${formatShortDateRange(trip.startDate, trip.endDate)} · ${ownerName}`;
+  return (
+    <AnimatedPressable
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={`${trip.title}, ${meta}`}
+      disabled={!onPress}
+      onPress={onPress}
+      onPressIn={pressIn}
+      onPressOut={pressOut}
+      style={[styles.compact, animatedStyle]}>
+      <Media seed={trip.id} url={trip.coverImageUrl ?? undefined} iconSize={40} style={styles.compactImage} />
+      <View style={styles.compactBody}>
+        <AppText variant="title" numberOfLines={1}>
+          {trip.title}
+        </AppText>
+        <AppText variant="subhead" color="textSecondary" numberOfLines={1}>
+          {meta}
+        </AppText>
+      </View>
+    </AnimatedPressable>
+  );
+}
+
 /** A grey card in TripCard's shape, while the feed loads. */
 export function TripCardSkeleton() {
   const avatar = AvatarTokens.sizes.medium.diameter;
@@ -147,6 +193,13 @@ export function TripCardSkeleton() {
 }
 
 const styles = StyleSheet.create({
+  compact: {
+    backgroundColor: Colors.light.card,
+    borderRadius: Radii.lg,
+    overflow: 'hidden',
+  },
+  compactImage: { height: TripCardTokens.compactImageHeight },
+  compactBody: { gap: Spacing.one, padding: Spacing.three },
   card: {
     backgroundColor: Colors.light.card,
     borderRadius: Radii.lg,

@@ -7,19 +7,23 @@ export type LoadErrorProps = ViewProps & {
   what?: string;
   /** Shows "Try again" when set */
   onRetry?: () => void;
+  /** badge: the alert icon on a coral circle with a primary Try again (AUTH-08) */
+  variant?: 'plain' | 'badge';
 };
 
 /**
  * The one load-failure state: "Couldn't load …" and one "Try again". Never shows
  * the raw error, which means nothing to the person using the app.
  */
-export function LoadError({ what = 'this', onRetry, ...props }: LoadErrorProps) {
+export function LoadError({ what = 'this', onRetry, variant = 'plain', ...props }: LoadErrorProps) {
+  const badge = variant === 'badge';
   return (
     <EmptyState
       {...props}
-      icon="cloud-offline-outline"
+      variant={variant}
+      icon={badge ? 'alert-circle' : 'cloud-offline-outline'}
       title={`Couldn't load ${what}`}
-      action={onRetry ? { title: 'Try again', variant: 'secondary', onPress: onRetry } : undefined}
+      action={onRetry ? { title: 'Try again', variant: badge ? 'primary' : 'secondary', onPress: onRetry } : undefined}
     />
   );
 }
