@@ -92,7 +92,29 @@ export class LocationsService {
 // The one LocationResponse shape, used by resolve, posts, stories, search and
 // the map.
 // created_by stays private.
-export function toLocation(row: LocationRow): LocationResponse {
+// Filter both relations by the viewer before mapping. Prisma loads these for
+// the whole result set, rather than issuing a save lookup for each location.
+export function locationSaveInclude(viewerId: string) {
+  return {
+    saves: { where: { userId: viewerId }, select: { userId: true }, take: 1 },
+    bucketItems: {
+      where: {
+        trip: {
+          OR: [
+            { ownerId: viewerId },
+            { members: { some: { userId: viewerId } } },
+          ],
+        },
+      },
+      select: { id: true },
+      take: 1,
+    },
+  } satisfies Prisma.LocationInclude;
+}
+
+export function toLocation(
+  row: LocationRow & { saves?: unknown[]; bucketItems?: unknown[] },
+): LocationResponse {
   return {
     id: row.id,
     provider: row.provider as LocationProvider,
@@ -106,5 +128,12 @@ export function toLocation(row: LocationRow): LocationResponse {
     countryCode: row.countryCode,
     category: row.category,
     rating: toLocationRating(row),
+    ...(row.saves !== undefined && row.bucketItems !== undefined
+      ? {
+          savedByMe:
+            row.provider === PROVIDER &&
+            (row.saves.length > 0 || row.bucketItems.length > 0),
+        }
+      : {}),
   };
 }

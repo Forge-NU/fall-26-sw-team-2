@@ -1,15 +1,40 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '../generated/prisma/client';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { PlaceSave, Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   TripAccess,
   assertCanEngage,
   viewerMembership,
 } from '../trips/trip-rules';
-import type { SaveStatusResponse } from 'shared-types';
+import type {
+  PaginatedResponse,
+  PlaceSaveStatusResponse,
+  SavedPlaceResponse,
+  SaveStatusResponse,
+} from 'shared-types';
+import {
+  buildPage,
+  keyset,
+  pageLimit,
+  PaginationQueryDto,
+} from '../common/pagination';
+import { toLocation } from '../locations/locations.service';
 
-// Saving and unsaving trips and posts. Both are idempotent. The Saved tab
-// lists are in TripsService and PostsService, which build those responses.
+const SAVED_PLACES = keyset<
+  PlaceSave,
+  Prisma.PlaceSaveWhereInput,
+  Prisma.PlaceSaveOrderByWithRelationInput
+>([
+  { field: 'createdAt', direction: 'desc', type: 'date' },
+  { field: 'locationId', direction: 'desc', type: 'uuid' },
+]);
+
+// Save/unsave operations are idempotent. Trip and post lists live in their
+// services; the private saved-place list lives here.
 @Injectable()
 export class SavesService {
   constructor(private readonly prisma: PrismaService) {}
@@ -52,6 +77,70 @@ export class SavesService {
     await this.assertCanView(userId, 'Post', this.postTripOf(userId, postId));
     await this.prisma.postSave.deleteMany({ where: { userId, postId } });
     return this.postStatus(postId, false);
+  }
+
+  async savePlace(
+    userId: string,
+    locationId: string,
+  ): Promise<PlaceSaveStatusResponse> {
+    await this.assertSaveablePlace(locationId);
+    await insertIgnoringDuplicates('Location', () =>
+      this.prisma.placeSave.createMany({
+        data: { userId, locationId },
+        skipDuplicates: true,
+      }),
+    );
+    return { saved: true };
+  }
+
+  async unsavePlace(
+    userId: string,
+    locationId: string,
+  ): Promise<PlaceSaveStatusResponse> {
+    await this.assertSaveablePlace(locationId);
+    await this.prisma.placeSave.deleteMany({ where: { userId, locationId } });
+    return { saved: false };
+  }
+
+  async listSavedPlaces(
+    userId: string,
+    query: PaginationQueryDto,
+  ): Promise<PaginatedResponse<SavedPlaceResponse>> {
+    const list = `saved-places:${userId}`;
+    const limit = pageLimit(query);
+    const saves = await this.prisma.placeSave.findMany({
+      where: {
+        userId,
+        location: { provider: 'mapbox' },
+        ...SAVED_PLACES.after(SAVED_PLACES.decode(query.cursor, list)),
+      },
+      orderBy: SAVED_PLACES.orderBy,
+      include: { location: true },
+      take: limit + 1,
+    });
+    const page = buildPage(saves, limit, (save) =>
+      SAVED_PLACES.cursor(list, save),
+    );
+    return {
+      items: page.items.map((save) => ({
+        location: toLocation(save.location),
+        savedAt: save.createdAt.toISOString(),
+      })),
+      nextCursor: page.nextCursor,
+    };
+  }
+
+  private async assertSaveablePlace(id: string): Promise<void> {
+    const location = await this.prisma.location.findUnique({
+      where: { id },
+      select: { provider: true },
+    });
+    if (!location) throw new NotFoundException('Location not found');
+    if (location.provider !== 'mapbox')
+      throw new BadRequestException({
+        message: 'Only Mapbox places can be saved',
+        error: 'custom_location',
+      });
   }
 
   private async tripStatus(tripId: string, saved: boolean) {
@@ -100,10 +189,10 @@ function tripAccessSelect(viewerId: string) {
 }
 
 // createMany with skipDuplicates is ON CONFLICT DO NOTHING, so saving twice
-// (or two requests at once) keeps one row. A foreign key error means the trip
-// or post was deleted after the visibility check.
+// (or two requests at once) keeps one row. A foreign key error can mean the
+// target was deleted after validation.
 async function insertIgnoringDuplicates(
-  kind: 'Trip' | 'Post',
+  kind: 'Trip' | 'Post' | 'Location',
   insert: () => Promise<unknown>,
 ) {
   try {
