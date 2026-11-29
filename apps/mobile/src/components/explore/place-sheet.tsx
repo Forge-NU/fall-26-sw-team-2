@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { LocationDetailResponse, LocationPeopleSort, LocationRating, LocationResponse } from 'shared-types';
 
 import type { MapboxPlace } from '@/api/locations';
-import { getLocationDetail, getLocationPeople, getLocationPhotos, type MapFilters } from '@/api/map';
+import { getLocationDetail, getLocationPeople, getLocationPhotos, mapScope, type MapFilters } from '@/api/map';
 import { queryKeys } from '@/api/query-keys';
 import { Icon } from '@/components/icon';
 import { AppText } from '@/components/ui/app-text';
@@ -33,10 +33,12 @@ type BodyProps = {
   place: SheetPlace;
   filters: MapFilters;
   onClose: () => void;
+  /** On one traveler's map (MAP-4 #95): "See everyone's posts here" clears the filter */
+  onShowEveryone?: () => void;
 };
 
 /** The place sheet (MAP-3 #47, frames 03a, 03b and 04), on the location detail endpoints */
-export function PlaceSheetBody({ place, filters, onClose }: BodyProps) {
+export function PlaceSheetBody({ place, filters, onClose, onShowEveryone }: BodyProps) {
   if (place.kind === 'new') {
     const { name, address, city } = place.place;
     return (
@@ -49,12 +51,32 @@ export function PlaceSheetBody({ place, filters, onClose }: BodyProps) {
       </ScrollView>
     );
   }
-  return <YujiPlace id={place.location.id} name={place.location.name} filters={filters} onClose={onClose} />;
+  return (
+    <YujiPlace
+      id={place.location.id}
+      name={place.location.name}
+      filters={filters}
+      onClose={onClose}
+      onShowEveryone={onShowEveryone}
+    />
+  );
 }
 
-function YujiPlace({ id, name, filters, onClose }: { id: string; name: string; filters: MapFilters; onClose: () => void }) {
+function YujiPlace({
+  id,
+  name,
+  filters,
+  onClose,
+  onShowEveryone,
+}: {
+  id: string;
+  name: string;
+  filters: MapFilters;
+  onClose: () => void;
+  onShowEveryone?: () => void;
+}) {
   const detail = useQuery({
-    queryKey: queryKeys.location(id, filters.audience),
+    queryKey: queryKeys.location(id, mapScope(filters)),
     queryFn: () => getLocationDetail(id, filters),
   });
 
@@ -85,6 +107,15 @@ function YujiPlace({ id, name, filters, onClose }: { id: string; name: string; f
       ) : (
         <PlaceContent location={location} filters={filters} />
       )}
+      {onShowEveryone ? (
+        <Button
+          title="See everyone’s posts here"
+          variant="tertiary"
+          size="small"
+          onPress={onShowEveryone}
+          style={styles.everyone}
+        />
+      ) : null}
     </ScrollView>
   );
 }
@@ -92,17 +123,17 @@ function YujiPlace({ id, name, filters, onClose }: { id: string; name: string; f
 function PlaceContent({ location, filters }: { location: LocationDetailResponse; filters: MapFilters }) {
   const [sort, setSort] = useState<LocationPeopleSort>('saves');
   const photos = useQuery({
-    queryKey: queryKeys.locationPhotos(location.id, filters.audience),
+    queryKey: queryKeys.locationPhotos(location.id, mapScope(filters)),
     queryFn: () => getLocationPhotos(location.id, filters),
   });
   const people = useQuery({
-    queryKey: queryKeys.locationPeople(location.id, filters.audience, sort),
+    queryKey: queryKeys.locationPeople(location.id, mapScope(filters), sort),
     queryFn: () => getLocationPeople(location.id, filters, sort),
   });
 
   return (
     <>
-      {location.rating ? <RatingSummary audience={filters.audience} rating={location.rating} /> : <NoRatings />}
+      {location.rating ? <RatingSummary audience={filters.userId ? 'everyone' : filters.audience} rating={location.rating} /> : <NoRatings />}
 
       {photos.isError ? (
         <LoadError what="the photos" onRetry={() => void photos.refetch()} />
@@ -312,4 +343,5 @@ const styles = StyleSheet.create({
   personTop: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two },
   personName: { flexShrink: 1 },
   personSkeleton: { marginTop: Spacing.twelve },
+  everyone: { alignSelf: 'center', marginTop: Spacing.three },
 });

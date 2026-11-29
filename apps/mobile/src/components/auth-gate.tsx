@@ -10,7 +10,7 @@ import { getMe } from '@/api/users';
 import AuthScreen from '@/components/auth-screen';
 import OnboardingScreen from '@/components/onboarding-screen';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Palette } from '@/constants/theme';
+import { Theme } from '@/constants/theme';
 import { setAuthTokenGetter } from '@/lib/auth';
 import { CurrentUserContext, type CurrentUser } from '@/lib/current-user';
 import { queryClient } from '@/lib/query-client';
@@ -90,20 +90,6 @@ function ClerkAuthGate({ children }: { children: ReactNode }) {
     return () => { active = false; };
   }, [isSignedIn, retryCount, userId]);
 
-  if (!isLoaded || (isSignedIn && (!profileState || profileState.userId !== userId))) {
-    return <View style={styles.center}><ActivityIndicator color={Palette.coral} /></View>;
-  }
-  if (!isSignedIn) return <AuthScreen />;
-  if (!userId || !profileState || profileState.userId !== userId) return null;
-  if (profileState.error) {
-    return <OnboardingScreen loadError={profileState.error} onRetry={() => setRetryCount((count) => count + 1)} />;
-  }
-  const { profile } = profileState;
-  if (!profile?.username) {
-    return <OnboardingScreen onComplete={(created) => setProfileState({ userId, profile: created, error: null })} />;
-  }
-
-  const user: CurrentUser = { ...profile, username: profile.username };
   const handleSignOut = async () => {
     try {
       await signOut();
@@ -119,6 +105,33 @@ function ClerkAuthGate({ children }: { children: ReactNode }) {
       setProfileState(null);
     }
   };
+
+  // AUTH-01b: the spinner on a plain page while Clerk and the profile load
+  if (!isLoaded || (isSignedIn && (!profileState || profileState.userId !== userId))) {
+    return <View style={styles.center}><ActivityIndicator size="large" color={Theme.colors.iconActive} /></View>;
+  }
+  if (!isSignedIn) return <AuthScreen />;
+  if (!userId || !profileState || profileState.userId !== userId) return null;
+  if (profileState.error) {
+    return (
+      <OnboardingScreen
+        loadFailed
+        onRetry={() => setRetryCount((count) => count + 1)}
+        onSignOut={() => void handleSignOut()}
+      />
+    );
+  }
+  const { profile } = profileState;
+  if (!profile?.username) {
+    return (
+      <OnboardingScreen
+        onComplete={(created) => setProfileState({ userId, profile: created, error: null })}
+        onSignOut={() => void handleSignOut()}
+      />
+    );
+  }
+
+  const user: CurrentUser = { ...profile, username: profile.username };
   return (
     <CurrentUserContext.Provider
       value={{
@@ -132,5 +145,5 @@ function ClerkAuthGate({ children }: { children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: Palette.warmWhite },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: Theme.colors.background },
 });

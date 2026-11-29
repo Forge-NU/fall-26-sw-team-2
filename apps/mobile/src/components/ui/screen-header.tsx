@@ -5,13 +5,15 @@ import type { IconName } from '@/components/icon';
 import { AppText } from '@/components/ui/app-text';
 import { IconButton } from '@/components/ui/icon-button';
 import { ButtonTokens } from '@/constants/button-tokens';
-import { Spacing } from '@/constants/theme';
+import { Palette, Spacing } from '@/constants/theme';
 
 export type HeaderAction = {
   icon: IconName;
   label: string;
   onPress: () => void;
   disabled?: boolean;
+  /** Icon color. The Figma nav header draws its icons in icon/inactive (neutral500). */
+  color?: keyof typeof Palette;
 };
 
 export type ScreenHeaderProps = {
@@ -51,6 +53,7 @@ export function ScreenHeader({ title, left, right, largeTitle = false, hideTitle
             accessibilityLabel={left.label}
             onPress={left.onPress}
             disabled={left.disabled}
+            color={left.color}
           />
         ) : null}
       </View>

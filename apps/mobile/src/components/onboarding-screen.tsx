@@ -1,14 +1,16 @@
 import { useUser } from '@clerk/expo';
 import { useEffect, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, SafeAreaView, StyleSheet, TouchableWithoutFeedback, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { UserResponse } from 'shared-types';
 
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { AppText } from '@/components/ui/app-text';
 import { ApiError } from '@/api/client';
 import { createMyProfile, getUsernameAvailability } from '@/api/users';
-import { Palette, Typography } from '@/constants/theme';
+import { AuthLayout } from '@/components/auth-layout';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { LoadError } from '@/components/ui/load-error';
+import { Message } from '@/components/ui/message';
+import { Screen } from '@/components/ui/screen';
 
 // Same rule as the API (and what Clerk accepts, since usernames are used to
 // sign in).
@@ -16,12 +18,16 @@ const USERNAME_PATTERN = /^[a-zA-Z0-9_]{4,30}$/;
 
 export default function OnboardingScreen({
   onComplete,
-  loadError,
+  loadFailed = false,
   onRetry,
+  onSignOut,
 }: {
   onComplete?: (profile: UserResponse) => void;
-  loadError?: string;
+  /** The profile request failed (not a 404): shows "Couldn't load your profile" */
+  loadFailed?: boolean;
   onRetry?: () => void;
+  /** So signing up with the wrong account isn't a dead end */
+  onSignOut: () => void;
 }) {
   const { user } = useUser();
   const [firstName, setFirstName] = useState(user?.firstName ?? '');
@@ -55,6 +61,19 @@ export default function OnboardingScreen({
     return () => { cancelled = true; clearTimeout(timeout); };
   }, [username]);
 
+  const signOutLink = <Button variant="tertiary" size="small" title="Sign out" onPress={onSignOut} />;
+
+  if (loadFailed) {
+    return (
+      <Screen>
+        <View style={styles.center}>
+          <LoadError variant="badge" what="your profile" onRetry={onRetry} />
+          {signOutLink}
+        </View>
+      </Screen>
+    );
+  }
+
   const submit = async () => {
     setBusy(true);
     setError(null);
@@ -67,59 +86,69 @@ export default function OnboardingScreen({
       onComplete?.(profile);
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 409) {
+        setCheckedUsername(username.trim());
         setAvailability('taken');
-        setError('Username taken. Try another one.');
       } else {
-        setError(cause instanceof Error ? cause.message : 'Could not save your profile.');
+        setError('We could not save your profile. Try again.');
       }
     } finally {
       setBusy(false);
     }
   };
 
-  if (loadError) {
-    return <SafeAreaView style={styles.screen}><View style={styles.content}><AppText variant="heading" style={styles.title}>Your profile didn’t load</AppText><AppText style={styles.hint}>{loadError}</AppText><Button title="Try again" onPress={() => onRetry?.()} /></View></SafeAreaView>;
-  }
-
-  const usernameStatus = checkedUsername === username.trim()
-    ? availability
-    : USERNAME_PATTERN.test(username.trim()) ? 'checking' : 'idle';
-  const usernameError = usernameStatus === 'taken' ? 'Username taken' : undefined;
-  const valid = firstName.trim().length > 0 && lastName.trim().length > 0 && USERNAME_PATTERN.test(username.trim()) && (usernameStatus === 'available' || usernameStatus === 'unknown');
+  const candidate = username.trim();
+  const patternValid = USERNAME_PATTERN.test(candidate);
+  const usernameStatus = checkedUsername === candidate ? availability : patternValid ? 'checking' : 'idle';
+  const usernameHint = username.length > 0 && !patternValid
+    ? '4–30 letters, numbers, or underscores.'
+    : usernameStatus === 'checking'
+      ? 'Checking availability…'
+      : usernameStatus === 'available' ? 'Available' : undefined;
+  const valid = firstName.trim().length > 0
+    && lastName.trim().length > 0
+    && patternValid
+    && (usernameStatus === 'available' || usernameStatus === 'unknown');
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
-      <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={styles.content}>
-        <AppText variant="heading" style={styles.title}>Set up your profile</AppText>
-        <AppText style={styles.hint}>Choose a username so friends can find you.</AppText>
-        <Input label="First name" value={firstName} onChangeText={setFirstName} autoCapitalize="words" autoComplete="given-name" />
-        <Input label="Last name" value={lastName} onChangeText={setLastName} autoCapitalize="words" autoComplete="family-name" />
-        <Input
-          label="Username"
-          value={username}
-          onChangeText={(value) => { setUsername(value.replace(/^@/, '')); setError(null); }}
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoComplete="username"
-          placeholder="yourname"
-          error={usernameError}
-          hint={username.length > 0 && !USERNAME_PATTERN.test(username.trim()) ? '4–30 letters, numbers, or underscores.' : usernameStatus === 'checking' ? 'Checking availability…' : usernameStatus === 'available' ? 'Available' : undefined}
-        />
-        {error && <AppText style={styles.error}>{error}</AppText>}
-        <Button title="Continue to Yuji" onPress={submit} loading={busy} disabled={!valid || busy} filled={valid} />
-      </View>
-      </KeyboardAvoidingView>
-      </TouchableWithoutFeedback>
-    </SafeAreaView>
+    <AuthLayout
+      title="Set up your profile"
+      form={
+        <>
+          <Input label="First name" value={firstName} onChangeText={setFirstName} autoCapitalize="words" autoComplete="given-name" />
+          <Input label="Last name" value={lastName} onChangeText={setLastName} autoCapitalize="words" autoComplete="family-name" />
+          <Input
+            label="Username"
+            value={username}
+            onChangeText={(value) => { setUsername(value.replace(/^@/, '')); setError(null); }}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="username"
+            placeholder="yourname"
+            error={usernameStatus === 'taken' ? 'That username is taken.' : undefined}
+            hint={usernameHint}
+            hintTone={usernameStatus === 'available' ? 'success' : 'default'}
+          />
+          {error ? <Message type="error" text={error} /> : null}
+        </>
+      }
+      actions={
+        <>
+          <Button
+            variant="primary"
+            title="Continue to Yuji"
+            onPress={submit}
+            loading={busy}
+            disabled={!valid}
+            style={styles.fullWidth}
+          />
+          {signOutLink}
+        </>
+      }
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Palette.warmWhite, justifyContent: 'center' },
-  content: { width: '100%', maxWidth: 460, alignSelf: 'center', padding: 28, gap: 18 },
-  title: { textAlign: 'center', color: Palette.black },
-  hint: { textAlign: 'center', color: Palette.black },
-  error: { textAlign: 'center', color: Palette.coral, ...Typography.label },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  fullWidth: { alignSelf: 'stretch' },
 });

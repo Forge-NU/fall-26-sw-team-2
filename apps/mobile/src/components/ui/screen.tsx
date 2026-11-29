@@ -20,6 +20,9 @@ export type ScreenProps = {
   // Turn off the 16px side gutters for screens whose rows run edge to edge,
   // like the feed's tab bar and stories bar. Those rows pad themselves.
   gutters?: boolean;
+  // With `scroll`: on iOS, inset the content above the keyboard, for forms that
+  // don't wrap Screen in their own KeyboardAvoidingView (sign in, profile setup)
+  keyboardInsets?: boolean;
   // Shows `loadingFallback`, or a few skeleton rows
   loading?: boolean;
   loadingFallback?: ReactNode;
@@ -46,6 +49,7 @@ export function Screen({
   contentInsetAdjustmentBehavior,
   edges = ['top', 'bottom'],
   gutters = true,
+  keyboardInsets = false,
   loading = false,
   loadingFallback,
   error,
@@ -89,6 +93,7 @@ export function Screen({
         contentContainerStyle={styles.scrollContent}
         contentInsetAdjustmentBehavior={contentInsetAdjustmentBehavior}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets={keyboardInsets}
         showsVerticalScrollIndicator={false}>
         {children}
       </ScrollView>

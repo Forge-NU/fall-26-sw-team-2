@@ -8,6 +8,10 @@ export const AvatarTokens = {
     compact: {
       diameter: 20,
     },
+    // The map's person chip (MAP-4 #95)
+    chip: {
+      diameter: 28,
+    },
     small: {
       diameter: 32,
     },

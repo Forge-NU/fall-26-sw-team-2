@@ -11,6 +11,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { InputTokens } from '@/constants/input-tokens';
 import { Spacing } from '@/constants/theme';
 
@@ -19,6 +20,8 @@ export type InputProps = TextInputProps & {
   error?: string;
   disabled?: boolean;
   hint?: string;
+  /** success shows the hint in green with a check, e.g. a username that's Available */
+  hintTone?: 'default' | 'success';
   containerStyle?: StyleProp<ViewStyle>;
   // 'bare' drops the box (border, background, padding) for text typed over
   // media, like the story composer's photo. Style the text with `style`.
@@ -31,6 +34,7 @@ export function Input({
   label,
   error,
   hint,
+  hintTone = 'default',
   containerStyle,
   disabled = false,
   editable = true,
@@ -58,7 +62,7 @@ export function Input({
 
       <View testID="app-input-field" style={[
         styles.field,
-        { borderColor, borderWidth: focused && !isDisabled ? InputTokens.focusedBorderWidth : InputTokens.borderWidth,
+        { borderColor, borderWidth: error || (focused && !isDisabled) ? InputTokens.focusedBorderWidth : InputTokens.borderWidth,
           backgroundColor: isDisabled ? InputTokens.disabledBackground : InputTokens.background },
         isDisabled && styles.disabled,
         variant === 'bare' && styles.bareField,
@@ -87,11 +91,17 @@ export function Input({
       </View>
 
       {error && (
-        <Text accessibilityLiveRegion="polite" style={styles.error}>
-          {error}
-        </Text>
+        <View accessibilityLiveRegion="polite" style={styles.messageRow}>
+          <Icon name="alert-circle" size={InputTokens.messageIconSize} color="red600" />
+          <Text style={styles.error}>{error}</Text>
+        </View>
       )}
-      {!error && hint ? <Text style={styles.hint}>{hint}</Text> : null}
+      {!error && hint ? (
+        <View style={[styles.messageRow, styles.hintRow]}>
+          {hintTone === 'success' && <Icon name="circle-check" size={InputTokens.messageIconSize} color="green600" />}
+          <Text style={[styles.hint, hintTone === 'success' && styles.success]}>{hint}</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -103,8 +113,7 @@ const styles = StyleSheet.create({
   },
   label: {
     ...InputTokens.labelTypography,
-    color: InputTokens.text,
-    textAlign: 'center',
+    color: InputTokens.label,
   },
   field: {
     flexDirection: 'row', alignItems: 'center', gap: Spacing.two,
@@ -126,12 +135,17 @@ const styles = StyleSheet.create({
   webInput: { outlineWidth: 0 },
   bareField: { borderWidth: 0, paddingHorizontal: 0, backgroundColor: 'transparent' },
   bareInput: { minHeight: 0, paddingVertical: 0 },
+  messageRow: { flexDirection: 'row', alignItems: 'center', gap: InputTokens.messageGap },
+  hintRow: { gap: InputTokens.hintGap },
   error: {
-    ...InputTokens.typography,
+    ...InputTokens.messageTypography,
+    flex: 1,
     color: InputTokens.errorBorder,
   },
   hint: {
-    ...InputTokens.typography,
-    color: InputTokens.text,
+    ...InputTokens.messageTypography,
+    flexShrink: 1,
+    color: InputTokens.hint,
   },
+  success: { color: InputTokens.success },
 });

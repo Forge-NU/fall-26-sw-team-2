@@ -27,6 +27,7 @@ const Icons = {
   'chevron-left': { glyph: 'chevron-back' },
   'chevron-right': { glyph: 'chevron-forward' },
   'chevron-up': { glyph: 'chevron-up' },
+  'circle-check': { glyph: 'checkmark-circle' },
   'circle-minus': { glyph: 'remove-circle-outline' },
   'close-circle': { glyph: 'close-circle' },
   edit: { glyph: 'create-outline' },

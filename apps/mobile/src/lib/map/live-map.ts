@@ -172,20 +172,100 @@ const CATEGORY_NOUN: Record<LocationCategory, [one: string, many: string]> = {
   activities: ['activity', 'activities'],
 };
 
+/** Whose posts the map shows: an audience, or one traveler by first name (MAP-4 #95) */
+export type MapWho = MapAudience | { name: string };
+
+const fromWho = (who: MapWho) => (typeof who === 'string' ? FROM[who] : `from ${who.name}`);
+
 /**
- * The Around card's second line: "15 travel logs from friends", or with a
- * category, "3 food places from friends".
+ * The Around card's second line: "15 travel logs from friends", "8 posts from
+ * Maya", or with a category, "3 food places from friends".
  */
-export function aroundSubtitle(audience: MapAudience, category: LocationCategory | null, totals: MapTotals): string {
+export function aroundSubtitle(who: MapWho, category: LocationCategory | null, totals: MapTotals): string {
+  const from = fromWho(who);
   if (category) {
     const [one, many] = CATEGORY_NOUN[category];
     const n = totals.locationCount;
-    if (n === 0) return `No ${many} ${FROM[audience]} here yet`;
-    return `${formatCount(n)} ${n === 1 ? one : many} ${FROM[audience]}`;
+    if (n === 0) return `No ${many} ${from} here yet`;
+    return `${formatCount(n)} ${n === 1 ? one : many} ${from}`;
   }
   const n = totals.postCount;
-  if (n === 0) return audience === 'me' ? 'You haven’t logged anything here yet' : `No travel logs ${FROM[audience]} here yet`;
-  return `${formatCount(n)} travel ${n === 1 ? 'log' : 'logs'} ${FROM[audience]}`;
+  // One traveler's posts are "posts" (frame MAP-08a); everyone's are travel logs
+  const [one, many] = typeof who === 'string' ? ['travel log', 'travel logs'] : ['post', 'posts'];
+  if (n === 0) return who === 'me' ? 'You haven’t logged anything here yet' : `No ${many} ${from} here yet`;
+  return `${formatCount(n)} ${n === 1 ? one : many} ${from}`;
+}
+
+// One traveler's map (MAP-4 #95). `name` is their first name; your own map
+// says "your" instead.
+
+/** The person chip: "Showing Maya’s places" */
+export function travelerChipLabel(name: string, isOwn: boolean): string {
+  return isOwn ? 'Showing your places' : `Showing ${name}’s places`;
+}
+
+/**
+ * The empty card, for someone with no places on the map at all. `name` is
+ * null while (or if) their profile hasn't loaded.
+ */
+export function travelerEmptyCopy(name: string | null, isOwn: boolean): { title: string; body: string } {
+  if (isOwn) return { title: 'You haven’t posted any places yet', body: 'Places show up here once you post from them.' };
+  if (!name) return { title: 'No places posted yet', body: 'Places show up here once they post from them.' };
+  return { title: `${name} hasn’t posted any places yet`, body: `Places show up here once ${name} posts from them.` };
+}
+
+/** Every pin's whole world, for fetching all of one traveler's places at once */
+export const WORLD_BOUNDS: MapBounds = { north: 90, south: -90, east: 180, west: -180 };
+
+/**
+ * The box around every pin (a cluster counts with its bounds), or null with
+ * none. Places on both sides of the antimeridian give a box around the world
+ * the long way, but a cluster whose own bounds cross it (west > east) is kept
+ * whole: its east is unwrapped past 180 while merging, and the result wraps
+ * back (west > east), which regionForBounds understands.
+ */
+export function pinsExtent(pins: MapPin[]): MapBounds | null {
+  let extent: MapBounds | null = null;
+  for (const pin of pins) {
+    const box =
+      pin.kind === 'cluster'
+        ? pin.bounds.west > pin.bounds.east
+          ? { ...pin.bounds, east: pin.bounds.east + 360 }
+          : pin.bounds
+        : {
+            north: pin.location.latitude,
+            south: pin.location.latitude,
+            east: pin.location.longitude,
+            west: pin.location.longitude,
+          };
+    extent = extent
+      ? {
+          north: Math.max(extent.north, box.north),
+          south: Math.min(extent.south, box.south),
+          east: Math.max(extent.east, box.east),
+          west: Math.min(extent.west, box.west),
+        }
+      : { ...box };
+  }
+  if (extent && extent.east > 180) {
+    // Wider than the world: all of it. Otherwise wrap east back across 180.
+    if (extent.east - extent.west >= 360) return { ...extent, east: 180, west: -180 };
+    return { ...extent, east: extent.east - 360 };
+  }
+  return extent;
+}
+
+// A lone place zooms to about a neighborhood, not one building
+const FIT_MIN_DELTA = 0.03;
+
+/** A region that fits all of a traveler's pins, with room for the chip and card */
+export function fitRegion(extent: MapBounds): MapRegion {
+  const region = regionForBounds(extent, 1.6);
+  return {
+    ...region,
+    latitudeDelta: Math.min(Math.max(region.latitudeDelta, FIT_MIN_DELTA), 170),
+    longitudeDelta: Math.min(Math.max(region.longitudeDelta, FIT_MIN_DELTA), 360),
+  };
 }
 
 /** The place sheet's rating line: "4.6 · 12 friend ratings", "4.6 · 3 ratings" */

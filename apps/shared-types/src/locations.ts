@@ -38,6 +38,10 @@ export type LocationResponse = {
   category: LocationCategory | null;
   /** null until a post in a published trip rates the place */
   rating: LocationRating | null;
+  /** In post, trip and search responses: saved in My Places or a Bucket of
+   * a trip the viewer owns or has joined. Always false for custom pins.
+   * Omitted by endpoints that do not load viewer save state. */
+  savedByMe?: boolean;
 };
 
 /** One row of place search results (Mapbox Search Box /suggest) */

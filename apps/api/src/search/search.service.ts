@@ -20,7 +20,10 @@ import {
 } from './search-cursor';
 import { buildSearchSql } from './search-query';
 
-import { toLocation } from '../locations/locations.service';
+import {
+  locationSaveInclude,
+  toLocation,
+} from '../locations/locations.service';
 import { toUserSummary, userSummarySelect } from '../common/user-summary';
 import { StorageService } from '../storage/storage.service';
 
@@ -141,7 +144,10 @@ export class SearchService {
     ids: string[],
   ): Promise<Map<string, SearchPlace>> {
     const [places, counts] = await Promise.all([
-      this.prisma.location.findMany({ where: { id: { in: ids } } }),
+      this.prisma.location.findMany({
+        where: { id: { in: ids } },
+        include: locationSaveInclude(viewerId),
+      }),
       this.prisma.post.groupBy({
         by: ['locationId'],
         where: {
