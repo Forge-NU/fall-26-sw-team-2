@@ -96,6 +96,7 @@ describeDatabase('Advanced search HTTP + PostgreSQL', () => {
         region: 'Lisbon',
         latitude: i === 2 ? 55 : 38.7,
         longitude: i === 2 ? 12 : -9.2,
+        category: i === 0 ? ('food' as const) : null,
       })),
     });
     await prisma.trip.createMany({
@@ -348,6 +349,21 @@ describeDatabase('Advanced search HTTP + PostgreSQL', () => {
       items: [],
       nextCursor: null,
     });
+  });
+  it('filters places by category (MAP-2)', async () => {
+    const food = await get({
+      q: 'Lisbon',
+      type: 'places',
+      category: 'food',
+    }).expect(200);
+    expect(
+      (food.body as SearchPage<'places'>).items.map((item) => item.id),
+    ).toEqual([locations[0]]);
+    await get({ q: 'Lisbon', type: 'places', category: 'hotels' }).expect(200, {
+      items: [],
+      nextCursor: null,
+    });
+    await get({ q: 'Lisbon', type: 'places', category: 'bars' }).expect(400);
   });
   it('reflects rating edits, clearing and trip publication in search', async () => {
     await postsService.update('search-owner', posts[0], { rating: 1 });

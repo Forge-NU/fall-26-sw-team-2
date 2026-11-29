@@ -1,9 +1,16 @@
-import { BadRequestException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { parseDateOnly } from '../common/dates';
 import {
+  assertCanEngage,
   canViewTrip,
   isActiveTrip,
+  isPublishedOrOwnTrip,
   resolveToday,
+  roleOnTrip,
   tripRole,
 } from './trip-rules';
 
@@ -35,20 +42,52 @@ describe('trip rules', () => {
     });
   });
 
+  // `members` is already filtered to the viewer, as viewerMembership does
+  const draft = { ownerId: 'user_a', status: 'draft' as const, members: [] };
+  const sharedDraft = { ...draft, members: [{ userId: 'user_c' }] };
+  const published = { ...draft, status: 'published' as const };
+
   describe('canViewTrip', () => {
     it('lets anyone see a published trip', () => {
-      expect(
-        canViewTrip('user_b', { ownerId: 'user_a', status: 'published' }),
-      ).toBe(true);
+      expect(canViewTrip('user_b', published)).toBe(true);
     });
 
-    it('only lets the owner see a draft', () => {
-      expect(
-        canViewTrip('user_a', { ownerId: 'user_a', status: 'draft' }),
-      ).toBe(true);
-      expect(
-        canViewTrip('user_b', { ownerId: 'user_a', status: 'draft' }),
-      ).toBe(false);
+    it('lets the owner and collaborators see a draft', () => {
+      expect(canViewTrip('user_a', draft)).toBe(true);
+      expect(canViewTrip('user_c', sharedDraft)).toBe(true);
+      expect(canViewTrip('user_b', draft)).toBe(false);
+    });
+  });
+
+  describe('roleOnTrip', () => {
+    it('tells the owner, a collaborator and everyone else apart', () => {
+      expect(roleOnTrip('user_a', sharedDraft)).toBe('owner');
+      expect(roleOnTrip('user_c', sharedDraft)).toBe('collaborator');
+      expect(roleOnTrip('user_b', published)).toBeNull();
+    });
+  });
+
+  describe('isPublishedOrOwnTrip', () => {
+    it('leaves out drafts a collaborator is on', () => {
+      expect(isPublishedOrOwnTrip('user_b', published)).toBe(true);
+      expect(isPublishedOrOwnTrip('user_a', draft)).toBe(true);
+      expect(isPublishedOrOwnTrip('user_c', sharedDraft)).toBe(false);
+    });
+  });
+
+  describe('assertCanEngage', () => {
+    it("is a 404 for a draft you can't see and a 403 for one you're on", () => {
+      expect(() => assertCanEngage('user_b', draft, 'Post')).toThrow(
+        NotFoundException,
+      );
+      expect(() => assertCanEngage('user_b', null, 'Post')).toThrow(
+        NotFoundException,
+      );
+      expect(() => assertCanEngage('user_c', sharedDraft, 'Post')).toThrow(
+        ForbiddenException,
+      );
+      expect(() => assertCanEngage('user_a', draft, 'Post')).not.toThrow();
+      expect(() => assertCanEngage('user_b', published, 'Post')).not.toThrow();
     });
   });
 

@@ -249,6 +249,7 @@ function mockPost(author: UserSummary, trip: TripResponse, i: number, n: number)
     commentCount: 0,
     likedByMe: false,
     savedByMe: false,
+    canInteract: true,
     createdAt: MOCK_TIMESTAMP,
     updatedAt: MOCK_TIMESTAMP,
   };

@@ -55,6 +55,7 @@ const locations = [
   {
     id: '00000000-0000-4000-a000-000000000001',
     providerPlaceId: 'seed.belem-tower',
+    category: 'sightseeing' as const,
     name: 'Belém Tower',
     address: 'Av. Brasília, 1400-038 Lisboa',
     latitude: 38.691584,
@@ -66,6 +67,7 @@ const locations = [
   {
     id: '00000000-0000-4000-a000-000000000002',
     providerPlaceId: 'seed.pasteis-de-belem',
+    category: 'food' as const,
     name: 'Pastéis de Belém',
     address: 'R. de Belém 84-92, 1300-085 Lisboa',
     latitude: 38.697464,
@@ -77,6 +79,7 @@ const locations = [
   {
     id: '00000000-0000-4000-a000-000000000003',
     providerPlaceId: 'seed.miradouro-santa-luzia',
+    category: 'sightseeing' as const,
     name: 'Miradouro de Santa Luzia',
     address: 'Largo Santa Luzia, 1100-487 Lisboa',
     latitude: 38.711804,
@@ -88,6 +91,7 @@ const locations = [
   {
     id: '00000000-0000-4000-a000-000000000004',
     providerPlaceId: 'seed.lx-factory',
+    category: 'activities' as const,
     name: 'LX Factory',
     address: 'R. Rodrigues de Faria 103, 1300-501 Lisboa',
     latitude: 38.703193,
@@ -99,6 +103,7 @@ const locations = [
   {
     id: '00000000-0000-4000-a000-000000000005',
     providerPlaceId: 'seed.pena-palace',
+    category: 'sightseeing' as const,
     name: 'Pena Palace',
     address: 'Estrada da Pena, 2710-609 Sintra',
     latitude: 38.787573,
@@ -110,6 +115,7 @@ const locations = [
   {
     id: '00000000-0000-4000-a000-000000000006',
     providerPlaceId: 'seed.nyhavn',
+    category: 'sightseeing' as const,
     name: 'Nyhavn',
     address: 'Nyhavn, 1051 København',
     latitude: 55.679803,
@@ -121,6 +127,7 @@ const locations = [
   {
     id: '00000000-0000-4000-a000-000000000007',
     providerPlaceId: 'seed.tivoli-gardens',
+    category: 'activities' as const,
     name: 'Tivoli Gardens',
     address: 'Vesterbrogade 3, 1630 København',
     latitude: 55.673684,
@@ -132,6 +139,7 @@ const locations = [
   {
     id: '00000000-0000-4000-a000-000000000008',
     providerPlaceId: 'seed.torvehallerne',
+    category: 'food' as const,
     name: 'Torvehallerne',
     address: 'Frederiksborggade 21, 1360 København',
     latitude: 55.683882,
@@ -139,6 +147,105 @@ const locations = [
     city: 'Copenhagen',
     region: 'Capital Region',
     countryCode: 'DK',
+  },
+  // Porto and Tokyo (MAP-2): a second and third city for the map, from
+  // people Maya doesn't follow (Alex) and does (Priya), so the friends filter
+  // shows a difference
+  {
+    id: '00000000-0000-4000-a000-000000000010',
+    providerPlaceId: 'seed.porto-ribeira',
+    category: 'sightseeing' as const,
+    name: 'Cais da Ribeira',
+    address: 'Cais da Ribeira, 4050-510 Porto',
+    latitude: 41.140594,
+    longitude: -8.611838,
+    city: 'Porto',
+    region: 'Porto',
+    countryCode: 'PT',
+  },
+  {
+    id: '00000000-0000-4000-a000-000000000011',
+    providerPlaceId: 'seed.porto-livraria-lello',
+    category: 'sightseeing' as const,
+    name: 'Livraria Lello',
+    address: 'R. das Carmelitas 144, 4050-161 Porto',
+    latitude: 41.14694,
+    longitude: -8.614889,
+    city: 'Porto',
+    region: 'Porto',
+    countryCode: 'PT',
+  },
+  {
+    id: '00000000-0000-4000-a000-000000000012',
+    providerPlaceId: 'seed.porto-cafe-santiago',
+    category: 'food' as const,
+    name: 'Café Santiago',
+    address: 'R. de Passos Manuel 226, 4000-382 Porto',
+    latitude: 41.147104,
+    longitude: -8.605954,
+    city: 'Porto',
+    region: 'Porto',
+    countryCode: 'PT',
+  },
+  {
+    id: '00000000-0000-4000-a000-000000000013',
+    providerPlaceId: 'seed.porto-the-yeatman',
+    category: 'hotels' as const,
+    name: 'The Yeatman',
+    address: 'R. do Choupelo, 4400-088 Vila Nova de Gaia',
+    latitude: 41.135278,
+    longitude: -8.613611,
+    city: 'Vila Nova de Gaia',
+    region: 'Porto',
+    countryCode: 'PT',
+  },
+  {
+    id: '00000000-0000-4000-a000-000000000014',
+    providerPlaceId: 'seed.tokyo-senso-ji',
+    category: 'sightseeing' as const,
+    name: 'Sensō-ji',
+    address: '2 Chome-3-1 Asakusa, Taito City, Tokyo',
+    latitude: 35.714765,
+    longitude: 139.796655,
+    city: 'Tokyo',
+    region: 'Tokyo',
+    countryCode: 'JP',
+  },
+  {
+    id: '00000000-0000-4000-a000-000000000015',
+    providerPlaceId: 'seed.tokyo-tsukiji-outer-market',
+    category: 'food' as const,
+    name: 'Tsukiji Outer Market',
+    address: '4 Chome-16-2 Tsukiji, Chuo City, Tokyo',
+    latitude: 35.665498,
+    longitude: 139.770688,
+    city: 'Tokyo',
+    region: 'Tokyo',
+    countryCode: 'JP',
+  },
+  {
+    id: '00000000-0000-4000-a000-000000000016',
+    providerPlaceId: 'seed.tokyo-teamlab-planets',
+    category: 'activities' as const,
+    name: 'teamLab Planets',
+    address: '6 Chome-1-16 Toyosu, Koto City, Tokyo',
+    latitude: 35.649105,
+    longitude: 139.789826,
+    city: 'Tokyo',
+    region: 'Tokyo',
+    countryCode: 'JP',
+  },
+  {
+    id: '00000000-0000-4000-a000-000000000017',
+    providerPlaceId: 'seed.tokyo-park-hyatt',
+    category: 'hotels' as const,
+    name: 'Park Hyatt Tokyo',
+    address: '3 Chome-7-1-2 Nishishinjuku, Shinjuku City, Tokyo',
+    latitude: 35.685561,
+    longitude: 139.690735,
+    city: 'Tokyo',
+    region: 'Tokyo',
+    countryCode: 'JP',
   },
 ];
 
@@ -149,6 +256,7 @@ const pins = [
   {
     id: '00000000-0000-4000-a000-000000000009',
     providerPlaceId: 'seed.pin.praia-da-ursa-cove',
+    category: 'sightseeing' as const,
     name: 'Hidden cove below Praia da Ursa',
     latitude: 38.789811,
     longitude: -9.499287,
@@ -241,6 +349,30 @@ const trips = [
     status: 'published' as const,
     publishedAt: new Date('2026-10-11T08:00:00Z'),
   },
+  {
+    // Porto, for the map (MAP-2). Maya doesn't follow Alex.
+    id: '00000000-0000-4000-b000-000000000007',
+    ownerId: 'user_seed_alex',
+    title: 'Three days in Porto',
+    destination: 'Porto, Portugal',
+    description: 'Port lodges, bookshops and a francesinha a day.',
+    startDate: new Date('2026-10-17'),
+    endDate: new Date('2026-10-19'),
+    status: 'published' as const,
+    publishedAt: new Date('2026-10-20T12:00:00Z'),
+  },
+  {
+    // Tokyo, for the map (MAP-2). Maya follows Priya.
+    id: '00000000-0000-4000-b000-000000000008',
+    ownerId: 'user_seed_priya',
+    title: 'Tokyo in autumn',
+    destination: 'Tokyo, Japan',
+    description: 'Temples, markets and one very fancy hotel night.',
+    startDate: new Date('2026-11-01'),
+    endDate: new Date('2026-11-06'),
+    status: 'published' as const,
+    publishedAt: new Date('2026-11-08T03:00:00Z'),
+  },
 ];
 
 type SeedPost = {
@@ -259,7 +391,8 @@ type SeedPost = {
 // Place ratings this gives, counting only published trips:
 // Pastéis de Belém 4.3 (3), Belém Tower 4.0 (2), Pena Palace 4.0 (1; Alex's
 // draft rating doesn't count), Miradouro de Santa Luzia, Nyhavn and Tivoli
-// one each, LX Factory and Torvehallerne none, and Maya's pin 5.0 (1).
+// one each, LX Factory and Torvehallerne none, and Maya's pin 5.0 (1). The
+// Porto and Tokyo places have one rating each.
 const posts: SeedPost[] = [
   {
     id: '00000000-0000-4000-9000-000000000001',
@@ -408,6 +541,87 @@ const posts: SeedPost[] = [
     locationId: pins[0].id,
     rating: 5,
     mediaCount: 2,
+  },
+  // Porto (Alex) and Tokyo (Priya), for the map (MAP-2)
+  {
+    id: '00000000-0000-4000-9000-000000000016',
+    tripId: trips[6].id,
+    ownerId: 'user_seed_alex',
+    visitedOn: new Date('2026-10-17'),
+    caption: 'Sunset on the river. Every table on the quay was full.',
+    locationId: '00000000-0000-4000-a000-000000000010',
+    rating: 5,
+    mediaCount: 1,
+  },
+  {
+    id: '00000000-0000-4000-9000-000000000017',
+    tripId: trips[6].id,
+    ownerId: 'user_seed_alex',
+    visitedOn: new Date('2026-10-17'),
+    caption: 'The staircase is as good as everyone says. Book a slot.',
+    locationId: '00000000-0000-4000-a000-000000000011',
+    rating: 4,
+    mediaCount: 1,
+  },
+  {
+    id: '00000000-0000-4000-9000-000000000018',
+    tripId: trips[6].id,
+    ownerId: 'user_seed_alex',
+    visitedOn: new Date('2026-10-18'),
+    caption: 'Francesinha number one. Not the last.',
+    locationId: '00000000-0000-4000-a000-000000000012',
+    rating: 5,
+    mediaCount: 1,
+  },
+  {
+    id: '00000000-0000-4000-9000-000000000019',
+    tripId: trips[6].id,
+    ownerId: 'user_seed_alex',
+    visitedOn: new Date('2026-10-19'),
+    caption: 'Splurged on one night across the river.',
+    locationId: '00000000-0000-4000-a000-000000000013',
+    rating: 4,
+    mediaCount: 1,
+  },
+  {
+    id: '00000000-0000-4000-9000-000000000020',
+    tripId: trips[7].id,
+    ownerId: 'user_seed_priya',
+    visitedOn: new Date('2026-11-01'),
+    caption: 'Early morning before the crowds.',
+    locationId: '00000000-0000-4000-a000-000000000014',
+    rating: 5,
+    mediaCount: 1,
+  },
+  {
+    id: '00000000-0000-4000-9000-000000000021',
+    tripId: trips[7].id,
+    ownerId: 'user_seed_priya',
+    visitedOn: new Date('2026-11-02'),
+    caption: 'Tamagoyaki and tuna at 8am.',
+    locationId: '00000000-0000-4000-a000-000000000015',
+    rating: 5,
+    mediaCount: 1,
+  },
+  {
+    id: '00000000-0000-4000-9000-000000000022',
+    tripId: trips[7].id,
+    ownerId: 'user_seed_priya',
+    visitedOn: new Date('2026-11-03'),
+    caption: 'Wading through the water rooms.',
+    locationId: '00000000-0000-4000-a000-000000000016',
+    rating: 4,
+    mediaCount: 1,
+  },
+  {
+    id: '00000000-0000-4000-9000-000000000023',
+    tripId: trips[7].id,
+    ownerId: 'user_seed_priya',
+    visitedOn: new Date('2026-11-05'),
+    caption: 'The bar from the movie. Worth one drink.',
+    locationId: '00000000-0000-4000-a000-000000000017',
+    rating: 3,
+    mediaCount: 1,
   },
 ];
 

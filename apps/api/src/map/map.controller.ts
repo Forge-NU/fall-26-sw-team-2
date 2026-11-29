@@ -1,0 +1,66 @@
+import {
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
+import { CurrentUser } from '../auth/current-user.decorator';
+import { MapService } from './map.service';
+import {
+  LocationFilterQueryDto,
+  LocationListQueryDto,
+  LocationLookupQueryDto,
+  MapPinsQueryDto,
+} from './dto/map-query.dto';
+
+// The map and location pages (MAP-2 #46, docs/architecture/map.md).
+// POST /api/locations/resolve stays in LocationsController.
+@Controller()
+@UseGuards(ClerkAuthGuard)
+export class MapController {
+  constructor(private readonly mapService: MapService) {}
+
+  @Get('map/pins')
+  pins(@CurrentUser() userId: string, @Query() query: MapPinsQueryDto) {
+    return this.mapService.pins(userId, query);
+  }
+
+  // Before locations/:id, so "lookup" isn't read as an id
+  @Get('locations/lookup')
+  lookup(
+    @CurrentUser() userId: string,
+    @Query() query: LocationLookupQueryDto,
+  ) {
+    return this.mapService.lookup(userId, query.mapboxId, query);
+  }
+
+  @Get('locations/:id')
+  detail(
+    @CurrentUser() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: LocationFilterQueryDto,
+  ) {
+    return this.mapService.detail(userId, id, query);
+  }
+
+  @Get('locations/:id/posts')
+  listPosts(
+    @CurrentUser() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: LocationListQueryDto,
+  ) {
+    return this.mapService.listPosts(userId, id, query);
+  }
+
+  @Get('locations/:id/trips')
+  listTrips(
+    @CurrentUser() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: LocationListQueryDto,
+  ) {
+    return this.mapService.listTrips(userId, id, query);
+  }
+}

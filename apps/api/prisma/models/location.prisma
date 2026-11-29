@@ -12,6 +12,25 @@
 // -180 to 180; 0 <= rating_count and rating_count <= rating_sum <=
 // 5 * rating_count; provider is 'mapbox' or 'custom'; created_by only on
 // custom rows.
+// What kind of place it is (MAP-2 #46), for the map's and place search's
+// category filter. Set when the place is first created on Yuji, from the
+// Mapbox POI category mapped to these four (the person can change it), and
+// never changed after that. Null for places created before it existed, and
+// for dropped pins without one.
+enum LocationCategory {
+  food
+  hotels
+  sightseeing
+  activities
+
+  @@map("location_category")
+}
+
+// Raw SQL indexes (added in migrations, Prisma can't express them):
+// - search_locations_earth: GiST on ll_to_earth(latitude, longitude), for
+//   radius search (SRCH-3)
+// - map_locations_point: GiST on point(longitude, latitude), for the map's
+//   viewport box (MAP-2)
 model Location {
   id              String   @id @default(uuid()) @db.Uuid
   provider        String   @db.VarChar(20)
@@ -23,6 +42,7 @@ model Location {
   city            String?
   region          String?
   countryCode     String?  @map("country_code") @db.Char(2)
+  category        LocationCategory?
   // Totals of the ratings on posts here in published trips. Derived: only
   // refreshLocationRatings (locations/location-ratings.ts) writes them, by
   // recomputing. The average is rating_sum / rating_count.

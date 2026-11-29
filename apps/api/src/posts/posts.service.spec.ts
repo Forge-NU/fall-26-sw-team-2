@@ -32,6 +32,7 @@ function makeTrip(overrides: Record<string, unknown> = {}) {
     status: 'draft',
     startDate: parseDateOnly('2026-10-12'),
     endDate: parseDateOnly('2026-10-16'),
+    members: [],
     ...overrides,
   };
 }
@@ -855,7 +856,11 @@ describe('PostsService', () => {
     const visibleTo = (viewerId: string) => ({
       trip: {
         ownerId,
-        OR: [{ status: 'published' }, { ownerId: viewerId }],
+        OR: [
+          { status: 'published' },
+          { ownerId: viewerId },
+          { members: { some: { userId: viewerId } } },
+        ],
       },
     });
 
@@ -996,7 +1001,11 @@ describe('PostsService', () => {
             userId: 'user_saver',
             post: {
               trip: {
-                OR: [{ status: 'published' }, { ownerId: 'user_saver' }],
+                OR: [
+                  { status: 'published' },
+                  { ownerId: 'user_saver' },
+                  { members: { some: { userId: 'user_saver' } } },
+                ],
               },
             },
           },

@@ -20,7 +20,10 @@ import { UpdateTripDto } from './dto/update-trip.dto';
 import {
   activeTripWhere,
   canViewTrip,
+  isPublishedOrOwnTrip,
   resolveToday,
+  roleOnTrip,
+  viewerMembership,
   visibleTripWhere,
 } from './trip-rules';
 import { lockTripForUpdate } from './trip-locks';
@@ -31,6 +34,7 @@ import {
 import type {
   ActiveTripsResponse,
   PaginatedResponse,
+  PlanningTripResponse,
   TripResponse,
 } from 'shared-types';
 
@@ -46,8 +50,8 @@ export const TRIP_POSTS = keyset<
 ]);
 export const POST_ORDER = TRIP_POSTS.orderBy;
 
-// `viewerId` is who's reading, for savedByMe. They have at most one save row
-// per trip (it's the primary key).
+// `viewerId` is who's reading, for savedByMe and myRole. They have at most one
+// save row and one member row per trip (both are primary keys).
 function tripInclude(viewerId: string) {
   return {
     owner: { select: userSummarySelect },
@@ -66,6 +70,7 @@ function tripInclude(viewerId: string) {
       },
     },
     saves: { where: { userId: viewerId }, select: { userId: true } },
+    members: viewerMembership(viewerId),
   } satisfies Prisma.TripInclude;
 }
 
@@ -73,7 +78,7 @@ type TripWithDetails = Prisma.TripGetPayload<{
   include: ReturnType<typeof tripInclude>;
 }>;
 
-// A user's trips, newest first
+// A user's trips, and the Planning list, newest first
 const USER_TRIPS = keyset<
   TripWithDetails,
   Prisma.TripWhereInput,
@@ -117,7 +122,7 @@ export class TripsService {
       include: tripInclude(ownerId),
     });
 
-    return this.toResponse(trip);
+    return this.toResponse(ownerId, trip);
   }
 
   async findOne(viewerId: string, id: string): Promise<TripResponse> {
@@ -130,13 +135,15 @@ export class TripsService {
       throw new NotFoundException('Trip not found');
     }
 
-    return this.toResponse(trip);
+    return this.toResponse(viewerId, trip);
   }
 
   // Several trips in one query, keyed by id, for callers that already have
-  // the ids (search, and the feed's cards). Trips the viewer can't see, or
-  // that no longer exist, are left out rather than thrown: the feed relies on
-  // this so a trip deleted mid-request doesn't fail the whole page.
+  // the ids (search, and the feed's cards). Neither shows someone else's
+  // draft, even one the viewer is on, so this is published-or-own. Trips the
+  // viewer can't see, or that no longer exist, are left out rather than
+  // thrown: the feed relies on this so a trip deleted mid-request doesn't fail
+  // the whole page.
   async findManyForViewer(
     viewerId: string,
     ids: string[],
@@ -145,15 +152,23 @@ export class TripsService {
       where: { id: { in: ids } },
       include: tripInclude(viewerId),
     });
-    const visible = trips.filter((trip) => canViewTrip(viewerId, trip));
-    const items = await Promise.all(visible.map((t) => this.toResponse(t)));
+    const visible = trips.filter((trip) =>
+      isPublishedOrOwnTrip(viewerId, trip),
+    );
+    const items = await Promise.all(
+      visible.map((t) => this.toResponse(viewerId, t)),
+    );
     return new Map(items.map((item) => [item.id, item]));
   }
 
   // Loads a trip the user wants to change. A trip they can't see is a 404, so
-  // drafts don't leak; one they can see but don't own is a 403.
+  // drafts don't leak; one they can see but don't own, including one they're
+  // a collaborator on, is a 403.
   async getOwnedTrip(userId: string, id: string): Promise<Trip> {
-    const trip = await this.prisma.trip.findUnique({ where: { id } });
+    const trip = await this.prisma.trip.findUnique({
+      where: { id },
+      include: { members: viewerMembership(userId) },
+    });
 
     if (!trip || !canViewTrip(userId, trip)) {
       throw new NotFoundException('Trip not found');
@@ -217,7 +232,7 @@ export class TripsService {
       });
     });
 
-    return this.toResponse(updated);
+    return this.toResponse(userId, updated);
   }
 
   // Hard delete. Posts, media and stories rows cascade; their S3 objects are
@@ -284,11 +299,12 @@ export class TripsService {
       return updated;
     });
 
-    return this.toResponse(published);
+    return this.toResponse(userId, published);
   }
 
-  // A user's trips for their profile, newest first. Drafts are only included
-  // on your own profile.
+  // A user's trips for their profile, newest first: the trips they own, not
+  // the ones they joined. Drafts are included for whoever can see them: the
+  // user, and the collaborators on each one.
   async listForUser(
     viewerId: string,
     userId: string,
@@ -307,8 +323,10 @@ export class TripsService {
     const trips = await this.prisma.trip.findMany({
       where: {
         ownerId: userId,
-        ...(viewerId === userId ? {} : { status: 'published' }),
-        ...USER_TRIPS.after(USER_TRIPS.decode(query.cursor, list)),
+        AND: [
+          visibleTripWhere(viewerId),
+          USER_TRIPS.after(USER_TRIPS.decode(query.cursor, list)),
+        ],
       },
       orderBy: USER_TRIPS.orderBy,
       include: tripInclude(viewerId),
@@ -319,7 +337,93 @@ export class TripsService {
       USER_TRIPS.cursor(list, trip),
     );
     return {
-      items: await Promise.all(page.items.map((trip) => this.toResponse(trip))),
+      items: await Promise.all(
+        page.items.map((trip) => this.toResponse(viewerId, trip)),
+      ),
+      nextCursor: page.nextCursor,
+    };
+  }
+
+  // The Planning list: trips the user owns or joined, drafts and published,
+  // newest start date first. Joined trips only show here, not on a profile.
+  async listPlanning(
+    userId: string,
+    query: PaginationQueryDto,
+  ): Promise<PaginatedResponse<PlanningTripResponse>> {
+    const list = `planning:${userId}`;
+    const limit = pageLimit(query);
+    const trips = await this.prisma.trip.findMany({
+      where: {
+        AND: [
+          { OR: [{ ownerId: userId }, { members: { some: { userId } } }] },
+          USER_TRIPS.after(USER_TRIPS.decode(query.cursor, list)),
+        ],
+      },
+      orderBy: USER_TRIPS.orderBy,
+      include: {
+        ...tripInclude(userId),
+        _count: {
+          select: {
+            posts: true,
+            saves: true,
+            members: true,
+            bucketItems: true,
+          },
+        },
+      },
+      take: limit + 1,
+    });
+
+    const page = buildPage(trips, limit, (trip) =>
+      USER_TRIPS.cursor(list, trip),
+    );
+    return {
+      items: await Promise.all(
+        page.items.map(async (trip) => ({
+          ...(await this.toResponse(userId, trip)),
+          // Every trip in the list is one the user is on
+          myRole: trip.ownerId === userId ? 'owner' : 'collaborator',
+          // The owner isn't a trip_members row
+          memberCount: trip._count.members + 1,
+          bucketCount: trip._count.bucketItems,
+        })),
+      ),
+      nextCursor: page.nextCursor,
+    };
+  }
+
+  // The trips with posts at a place, for its location page (MAP-2), newest
+  // start date first. `tripWhere` is the map's filter (map/map-filter.ts),
+  // and `list` names the place and the filter, so a cursor can't be reused
+  // with different filters.
+  async listForLocation(
+    viewerId: string,
+    locationId: string,
+    tripWhere: Prisma.TripWhereInput,
+    list: string,
+    query: PaginationQueryDto,
+  ): Promise<PaginatedResponse<TripResponse>> {
+    const limit = pageLimit(query);
+    const trips = await this.prisma.trip.findMany({
+      where: {
+        AND: [
+          tripWhere,
+          { posts: { some: { locationId } } },
+          USER_TRIPS.after(USER_TRIPS.decode(query.cursor, list)),
+        ],
+      },
+      orderBy: USER_TRIPS.orderBy,
+      include: tripInclude(viewerId),
+      take: limit + 1,
+    });
+
+    const page = buildPage(trips, limit, (trip) =>
+      USER_TRIPS.cursor(list, trip),
+    );
+    return {
+      items: await Promise.all(
+        page.items.map((trip) => this.toResponse(viewerId, trip)),
+      ),
       nextCursor: page.nextCursor,
     };
   }
@@ -351,7 +455,7 @@ export class TripsService {
     );
     return {
       items: await Promise.all(
-        page.items.map((save) => this.toResponse(save.trip)),
+        page.items.map((save) => this.toResponse(userId, save.trip)),
       ),
       nextCursor: page.nextCursor,
     };
@@ -369,10 +473,16 @@ export class TripsService {
       include: tripInclude(ownerId),
     });
 
-    return { items: await Promise.all(trips.map((t) => this.toResponse(t))) };
+    return {
+      items: await Promise.all(trips.map((t) => this.toResponse(ownerId, t))),
+    };
   }
 
-  private async toResponse(trip: TripWithDetails): Promise<TripResponse> {
+  // `viewerId` must be the id tripInclude was called with
+  private async toResponse(
+    viewerId: string,
+    trip: TripWithDetails,
+  ): Promise<TripResponse> {
     const coverKey = trip.posts[0]?.media[0]?.s3Key;
 
     return {
@@ -389,6 +499,7 @@ export class TripsService {
       coverImageUrl: coverKey ? await this.storage.getReadUrl(coverKey) : null,
       saveCount: trip._count.saves,
       savedByMe: trip.saves.length > 0,
+      myRole: roleOnTrip(viewerId, trip),
       createdAt: trip.createdAt.toISOString(),
       updatedAt: trip.updatedAt.toISOString(),
     };

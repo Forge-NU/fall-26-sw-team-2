@@ -28,6 +28,11 @@ function rating(query: SearchQueryDto): Prisma.Sql {
     ? Prisma.sql`TRUE`
     : Prisma.sql`l.rating_count > 0 AND l.rating_sum >= ${query.minRating}::numeric * l.rating_count`;
 }
+function category(query: SearchQueryDto): Prisma.Sql {
+  return query.category === undefined
+    ? Prisma.sql`TRUE`
+    : Prisma.sql`l.category = ${query.category}::location_category`;
+}
 function dateRange(query: SearchQueryDto, type: SearchType) {
   const start =
     type === 'trips' ? Prisma.sql`t.start_date` : Prisma.sql`p.visited_on`;
@@ -65,7 +70,7 @@ export function buildSearchSql(
       query.q,
     );
     source = Prisma.sql`SELECT l.id::text AS id, ${match.score} AS score, l.created_at AS newest FROM locations l
-      WHERE l.provider <> 'custom' AND ${match.where} AND ${distance(query)} AND ${rating(query)}
+      WHERE l.provider <> 'custom' AND ${match.where} AND ${distance(query)} AND ${rating(query)} AND ${category(query)}
       AND EXISTS (SELECT 1 FROM posts p JOIN trips t ON t.id = p.trip_id WHERE p.location_id = l.id AND ${published})`;
   } else if (type === 'trips') {
     const match = matching(

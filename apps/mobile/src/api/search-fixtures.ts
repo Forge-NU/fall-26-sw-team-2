@@ -13,6 +13,7 @@ export function createSearchFixtures(): SearchPreview {
     latitude: 38.707 + (i % 6) * 0.035, longitude: -9.136 + (i % 4) * 0.03,
     provider: 'mapbox' as const, providerPlaceId: `mock-mapbox-${i}`, address: null,
     city: 'Lisbon', region: 'Lisbon', countryCode: 'PT', postCount: 1,
+    category: (['sightseeing', 'food', 'activities'] as const)[i % 3],
     rating: i % 5 === 0 ? null : { average: [3, 3.5, 4, 4.5, 5][i % 5], count: 1 },
   }));
   const trips = people.map((owner, i) => {
@@ -32,11 +33,11 @@ export function createSearchFixtures(): SearchPreview {
     location: {
       id: places[i].id, provider: 'mapbox' as const, providerPlaceId: `mock-mapbox-${i}`,
       name: places[i].name, address: null, latitude: places[i].latitude, longitude: places[i].longitude,
-      rating: places[i].rating,
+      rating: places[i].rating, category: places[i].category,
       city: 'Lisbon', region: 'Lisbon', countryCode: 'PT',
     },
     rating: null, customLocationName: null, media: [],
-    likeCount: 0, saveCount: 0, commentCount: 0, likedByMe: false, savedByMe: false,
+    likeCount: 0, saveCount: 0, commentCount: 0, likedByMe: false, savedByMe: false, canInteract: true,
     createdAt: trip.createdAt, updatedAt: trip.updatedAt,
   }));
   return { people, places, trips, posts };

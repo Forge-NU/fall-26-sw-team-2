@@ -80,6 +80,7 @@ export function mockLocation(name: string, city: string, latitude: number, longi
     city,
     region: null,
     countryCode: 'PT',
+    category: null,
     rating: null,
   };
 }
@@ -115,6 +116,7 @@ function mockPost(
     commentCount: 0,
     likedByMe: false,
     savedByMe: false,
+    canInteract: true,
     createdAt: now,
     updatedAt: now,
   };
@@ -496,6 +498,7 @@ export async function mockCreatePost(body: CreatePostRequest): Promise<PostRespo
     commentCount: 0,
     likedByMe: false,
     savedByMe: false,
+    canInteract: true,
     createdAt: now,
     updatedAt: now,
   };
@@ -694,6 +697,7 @@ export async function mockResolveLocation(body: ResolveLocationRequest): Promise
       city: null,
       region: null,
       countryCode: null,
+      category: body.category ?? null,
       rating: null,
     };
     resolvedLocations.set(pin.id, pin);
@@ -712,6 +716,7 @@ export async function mockResolveLocation(body: ResolveLocationRequest): Promise
     city: body.city ?? null,
     region: body.region ?? null,
     countryCode: body.countryCode?.toUpperCase() ?? null,
+    category: body.category ?? null,
     rating: null,
   };
   resolvedLocations.set(location.id, location);

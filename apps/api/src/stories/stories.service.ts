@@ -19,7 +19,12 @@ import { toUserSummary, userSummarySelect } from '../common/user-summary';
 import { formatDateOnly, parseDateOnly } from '../common/dates';
 import { toLocation } from '../locations/locations.service';
 import { assertCanAttachLocation } from '../locations/custom-locations';
-import { canViewTrip, isActiveTrip, resolveToday } from '../trips/trip-rules';
+import {
+  canViewTrip,
+  isActiveTrip,
+  resolveToday,
+  viewerMembership,
+} from '../trips/trip-rules';
 import { lockTripForShare } from '../trips/trip-locks';
 import { CreateStoryDto } from './dto/create-story.dto';
 import type {
@@ -29,14 +34,25 @@ import type {
   TripStoriesResponse,
 } from 'shared-types';
 
-const storyInclude = {
-  owner: { select: userSummarySelect },
-  location: true,
-  trip: { select: { id: true, title: true, ownerId: true, status: true } },
-} satisfies Prisma.StoryInclude;
+// `viewerId` is who's reading, to tell whether they can open the story's trip
+function storyInclude(viewerId: string) {
+  return {
+    owner: { select: userSummarySelect },
+    location: true,
+    trip: {
+      select: {
+        id: true,
+        title: true,
+        ownerId: true,
+        status: true,
+        members: viewerMembership(viewerId),
+      },
+    },
+  } satisfies Prisma.StoryInclude;
+}
 
 type StoryWithDetails = Prisma.StoryGetPayload<{
-  include: typeof storyInclude;
+  include: ReturnType<typeof storyInclude>;
 }>;
 
 // Oldest first, the order a viewer taps through them
@@ -98,7 +114,10 @@ export class StoriesService {
           // Locked so the trip can't be published or deleted, or its dates
           // changed, between the active check and the insert
           await lockTripForShare(tx, tripId);
-          const trip = await tx.trip.findUnique({ where: { id: tripId } });
+          const trip = await tx.trip.findUnique({
+            where: { id: tripId },
+            include: { members: viewerMembership(userId) },
+          });
           if (!trip || !canViewTrip(userId, trip)) {
             throw new NotFoundException('Trip not found');
           }
@@ -141,7 +160,7 @@ export class StoriesService {
             customLocationName: dto.customLocationName ?? null,
             keepOnTrip: dto.keepOnTrip ?? false,
           },
-          include: storyInclude,
+          include: storyInclude(userId),
         });
       }),
     );
@@ -216,7 +235,7 @@ export class StoriesService {
         ownerId: { in: pageOwners.map((o) => o.owner_id) },
         expiresAt: { gt: pageOwners[0].now },
       },
-      include: storyInclude,
+      include: storyInclude(viewerId),
       orderBy: STORY_ORDER,
     });
 
@@ -252,7 +271,11 @@ export class StoriesService {
   ): Promise<TripStoriesResponse> {
     const trip = await this.prisma.trip.findUnique({
       where: { id: tripId },
-      select: { ownerId: true, status: true },
+      select: {
+        ownerId: true,
+        status: true,
+        members: viewerMembership(viewerId),
+      },
     });
     if (!trip || !canViewTrip(viewerId, trip)) {
       throw new NotFoundException('Trip not found');
@@ -266,7 +289,7 @@ export class StoriesService {
         keepOnTrip: true,
         ...TRIP_STORIES.after(TRIP_STORIES.decode(query.cursor, list)),
       },
-      include: storyInclude,
+      include: storyInclude(viewerId),
       orderBy: TRIP_STORIES.orderBy,
       take: limit + 1,
     });

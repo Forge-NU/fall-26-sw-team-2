@@ -166,6 +166,7 @@ const mockPosts: PostResponse[] = [
   commentCount: i === 0 ? 4 : 0,
   likedByMe: false,
   savedByMe: true,
+  canInteract: true,
   createdAt: `2026-09-1${i}T18:00:00.000Z`,
   updatedAt: `2026-09-1${i}T18:00:00.000Z`,
 }));

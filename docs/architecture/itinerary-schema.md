@@ -359,6 +359,7 @@ These are in `shared-types`: trips and posts in `content.ts`, `LocationResponse`
   "commentCount": 4,
   "likedByMe": true,
   "savedByMe": false,
+  "canInteract": true,
   "createdAt": "2026-09-12T18:40:00.000Z",
   "updatedAt": "2026-09-12T18:40:00.000Z"
 }
@@ -370,6 +371,7 @@ These are in `shared-types`: trips and posts in `content.ts`, `LocationResponse`
 - `media` is in carousel order.
 - Media URLs are presigned S3 GET URLs that expire after an hour. Locally, with no `S3_BUCKET_NAME` set, they point at `https://media.invalid/<key>`, which never loads.
 - `likeCount`, `saveCount`, `likedByMe` and `savedByMe` come from #49 ([`likes-and-saves.md`](likes-and-saves.md)). The flags are for the user making the request. `commentCount` (every comment, replies included) comes from #50 ([`comments.md`](comments.md)).
+- `canInteract` is whether the user making the request can like, comment on and save the post. It's `false` for a collaborator on a draft, since those open once the trip is published, so the app can hide the buttons.
 
 ### Trips
 
