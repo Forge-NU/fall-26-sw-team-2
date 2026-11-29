@@ -19,7 +19,6 @@ import { TRIP_POSTS, TripsService } from '../trips/trips.service';
 import {
   canViewTrip,
   isPublishedOrOwnTrip,
-  publishedOrOwnTripWhere,
   viewerMembership,
   visibleTripWhere,
 } from '../trips/trip-rules';
@@ -31,10 +30,13 @@ import { CreatePostDto } from './dto/create-post.dto';
 import { MediaItemDto } from './dto/media-item.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
 import type {
+  FeedWheelPost,
   PaginatedResponse,
   PostResponse,
-  UserSummary,
 } from 'shared-types';
+
+// The most posts in a feed card's wheel (#26 FEED-1, redesign)
+export const WHEEL_POSTS = 5;
 
 // `viewerId` is who's reading, for likedByMe, savedByMe and whether they're
 // on the trip. Each of those relations has at most one row for them (it's the
@@ -396,75 +398,89 @@ export class PostsService {
     };
   }
 
-  // The posts a feed card needs for several trips, in trip order and keyed by
-  // trip id (#26 FEED-1; adapted from #59's listForTrips). Not every post: a
-  // card shows one preview per day (mobile TripCard), titled by the day's
-  // first post with a location and covered by the day's first image. So for
-  // each day this keeps the first post with a location and the first with an
-  // image, often the same post. The trip page pages through every post. If
-  // TripCard's previews change, change this to match.
-  //
-  // What's bounded is the response: the posts built (media URLs signed) and
-  // sent grow with a card's days, not its posts. The first query still reads
-  // a small row for every post of the page's trips, which is fine at MVP
-  // sizes. If trips grow to thousands of posts, pick the posts in SQL instead
-  // (DISTINCT ON trip and day).
-  //
-  // Posts in trips the viewer can't see are left out, and a trip with no
-  // visible posts isn't a key. Two queries for any number of trips.
-  async listCardPostsForTrips(
+  // The posts in each feed card's wheel (#26 FEED-1, redesign; the idea of
+  // loading every card's posts at once is from #59's listForTrips): the
+  // trip's first WHEEL_POSTS posts with a photo, in trip order, each with its
+  // first photo and place name. Keyed by trip id; a trip with no photo posts
+  // isn't a key. One query for any number of trips. Posts in someone else's
+  // draft are left out, like the feed's trips (findManyForViewer), even one
+  // the viewer collaborates on.
+  async listWheelPostsForTrips(
     viewerId: string,
     tripIds: readonly string[],
-  ): Promise<Map<string, PostResponse[]>> {
-    const byTrip = new Map<string, PostResponse[]>();
+  ): Promise<Map<string, FeedWheelPost[]>> {
+    const byTrip = new Map<string, FeedWheelPost[]>();
     if (tripIds.length === 0) return byTrip;
 
-    // Just enough of every post to pick the ones the previews use
-    const candidates = await this.prisma.post.findMany({
-      where: {
-        tripId: { in: [...tripIds] },
-        // Like the feed's trips (findManyForViewer): never someone else's
-        // draft, even one the viewer collaborates on
-        trip: publishedOrOwnTripWhere(viewerId),
-      },
-      orderBy: TRIP_POSTS.orderBy,
-      select: {
-        id: true,
-        tripId: true,
-        visitedOn: true,
-        locationId: true,
-        customLocationName: true,
-        media: { where: { mediaType: 'image' }, take: 1, select: { id: true } },
-      },
-    });
-    const ids = pickCardPosts(candidates);
-    if (ids.length === 0) return byTrip;
+    const rows = await this.prisma.$queryRaw<
+      {
+        id: string;
+        trip_id: string;
+        visited_on: Date;
+        place_name: string | null;
+        s3_key: string;
+      }[]
+    >`
+      SELECT id, trip_id, visited_on, place_name, s3_key
+      FROM (
+        SELECT
+          p.id, p.trip_id, p.visited_on,
+          COALESCE(l.name, p.custom_location_name) AS place_name,
+          photo.s3_key,
+          row_number() OVER (
+            PARTITION BY p.trip_id ORDER BY p.visited_on, p.created_at, p.id
+          ) AS n
+        FROM posts p
+        JOIN trips t ON t.id = p.trip_id
+        JOIN LATERAL (
+          SELECT s3_key FROM post_media
+          WHERE post_id = p.id AND media_type = 'image'
+          ORDER BY position
+          LIMIT 1
+        ) photo ON true
+        LEFT JOIN locations l ON l.id = p.location_id
+        WHERE p.trip_id = ANY(${[...tripIds]}::uuid[])
+          AND (t.status = 'published' OR t.owner_id = ${viewerId})
+      ) ranked
+      WHERE n <= ${WHEEL_POSTS}
+      ORDER BY trip_id, n
+    `;
 
-    const posts = await this.prisma.post.findMany({
-      where: { id: { in: ids } },
-      orderBy: TRIP_POSTS.orderBy,
-      include: postInclude(viewerId),
-    });
-    // A trip's posts all have its owner as author: sign each avatar once
-    const authors = new Map<string, Promise<UserSummary>>();
-    const authorOf = (post: PostWithDetails) => {
-      let author = authors.get(post.trip.ownerId);
-      if (!author) {
-        author = toUserSummary(post.trip.owner, this.storage);
-        authors.set(post.trip.ownerId, author);
-      }
-      return author;
-    };
-    const items = await Promise.all(
-      posts.map(async (p) => this.toResponse(viewerId, p, await authorOf(p))),
+    const posts = await Promise.all(
+      rows.map(async (row) => ({
+        tripId: row.trip_id,
+        post: {
+          id: row.id,
+          photoUrl: await this.storage.getReadUrl(row.s3_key),
+          placeName: row.place_name,
+          visitedOn: formatDateOnly(row.visited_on),
+        },
+      })),
     );
-
-    for (const post of items) {
-      const list = byTrip.get(post.tripId);
+    for (const { tripId, post } of posts) {
+      const list = byTrip.get(tripId);
       if (list) list.push(post);
-      else byTrip.set(post.tripId, [post]);
+      else byTrip.set(tripId, [post]);
     }
     return byTrip;
+  }
+
+  // Every like on each trip's posts, summed per trip, for the feed card's
+  // heart (#26 FEED-1, redesign). Trips with no likes aren't keys.
+  async countLikesForTrips(
+    tripIds: readonly string[],
+  ): Promise<Map<string, number>> {
+    if (tripIds.length === 0) return new Map();
+    const rows = await this.prisma.$queryRaw<
+      { trip_id: string; likes: number }[]
+    >`
+      SELECT p.trip_id, count(*)::int AS likes
+      FROM post_likes pl
+      JOIN posts p ON p.id = pl.post_id
+      WHERE p.trip_id = ANY(${[...tripIds]}::uuid[])
+      GROUP BY p.trip_id
+    `;
+    return new Map(rows.map((row) => [row.trip_id, row.likes]));
   }
 
   // A user's posts for the Posts tab on their profile, newest first. Same
@@ -673,17 +689,14 @@ export class PostsService {
     }
   }
 
-  // `author` is the post's author already built, for callers that build many
-  // posts by the same owner
   private async toResponse(
     viewerId: string,
     post: PostWithDetails,
-    author?: UserSummary,
   ): Promise<PostResponse> {
     return {
       id: post.id,
       tripId: post.tripId,
-      author: author ?? (await toUserSummary(post.trip.owner, this.storage)),
+      author: await toUserSummary(post.trip.owner, this.storage),
       caption: post.caption,
       visitedOn: formatDateOnly(post.visitedOn),
       location: post.location ? toLocation(post.location) : null,
@@ -709,47 +722,6 @@ export class PostsService {
       updatedAt: post.updatedAt.toISOString(),
     };
   }
-}
-
-type CardPostCandidate = {
-  id: string;
-  tripId: string;
-  visitedOn: Date;
-  locationId: string | null;
-  customLocationName: string | null;
-  media: { id: string }[]; // at most one image
-};
-
-// The ids of the posts a feed card's day previews use (see
-// listCardPostsForTrips). `posts` must be in trip order, so "first" means
-// first in the day. A day with no location or image anywhere (only videos
-// without a place, say) keeps its first post, so the day still has a preview.
-// Exported for tests.
-export function pickCardPosts(posts: readonly CardPostCandidate[]): string[] {
-  const picked = new Set<string>();
-  // Keyed by trip and day
-  const firstOfDay = new Map<string, string>();
-  const located = new Set<string>();
-  const covered = new Set<string>();
-  for (const post of posts) {
-    const day = `${post.tripId}:${formatDateOnly(post.visitedOn)}`;
-    if (!firstOfDay.has(day)) firstOfDay.set(day, post.id);
-    if (
-      !located.has(day) &&
-      (post.locationId !== null || post.customLocationName !== null)
-    ) {
-      located.add(day);
-      picked.add(post.id);
-    }
-    if (!covered.has(day) && post.media.length > 0) {
-      covered.add(day);
-      picked.add(post.id);
-    }
-  }
-  for (const [day, id] of firstOfDay) {
-    if (!located.has(day) && !covered.has(day)) picked.add(id);
-  }
-  return [...picked];
 }
 
 function assertWithinTrip(

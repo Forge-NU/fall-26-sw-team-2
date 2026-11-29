@@ -3,7 +3,7 @@ import { randomUUID } from 'crypto';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import type { FeedResponse } from 'shared-types';
-import { Trip, User } from '../src/generated/prisma/client';
+import { Post, Trip, User } from '../src/generated/prisma/client';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, createTestUser } from './utils/test-app';
 
@@ -140,9 +140,11 @@ describe('Feed (e2e)', () => {
     expect(ids).not.toContain(draft.id);
     expect(ids).not.toContain(strangers.id);
     expect(ids).not.toContain(joined.id);
-    const captions = page.items.flatMap((i) => i.posts.map((p) => p.caption));
-    expect(captions).not.toContain('draft-post');
-    expect(captions).not.toContain('stranger-post');
+    const photos = page.items.flatMap((i) =>
+      i.wheelPosts.map((p) => p.photoUrl),
+    );
+    expect(photos).not.toContain(mediaUrl('draft-post'));
+    expect(photos).not.toContain(mediaUrl('stranger-post'));
   });
 
   it('includes everything a trip card needs in one response', async () => {
@@ -154,43 +156,86 @@ describe('Feed (e2e)', () => {
       postCount: 2,
       owner: { id: friend.id },
       coverImageUrl: mediaUrl('older-day1'),
-    });
-    // One post a day here (each has the day's place and image), in trip
-    // order, with media, location and counts
-    expect(card.posts.map((p) => p.caption)).toEqual([
-      'older-day1',
-      'older-day3',
-    ]);
-    expect(card.posts[0]).toMatchObject({
-      author: { id: friend.id },
-      customLocationName: 'Somewhere',
-      media: [{ url: mediaUrl('older-day1') }],
-      likeCount: 0,
       saveCount: 0,
-      commentCount: 0,
-      likedByMe: false,
       savedByMe: false,
     });
+    expect(card.likeCount).toBe(0);
+    // In trip order, though they were added out of order
+    const posts = await prisma.post.findMany({
+      where: { tripId: older.id },
+      orderBy: { visitedOn: 'asc' },
+    });
+    expect(card.wheelPosts).toEqual([
+      {
+        id: posts[0].id,
+        photoUrl: mediaUrl('older-day1'),
+        placeName: 'Somewhere',
+        visitedOn: '2026-09-12',
+      },
+      {
+        id: posts[1].id,
+        photoUrl: mediaUrl('older-day3'),
+        placeName: 'Somewhere',
+        visitedOn: '2026-09-14',
+      },
+    ]);
   });
 
-  it("sends only the posts the card's day previews use, not every post", async () => {
-    // More posts on day 1, after the one that already has its place and image
-    const extra = await Promise.all([
-      createPost(older.id, '2026-09-12', 'older-day1-b'),
-      createPost(older.id, '2026-09-12', 'older-day1-c'),
-    ]);
+  it("sums every like on the trip's posts into the card's likeCount", async () => {
+    const [first, second] = await prisma.post.findMany({
+      where: { tripId: older.id },
+      orderBy: { visitedOn: 'asc' },
+    });
+    await prisma.postLike.createMany({
+      data: [
+        { postId: first.id, userId: viewer.id },
+        { postId: first.id, userId: stranger.id },
+        { postId: second.id, userId: viewer.id },
+      ],
+    });
     try {
       const page = await feed(viewer);
-      const card = page.items.find((i) => i.trip.id === older.id)!;
-      expect(card.posts.map((p) => p.caption)).toEqual([
-        'older-day1',
-        'older-day3',
+      const card = (id: string) => page.items.find((i) => i.trip.id === id)!;
+      expect(card(older.id).likeCount).toBe(3);
+      expect(card(newer.id).likeCount).toBe(0);
+    } finally {
+      await prisma.postLike.deleteMany({
+        where: { postId: { in: [first.id, second.id] } },
+      });
+    }
+  });
+
+  it('caps the wheel at 5 posts with photos, skipping posts without one', async () => {
+    const noPhoto = await prisma.post.create({
+      data: {
+        tripId: newer.id,
+        visitedOn: new Date('2026-09-12'),
+        customLocationName: 'No photo',
+      },
+    });
+    const extra: Post[] = [];
+    for (let day = 13; day <= 16; day++) {
+      for (const n of ['a', 'b']) {
+        extra.push(
+          await createPost(newer.id, `2026-09-${day}`, `newer-${day}${n}`),
+        );
+      }
+    }
+    try {
+      const page = await feed(viewer);
+      const card = page.items.find((i) => i.trip.id === newer.id)!;
+      expect(card.wheelPosts.map((p) => p.photoUrl)).toEqual([
+        mediaUrl('newer-day2'),
+        mediaUrl('newer-13a'),
+        mediaUrl('newer-13b'),
+        mediaUrl('newer-14a'),
+        mediaUrl('newer-14b'),
       ]);
       // The card still shows the real total
-      expect(card.trip.postCount).toBe(4);
+      expect(card.trip.postCount).toBe(10);
     } finally {
       await prisma.post.deleteMany({
-        where: { id: { in: extra.map((p) => p.id) } },
+        where: { id: { in: [noPhoto.id, ...extra.map((p) => p.id)] } },
       });
     }
   });
@@ -235,10 +280,10 @@ describe('Feed (e2e)', () => {
       const page = await feed(viewer);
       expect(titles(page)).toEqual(['newer', 'older']);
       const card = page.items.find((i) => i.trip.id === older.id)!;
-      expect(card.posts.map((p) => p.caption)).toEqual([
-        'older-day1',
-        'older-day3',
-        'older-late',
+      expect(card.wheelPosts.map((p) => p.photoUrl)).toEqual([
+        mediaUrl('older-day1'),
+        mediaUrl('older-day3'),
+        mediaUrl('older-late'),
       ]);
     } finally {
       await prisma.post.delete({ where: { id: added.id } });

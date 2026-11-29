@@ -7,7 +7,7 @@ import { FeedQueryDto } from './dto/feed-query.dto';
 
 // The home feed (#26 FEED-1): the ranking picks the trips, this builds the
 // cards. A page takes four queries however many cards it has: the ranking,
-// the trips, and two for the posts the cards' day previews use.
+// the trips, the wheel posts and the like totals.
 @Injectable()
 export class FeedService {
   constructor(
@@ -21,9 +21,10 @@ export class FeedService {
     if (query.type === 'local') return { items: [], nextCursor: null };
 
     const { tripIds, nextCursor } = await this.ranking.rank(viewerId, query);
-    const [trips, postsByTrip] = await Promise.all([
+    const [trips, wheelPosts, likes] = await Promise.all([
       this.trips.findManyForViewer(viewerId, tripIds),
-      this.posts.listCardPostsForTrips(viewerId, tripIds),
+      this.posts.listWheelPostsForTrips(viewerId, tripIds),
+      this.posts.countLikesForTrips(tripIds),
     ]);
 
     // In the ranking's order. A trip deleted since ranking isn't in `trips`,
@@ -33,7 +34,12 @@ export class FeedService {
     const items: FeedItem[] = [];
     for (const id of tripIds) {
       const trip = trips.get(id);
-      if (trip) items.push({ trip, posts: postsByTrip.get(id) ?? [] });
+      if (!trip) continue;
+      items.push({
+        trip,
+        likeCount: likes.get(id) ?? 0,
+        wheelPosts: wheelPosts.get(id) ?? [],
+      });
     }
     return { items, nextCursor };
   }

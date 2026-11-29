@@ -1,25 +1,40 @@
 import type { PaginatedResponse } from "./index.js";
-import type { PostResponse, TripResponse } from "./content.js";
+import type { TripResponse } from "./content.js";
 
 // Home feed (#26 FEED-1). See docs/architecture/feed.md.
 
 /**
- * The feed tabs GET /api/feed accepts. `friends` is the MVP feed; `local` is
+ * The feed types GET /api/feed accepts. `friends` is the MVP feed; `local` is
  * post-MVP and returns an empty page for now. FYP has its own endpoint (#118).
  */
 export type FeedType = "friends" | "local";
 
-/** One trip card in the feed */
+/** One post in a feed card's wheel */
+export type FeedWheelPost = {
+  id: string;
+  /** The post's first photo */
+  photoUrl: string;
+  /** The post's place (a Mapbox place, dropped pin or custom name), or null */
+  placeName: string | null;
+  visitedOn: string; // YYYY-MM-DD
+};
+
+/** One trip card in the feed: everything the card shows, so it needs no other request */
 export type FeedItem = {
-  trip: TripResponse;
   /**
-   * Only the posts the card's day previews use, in trip order: for each day,
-   * the first post with a location and the first with an image (often the
-   * same post), or the day's first post if it has neither. Not every post:
-   * `trip.postCount` is the real total, and GET /api/trips/:id/posts pages
-   * through them all. See "Which posts a card gets" in docs/architecture/feed.md.
+   * The trip, with saveCount and savedByMe for the save button. Its
+   * coverImageUrl is the big photo: the trip's cover, else its first post's
+   * first photo.
    */
-  posts: PostResponse[];
+  trip: TripResponse;
+  /** Every like on the trip's posts, summed. The card's heart; not tappable. */
+  likeCount: number;
+  /**
+   * The wheel: the trip's first 5 posts that have a photo, in trip order. Not
+   * every post: `trip.postCount` is the real total, and the trip page pages
+   * through them all.
+   */
+  wheelPosts: FeedWheelPost[];
 };
 
 /** GET /api/feed?type=friends&cursor=&limit= */

@@ -30,26 +30,33 @@ Response types are in `shared-types` (`apps/shared-types/src/feed.ts`):
 ```typescript
 type FeedType = 'friends' | 'local';
 
+type FeedWheelPost = {
+  id: string;
+  photoUrl: string;          // the post's first photo
+  placeName: string | null;  // Mapbox place, dropped pin or custom name
+  visitedOn: string;         // YYYY-MM-DD
+};
+
 type FeedItem = {
-  trip: TripResponse;     // the same shape as GET /api/trips/:id
-  posts: PostResponse[];  // the posts the card's day previews use, in trip order (see below)
+  trip: TripResponse;         // the same shape as GET /api/trips/:id
+  likeCount: number;          // every like on the trip's posts, summed
+  wheelPosts: FeedWheelPost[]; // the trip's first 5 posts with a photo, in trip order
 };
 
 type FeedResponse = PaginatedResponse<FeedItem>;
 ```
 
-`trip` and `posts` are the same shapes the trip and post endpoints return, with media URLs, locations, like, save and comment counts, and `likedByMe` and `savedByMe` for the viewer. `TripCard` takes them as its `trip` and `posts` props.
+Each field maps to a part of the trip card in the redesign ([FEED-01a](https://www.figma.com/design/lhTYsgTRqh6Rhh2kBBCdvZ?node-id=47-1320)):
 
-### Which posts a card gets
+| Card | Field |
+|---|---|
+| Author, "· 1h" | `trip.owner`, `trip.publishedAt` |
+| Big photo, title, "Kyoto · Apr 3 – 9" | `trip.coverImageUrl` (the trip's cover, else its first post's first photo), `trip.title`, `trip.destination`, `trip.startDate`, `trip.endDate` |
+| The wheel, and the middle post's place under it | `wheelPosts` |
+| Heart (not tappable) | `likeCount` |
+| Save | `trip.saveCount`, `trip.savedByMe` |
 
-Not every post. The card shows one preview per day, titled by the day's first post with a location and covered by the day's first image. So for each day the feed sends:
-
-- the day's first post with a location (a Mapbox place, a dropped pin or a custom name), and
-- the day's first post with an image.
-
-These are often the same post, so a card has at most two posts a day, however many the trip has. A day with no location or image in any post (only videos without a place, say) gets its first post, so the day still has a preview. `trip.postCount` is still the trip's real total. The trip page reads every post from `GET /api/trips/:id/posts`, which has its own pagination.
-
-The selection matches what `TripCard` reads today (`apps/mobile/src/components/content/trip-card.tsx`). If the card's previews change, change `pickCardPosts` in `posts.service.ts` to match.
+The wheel isn't every post: it's capped at 5, and posts without a photo (only videos) are skipped. `trip.postCount` is the trip's real total, and the trip page reads every post from `GET /api/trips/:id/posts`, which has its own pagination.
 
 A user who follows nobody, or whose follows haven't published anything, gets an empty page, not an error.
 
@@ -79,7 +86,8 @@ A page takes four queries, however many cards it has:
 
 1. The ranking: one page of trip ids.
 2. The trips: `TripsService.findManyForViewer`. A trip deleted between the two queries isn't returned, so it's dropped instead of failing the page. It only checks that the viewer can see the trip, not that they follow its owner. Keeping the Friends feed to follows is the ranking's job.
-3. and 4. The posts: `PostsService.listCardPostsForTrips` (adapted from #59's `listForTrips`). One light query reads every post's id, date and whether it has a location or an image, `pickCardPosts` chooses the ones above, and a second query loads just those in full. Each owner's avatar is signed once per page, not once per post.
+3. The wheel posts: `PostsService.listWheelPostsForTrips` (the idea of loading every card's posts at once is from #59's `listForTrips`). One SQL query numbers each trip's posts that have a photo in trip order (`row_number()` over the trip) and keeps the first 5, with each post's first photo and place name. Only the posts sent are signed, so a 300-post trip costs the same as a 5-post one.
+4. The likes: `PostsService.countLikesForTrips`, one grouped count per trip.
 
 ### Swapping the ranking
 
@@ -106,5 +114,4 @@ Maya's Porto draft and Alex's Sintra draft are in no one's feed, and nobody foll
 ## Tests
 
 - `apps/api/src/feed/feed.service.spec.ts`: `local` returns an empty page, cards come back in the ranking's order with any ranking, and trips that can't be loaded are dropped.
-- `apps/api/src/posts/pick-card-posts.spec.ts`: which posts a card gets, including a day with no location or image, and that a 300-post trip still sends one post a day.
-- `apps/api/test/feed.e2e-spec.ts`: an empty feed for a user who follows nobody; drafts, unfollowed users' trips and joined trips are excluded; the card's posts come in trip order, without the extra posts on a day; `postCount` stays the real total; publishing between page 1 and page 2 doesn't repeat or skip a trip; a post added after publishing doesn't move its trip; both feed types; bad types and cursors.
+- `apps/api/test/feed.e2e-spec.ts`: an empty feed for a user who follows nobody; drafts, unfollowed users' trips and joined trips are excluded; the wheel posts come in trip order with their photo and place; the wheel stops at 5 and skips posts without a photo, while `postCount` stays the real total; `likeCount` sums every like on the trip's posts; publishing between page 1 and page 2 doesn't repeat or skip a trip; a post added after publishing doesn't move its trip; both feed types; bad types and cursors.
