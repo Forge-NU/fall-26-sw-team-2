@@ -92,7 +92,7 @@ export function Input({
 
       {error && (
         <View accessibilityLiveRegion="polite" style={styles.messageRow}>
-          <Icon name="circle-alert" size={InputTokens.messageIconSize} color="red600" />
+          <Icon name="alert-circle" size={InputTokens.messageIconSize} color="red600" />
           <Text style={styles.error}>{error}</Text>
         </View>
       )}

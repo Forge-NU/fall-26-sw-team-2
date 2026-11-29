@@ -44,22 +44,24 @@ export function notificationParts(n: NotificationResponse): { name: string; verb
 }
 
 /**
- * Whether members can open a shared trip yet. Until #133 COLLAB-2, only the
- * owner can see a draft, and most shared trips are drafts while people plan
- * them, so an accepted invite would open "Trip not found". Set to true when
- * COLLAB-2 lets members see drafts.
+ * Whether members can open a shared trip. Most shared trips are drafts while
+ * people plan them, and only #133 COLLAB-2 let members see drafts, so before
+ * that an accepted invite would have opened "Trip not found".
  */
-export const MEMBERS_SEE_DRAFTS = false;
+export const MEMBERS_SEE_DRAFTS = true;
 
 /**
  * The trip a tap opens, or null when the row isn't tappable. You can only open
  * a trip you're on: someone joining yours, or an invite you accepted. A pending,
  * declined or cancelled invite's trip may be a draft you can't see, and so is an
  * accepted one until members can see drafts. "Joined" rows go to the owner,
- * who can always see their own trip.
+ * who can always see their own trip. Nothing opens once the API says you
+ * can't open the trip anymore (you left or were removed from a draft).
  */
 export function notificationTripId(n: NotificationResponse, membersSeeDrafts = MEMBERS_SEE_DRAFTS): string | null {
   if (!n.trip) return null;
+  // `=== false`, so an API from before canOpen still opens accepted invites
+  if (n.trip.canOpen === false) return null;
   if (n.type === 'trip_invite_accepted') return n.trip.id;
   return membersSeeDrafts && n.invite?.status === 'accepted' ? n.trip.id : null;
 }
@@ -73,7 +75,10 @@ export function loadedSinceOpen(openedAt: number, list: { dataUpdatedAt: number;
   return !list.isFetching && list.dataUpdatedAt >= openedAt;
 }
 
-/** Sets one invite's status in every loaded page, for the optimistic Accept / Decline. */
+/**
+ * Sets one invite's status in every loaded page, for the optimistic Accept /
+ * Decline. Accepting puts you on the trip, so it can open too.
+ */
 export function setInviteStatus(
   data: NotificationPages | undefined,
   inviteId: string,
@@ -86,7 +91,15 @@ export function setInviteStatus(
       page.items.some((n) => n.invite?.id === inviteId)
         ? {
             ...page,
-            items: page.items.map((n) => (n.invite?.id === inviteId ? { ...n, invite: { ...n.invite, status } } : n)),
+            items: page.items.map((n) =>
+              n.invite?.id === inviteId
+                ? {
+                    ...n,
+                    invite: { ...n.invite, status },
+                    trip: n.trip && status === 'accepted' ? { ...n.trip, canOpen: true } : n.trip,
+                  }
+                : n,
+            ),
           }
         : page,
     ),

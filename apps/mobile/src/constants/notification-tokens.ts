@@ -1,13 +1,18 @@
+import type { AvatarSize } from './avatar-tokens';
 import { Palette } from './palette';
 
-// NOTIF-2 (#137). There are no DES-1 frames for these yet (#130), so they
-// follow the app's existing sizes until the frames land.
+// The inbox and the header bell (NOTIF-01a to 03b, #169 REB-12)
 export const NotificationTokens = {
-  /** The bell's unread badge, including its ring */
+  /** The bell's unread badge, including its white ring. None at 0, the count to 9, then "9+" */
   badgeSize: 20,
   badgeRing: 2,
   badgeOffset: 4,
-  badgeBackground: Palette.coral,
+  badgeBackground: Palette.coral500, // action/primary
+  badgeRingColor: Palette.white,
+  /** Inbox rows */
+  avatarSize: 'small' as AvatarSize,
+  stateIconSize: 14,
   /** The dot on rows that were unread when the inbox opened */
   unreadDotSize: 8,
+  unreadDot: Palette.coral500,
 } as const;

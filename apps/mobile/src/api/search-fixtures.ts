@@ -21,9 +21,9 @@ export function createSearchFixtures(): SearchPreview {
     const createdAt = `2026-${month}-${String(i % 27 + 1).padStart(2, '0')}T12:00:00.000Z`;
     return {
       id: `search-trip-${i}`, owner, title: `${['A weekend in Lisbon', 'Lisbon food walk', 'Lisbon viewpoints'][i % 3]} ${i + 1}`,
-      destination: 'Lisbon, Portugal', description: 'Tram rides, tiled streets and sunset by the river.',
+      destination: 'Lisbon, Portugal', location: null,
       startDate: `2026-${month}-10`, endDate: `2026-${month}-14`, status: 'published' as const,
-      publishedAt: createdAt, postCount: 1, coverImageUrl: null, saveCount: 0, savedByMe: false,
+      publishedAt: createdAt, postCount: 1, coverImageUrl: null, coverMediaId: null, saveCount: 0, savedByMe: false,
       createdAt, updatedAt: createdAt,
     };
   });

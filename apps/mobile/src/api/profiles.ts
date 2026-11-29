@@ -13,7 +13,7 @@ import type {
 
 import { apiGet, apiRequest } from '@/api/client';
 import { mockDelay, mockError, mockPage, withMock } from '@/api/mock';
-import { me as mockMe } from '@/api/mock-backend';
+import { maya, me as mockMe, mockSetFollowing, mockUserTrips, priya } from '@/api/mock-backend';
 import { getMe } from '@/api/users';
 import { normalizeSearchText } from '@/utils/search-text';
 
@@ -89,6 +89,7 @@ export const followUser = withMock<[id: string], void>({
     if (id === MOCK_ME_ID) mockError(400, 'Cannot follow yourself', `${userPath(id)}/follow`);
     mockUser(id);
     mockFollows.add(followKey(MOCK_ME_ID, id));
+    mockSetFollowing(id, true);
   },
 });
 
@@ -99,6 +100,7 @@ export const unfollowUser = withMock<[id: string], void>({
     await mockDelay();
     mockUser(id);
     mockFollows.delete(followKey(MOCK_ME_ID, id));
+    mockSetFollowing(id, false);
   },
 });
 
@@ -120,8 +122,10 @@ export const listUserTrips = withMock<Parameters<ListFetcher<TripResponse>>, Pag
   real: (id, cursor, signal) => apiGet(`${userPath(id)}/trips`, { cursor, limit: 20 }, { signal }),
   mock: async (id, cursor) => {
     await mockDelay();
-    const owner = mockUser(id);
-    const trips = mockTrips(owner).filter((trip) => id === MOCK_ME_ID || trip.status === 'published');
+    // Your own trips are the ones trip create writes to, so a new trip shows
+    // in your grid and the post composer's picker (#152)
+    if (id === MOCK_ME_ID) return mockPage(mockUserTrips(id), cursor);
+    const trips = mockTrips(mockUser(id)).filter((trip) => trip.status === 'published');
     return mockPage(trips, cursor);
   },
 });
@@ -157,17 +161,24 @@ const mockUsers: UserSummary[] = [
     username: `${FIRST_NAMES[(i + 1) % FIRST_NAMES.length].toLowerCase()}_${i + 1}`,
     avatarUrl: null,
   })),
+  // The stories bar and Friends feed's people (mock-backend.ts), so their
+  // profiles open from a story or a feed card
+  maya,
+  priya,
 ];
 
 const followKey = (followerId: string, followingId: string) => `${followerId}>${followingId}`;
 
-// You follow the first 16 travelers, and every third one follows you back
-const mockFollows = new Set<string>(
-  mockUsers.slice(1).flatMap((user, i) => [
+// You follow the first 16 travelers, and every third one follows you back.
+// You follow Maya and Priya too, since their trips are in your Friends feed.
+const mockFollows = new Set<string>([
+  ...mockUsers.slice(1, 31).flatMap((user, i) => [
     ...(i < 16 ? [followKey(MOCK_ME_ID, user.id)] : []),
     ...(i % 3 === 0 ? [followKey(user.id, MOCK_ME_ID)] : []),
   ]),
-);
+  followKey(MOCK_ME_ID, maya.id),
+  followKey(MOCK_ME_ID, priya.id),
+]);
 
 function mockUser(id: string): UserSummary {
   return mockUsers.find((user) => user.id === id) ?? mockError(404, 'User not found', userPath(id));
@@ -269,7 +280,7 @@ function mockTrips(owner: UserSummary): TripResponse[] {
     owner,
     title: destination.split(',')[0],
     destination,
-    description: null,
+    location: null,
     startDate: `2026-0${6 - Math.min(i, 5)}-01`,
     endDate: `2026-0${6 - Math.min(i, 5)}-05`,
     // Your newest two trips are still drafts
@@ -278,6 +289,7 @@ function mockTrips(owner: UserSummary): TripResponse[] {
     // Matches the Posts tab, which builds this many per trip
     postCount: MOCK_POSTS_PER_TRIP,
     coverImageUrl: null,
+    coverMediaId: null,
     saveCount: 0,
     savedByMe: false,
     createdAt: MOCK_TIMESTAMP,

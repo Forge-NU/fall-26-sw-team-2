@@ -29,7 +29,14 @@ import { assertCanAttachLocation } from '../locations/custom-locations';
 import { CreatePostDto } from './dto/create-post.dto';
 import { MediaItemDto } from './dto/media-item.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
-import type { PaginatedResponse, PostResponse } from 'shared-types';
+import type {
+  FeedWheelPost,
+  PaginatedResponse,
+  PostResponse,
+} from 'shared-types';
+
+// The most posts in a feed card's wheel (#26 FEED-1, redesign)
+export const WHEEL_POSTS = 5;
 
 // `viewerId` is who's reading, for likedByMe, savedByMe and whether they're
 // on the trip. Each of those relations has at most one row for them (it's the
@@ -273,6 +280,9 @@ export class PostsService {
             countsTowardPlace(trip, nextRating));
 
         let removedKeys: string[] = [];
+        // The trip photo (#163) on this post, if it stays: its row is about to
+        // be recreated with a new id, which clears trips.cover_media_id
+        let keptCover: { tripId: string; s3Key: string } | null = null;
         if (media) {
           const newKeys = new Set(media.map((m) => m.s3Key));
           const current = await tx.postMedia.findMany({
@@ -282,6 +292,13 @@ export class PostsService {
           removedKeys = current
             .map((m) => m.s3Key)
             .filter((key) => !newKeys.has(key));
+          const cover = await tx.trip.findFirst({
+            where: { coverMedia: { postId: id } },
+            select: { id: true, coverMedia: { select: { s3Key: true } } },
+          });
+          if (cover?.coverMedia && newKeys.has(cover.coverMedia.s3Key)) {
+            keptCover = { tripId: cover.id, s3Key: cover.coverMedia.s3Key };
+          }
           await tx.postMedia.deleteMany({ where: { postId: id } });
         }
 
@@ -305,6 +322,20 @@ export class PostsService {
           },
           include: postInclude(userId),
         });
+
+        // Point the trip photo at the recreated row for the same photo
+        if (keptCover) {
+          const row = await tx.postMedia.findUnique({
+            where: { s3Key: keptCover.s3Key },
+            select: { id: true },
+          });
+          if (row) {
+            await tx.trip.update({
+              where: { id: keptCover.tripId },
+              data: { coverMediaId: row.id },
+            });
+          }
+        }
 
         if (!refreshPlaces) return { updated: edited, removedKeys };
         await refreshLocationRatings(tx, [current.location_id, nextLocationId]);
@@ -391,6 +422,91 @@ export class PostsService {
     };
   }
 
+  // The posts in each feed card's wheel (#26 FEED-1, redesign; the idea of
+  // loading every card's posts at once is from #59's listForTrips): the
+  // trip's first WHEEL_POSTS posts with a photo, in trip order, each with its
+  // first photo and place name. Keyed by trip id; a trip with no photo posts
+  // isn't a key. One query for any number of trips. Posts in someone else's
+  // draft are left out, like the feed's trips (findManyForViewer), even one
+  // the viewer collaborates on.
+  async listWheelPostsForTrips(
+    viewerId: string,
+    tripIds: readonly string[],
+  ): Promise<Map<string, FeedWheelPost[]>> {
+    const byTrip = new Map<string, FeedWheelPost[]>();
+    if (tripIds.length === 0) return byTrip;
+
+    const rows = await this.prisma.$queryRaw<
+      {
+        id: string;
+        trip_id: string;
+        visited_on: Date;
+        place_name: string | null;
+        s3_key: string;
+      }[]
+    >`
+      SELECT id, trip_id, visited_on, place_name, s3_key
+      FROM (
+        SELECT
+          p.id, p.trip_id, p.visited_on,
+          COALESCE(l.name, p.custom_location_name) AS place_name,
+          photo.s3_key,
+          row_number() OVER (
+            PARTITION BY p.trip_id ORDER BY p.visited_on, p.created_at, p.id
+          ) AS n
+        FROM posts p
+        JOIN trips t ON t.id = p.trip_id
+        JOIN LATERAL (
+          SELECT s3_key FROM post_media
+          WHERE post_id = p.id AND media_type = 'image'
+          ORDER BY position
+          LIMIT 1
+        ) photo ON true
+        LEFT JOIN locations l ON l.id = p.location_id
+        WHERE p.trip_id = ANY(${[...tripIds]}::uuid[])
+          AND (t.status = 'published' OR t.owner_id = ${viewerId})
+      ) ranked
+      WHERE n <= ${WHEEL_POSTS}
+      ORDER BY trip_id, n
+    `;
+
+    const posts = await Promise.all(
+      rows.map(async (row) => ({
+        tripId: row.trip_id,
+        post: {
+          id: row.id,
+          photoUrl: await this.storage.getReadUrl(row.s3_key),
+          placeName: row.place_name,
+          visitedOn: formatDateOnly(row.visited_on),
+        },
+      })),
+    );
+    for (const { tripId, post } of posts) {
+      const list = byTrip.get(tripId);
+      if (list) list.push(post);
+      else byTrip.set(tripId, [post]);
+    }
+    return byTrip;
+  }
+
+  // Every like on each trip's posts, summed per trip, for the feed card's
+  // heart (#26 FEED-1, redesign). Trips with no likes aren't keys.
+  async countLikesForTrips(
+    tripIds: readonly string[],
+  ): Promise<Map<string, number>> {
+    if (tripIds.length === 0) return new Map();
+    const rows = await this.prisma.$queryRaw<
+      { trip_id: string; likes: number }[]
+    >`
+      SELECT p.trip_id, count(*)::int AS likes
+      FROM post_likes pl
+      JOIN posts p ON p.id = pl.post_id
+      WHERE p.trip_id = ANY(${[...tripIds]}::uuid[])
+      GROUP BY p.trip_id
+    `;
+    return new Map(rows.map((row) => [row.trip_id, row.likes]));
+  }
+
   // A user's posts for the Posts tab on their profile, newest first. Same
   // visibility as their trips list: posts in the trips they own that the
   // viewer can see, so drafts only for the user and that draft's
@@ -462,6 +578,27 @@ export class PostsService {
       ),
       nextCursor: page.nextCursor,
     };
+  }
+
+  // A place's most-saved posts, for the place sheet's photos (MAP-3 #47).
+  // Not paginated: the sheet only shows the first few.
+  async topForLocation(
+    viewerId: string,
+    locationId: string,
+    tripWhere: Prisma.TripWhereInput,
+    limit: number,
+  ): Promise<PostResponse[]> {
+    const posts = await this.prisma.post.findMany({
+      where: { locationId, trip: tripWhere },
+      orderBy: [
+        { saves: { _count: 'desc' } },
+        { createdAt: 'desc' },
+        { id: 'desc' },
+      ],
+      include: postInclude(viewerId),
+      take: limit,
+    });
+    return Promise.all(posts.map((post) => this.toResponse(viewerId, post)));
   }
 
   // The posts in the Saved tab, most recently saved first. Only ever the

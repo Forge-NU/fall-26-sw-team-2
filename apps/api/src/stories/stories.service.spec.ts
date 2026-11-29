@@ -142,10 +142,11 @@ describe('StoriesService', () => {
       expect(story.storyDate).toBe('2026-10-13');
     });
 
-    it('links an active trip, locking it first', async () => {
-      await service.create(ownerId, createDto({ tripId, keepOnTrip: true }));
+    it('links an active trip, locking it first, and keeps the story on it', async () => {
+      await service.create(ownerId, createDto({ tripId }));
 
       expect(prisma.$queryRaw).toHaveBeenCalled();
+      // A story with a trip always stays on it (#162)
       expect(createdData()).toMatchObject({ tripId, keepOnTrip: true });
     });
 
@@ -221,12 +222,6 @@ describe('StoriesService', () => {
       await expect(
         service.create(ownerId, createDto({ tripId })),
       ).rejects.toThrow(NotFoundException);
-    });
-
-    it('rejects keepOnTrip without a trip', async () => {
-      await expect(
-        service.create(ownerId, createDto({ keepOnTrip: true })),
-      ).rejects.toThrow(BadRequestException);
     });
 
     describe('storyDate', () => {

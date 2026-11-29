@@ -2,8 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   charCount,
+  nextRange,
   toCreateTripRequest,
   toUpdateTripRequest,
+  tripRangeSummary,
+  tripRangeText,
+  tripTextFromPlace,
   validateTripForm,
 } from '../src/lib/trip-form.ts';
 import { formatDateRange, tripDayCount, tripDays } from '../src/utils/local-date.ts';
@@ -11,7 +15,7 @@ import { formatDateRange, tripDayCount, tripDays } from '../src/utils/local-date
 const valid = {
   title: 'Lisbon weekend',
   destination: 'Lisbon, Portugal',
-  description: '',
+  locationId: null,
   startDate: '2026-10-03',
   endDate: '2026-10-06',
 };
@@ -49,22 +53,57 @@ test('limits count code points like Postgres, so ❤️ is 2', () => {
   assert.equal(validateTripForm({ ...valid, title: '❤️'.repeat(50) }).title, undefined);
 });
 
-test('create trims text and leaves out an empty description', () => {
-  assert.deepEqual(toCreateTripRequest({ ...valid, title: '  Lisbon weekend ', description: '  ' }), {
+test('create trims text, sends the picked place, and never a description', () => {
+  assert.deepEqual(toCreateTripRequest({ ...valid, title: '  Lisbon weekend ' }), {
     title: 'Lisbon weekend',
     destination: 'Lisbon, Portugal',
     startDate: '2026-10-03',
     endDate: '2026-10-06',
   });
+  assert.equal(toCreateTripRequest({ ...valid, locationId: 'loc-1' }).locationId, 'loc-1');
 });
 
-test('update only sends changed fields, and clearing the description sends null', () => {
-  const initial = { ...valid, description: 'Tarts and trams' };
+test('update only sends changed fields, including the place and the trip photo', () => {
+  const initial = { ...valid, locationId: 'loc-1', coverMediaId: null };
   assert.deepEqual(toUpdateTripRequest(initial, initial), {});
-  assert.deepEqual(toUpdateTripRequest(initial, { ...initial, description: '', endDate: '2026-10-07' }), {
-    description: null,
-    endDate: '2026-10-07',
+  assert.deepEqual(
+    toUpdateTripRequest(initial, { ...initial, locationId: 'loc-2', destination: 'Porto, Portugal', endDate: '2026-10-07' }),
+    { destination: 'Porto, Portugal', locationId: 'loc-2', endDate: '2026-10-07' },
+  );
+  assert.deepEqual(toUpdateTripRequest(initial, { ...initial, coverMediaId: 'photo-1' }), { coverMediaId: 'photo-1' });
+  assert.deepEqual(toUpdateTripRequest({ ...initial, coverMediaId: 'photo-1' }, initial), { coverMediaId: null });
+});
+
+test('a picked place becomes the trip name and destination', () => {
+  assert.deepEqual(tripTextFromPlace({ name: 'Lisbon', description: 'Portugal' }), {
+    title: 'Lisbon',
+    destination: 'Lisbon, Portugal',
   });
+  assert.deepEqual(tripTextFromPlace({ name: 'Portugal', description: null }), {
+    title: 'Portugal',
+    destination: 'Portugal',
+  });
+  assert.equal(charCount(tripTextFromPlace({ name: 'A'.repeat(90), description: 'B'.repeat(30) }).destination), 100);
+});
+
+test('calendar: one tap is a one-day trip, a later tap sets the end, anything else starts over', () => {
+  const empty = { startDate: null, endDate: null };
+  const oneDay = nextRange(empty, '2026-10-12');
+  assert.deepEqual(oneDay, { startDate: '2026-10-12', endDate: '2026-10-12' });
+  const range = nextRange(oneDay, '2026-10-18');
+  assert.deepEqual(range, { startDate: '2026-10-12', endDate: '2026-10-18' });
+  // An earlier day, or any tap once a range is set, starts a new one-day trip
+  assert.deepEqual(nextRange(oneDay, '2026-10-10'), { startDate: '2026-10-10', endDate: '2026-10-10' });
+  assert.deepEqual(nextRange(range, '2026-10-15'), { startDate: '2026-10-15', endDate: '2026-10-15' });
+  // Past dates work
+  assert.deepEqual(nextRange(empty, '2020-01-01'), { startDate: '2020-01-01', endDate: '2020-01-01' });
+});
+
+test('trip dates read like the frames, with the year only across years', () => {
+  assert.equal(tripRangeSummary('2026-10-12', '2026-10-18'), 'Oct 12 – 18 · 7 days');
+  assert.equal(tripRangeSummary('2026-10-12', '2026-10-12'), 'Oct 12 · 1 day');
+  assert.equal(tripRangeText('2026-09-29', '2026-10-02'), 'Sep 29 – Oct 2');
+  assert.equal(tripRangeText('2026-12-30', '2027-01-02'), 'Dec 30, 2026 – Jan 2, 2027');
 });
 
 test('trip day helpers count inclusively, across months and DST', () => {

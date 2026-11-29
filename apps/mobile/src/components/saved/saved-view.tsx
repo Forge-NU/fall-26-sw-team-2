@@ -5,7 +5,7 @@ import { FlatList, StyleSheet, View } from 'react-native';
 import type { PostResponse, TripResponse } from 'shared-types';
 
 import { listSavedPosts, listSavedTrips } from '@/api/engagement';
-import { postStats, tripStats } from '@/components/content/engagement-stats';
+import { postStats } from '@/components/content/engagement-stats';
 import { ListEmpty, ListFooter } from '@/components/content/list-states';
 import { PostCard } from '@/components/content/post-card';
 import { TripCard } from '@/components/content/trip-card';
@@ -14,7 +14,7 @@ import { AppText } from '@/components/ui/app-text';
 import { Screen } from '@/components/ui/screen';
 import { TabBar } from '@/components/ui/tab-bar';
 import { YujiHeader } from '@/components/yuji-header';
-import { BottomTabInset, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useInfiniteList } from '@/hooks/use-infinite-list';
 import { engagementKeys, uniqueById, type SaveTarget } from '@/lib/engagement-cache';
 
@@ -79,12 +79,13 @@ function SavedTrips() {
 
   return (
     <FlatList
+      // Native tabs: clears the tab bar and lets content scroll behind it
+      contentInsetAdjustmentBehavior="automatic"
       data={uniqueById(trips.items)}
       keyExtractor={(trip) => trip.id}
       renderItem={({ item }) => (
         <TripCard
           trip={item}
-          stats={tripStats(item)}
           onPress={() => router.push({ pathname: '/trips/[id]', params: { id: item.id } })}
         />
       )}
@@ -117,6 +118,8 @@ function SavedPosts() {
 
   return (
     <FlatList
+      // Native tabs: clears the tab bar and lets content scroll behind it
+      contentInsetAdjustmentBehavior="automatic"
       data={uniqueById(posts.items)}
       keyExtractor={(post) => post.id}
       renderItem={({ item }) => (
@@ -166,6 +169,6 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     gap: Spacing.three,
     paddingHorizontal: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.four,
+    paddingBottom: Spacing.four,
   },
 });

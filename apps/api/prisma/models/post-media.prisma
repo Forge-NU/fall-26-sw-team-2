@@ -18,7 +18,9 @@ model PostMedia {
   durationMs Int?      @map("duration_ms")
   createdAt  DateTime  @default(now()) @map("created_at")
 
-  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  post    Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  // Trips using this photo as their trip photo (Trip.cover_media_id)
+  coverOf Trip[]
 
   @@unique([postId, position])
   @@map("post_media")

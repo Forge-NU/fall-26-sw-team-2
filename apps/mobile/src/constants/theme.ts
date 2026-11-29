@@ -111,5 +111,10 @@ export const Theme = {
   components: { button: ButtonTokens, input: InputTokens, avatar: AvatarTokens, toast: ToastTokens, emptyState: EmptyStateTokens, skeleton: SkeletonTokens, rating: RatingTokens },
 } as const;
 export { Palette, Typography };
+// Roughly the native tab bar's height above the bottom safe area. Native tabs
+// can't measure it, so this is only for things drawn over the whole app, like
+// bottom toasts. Tab screens get the real inset: scroll views from
+// contentInsetAdjustmentBehavior="automatic", other views from the
+// react-native-screens SafeAreaView (see app/(tabs)/maps.tsx).
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;

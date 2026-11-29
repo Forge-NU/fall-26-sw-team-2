@@ -54,9 +54,10 @@ export interface ApiErrorResponse {
 
 export type { TripStatus, TripResponse, ActiveTripsResponse, CreateTripRequest, UpdateTripRequest, MediaType, MediaResponse, PostResponse, CreatePostRequest, UpdatePostRequest, CreatePostMedia, LikeStatusResponse, PostLikerResponse, SaveStatusResponse, CommentResponse, CreateCommentRequest } from './content.js';
 export type { LocationCategory, LocationProvider, LocationRating, LocationResponse, PlaceSuggestion, ResolveLocationRequest, ResolveLocationResponse } from './locations.js';
-export type { MapAudience, MapFilterQuery, MapPinsQuery, MapBounds, MapPlacePin, MapClusterPin, MapPin, MapTotals, MapPinsResponse, LocationDetailResponse } from './map.js';
+export type { MapAudience, MapFilterQuery, MapPinsQuery, MapBounds, MapPlacePin, MapClusterPin, MapPin, MapTotals, MapPinsResponse, LocationDetailResponse, LocationPhotosResponse, LocationPeopleSort, LocationPeopleQuery, LocationPerson, LocationPeopleResponse } from './map.js';
 export type { StoryResponse, StoryTrip, StoryGroup, StoriesFeedResponse, TripStoriesResponse, CreateStoryRequest } from './stories.js';
 export type { FollowListUser, FollowListPage, FollowStatus, FollowCounts } from './follows.js';
+export type { FeedType, FeedWheelPost, FeedItem, FeedResponse } from './feed.js';
 export type { TripRole, TripMemberResponse, TripMembersResponse, PlanningTripResponse, TripInviteStatus, TripInviteResponse, TripInvitesResponse, CreateTripInviteRequest, NotificationType, NotificationTrip, NotificationInvite, NotificationResponse, UnreadCountResponse, SavedPlaceResponse, PlaceSaveStatusResponse, BucketItemResponse, CreateBucketItemRequest, UpdateBucketItemRequest, PlaceSavedInTrip, PlaceSavedInResponse } from './collaboration.js';
 
 /**

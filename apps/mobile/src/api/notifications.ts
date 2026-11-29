@@ -98,6 +98,7 @@ function mockNotifications(): NotificationResponse[] {
     title: trip.title,
     startDate: trip.startDate,
     endDate: trip.endDate,
+    canOpen: true,
   });
   const invite = (
     id: string,

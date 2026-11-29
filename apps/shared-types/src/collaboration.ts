@@ -79,6 +79,12 @@ export interface NotificationTrip {
   /** YYYY-MM-DD, like TripResponse */
   startDate: string;
   endDate: string;
+  /**
+   * Whether you can open the trip right now: you own it, you're on it, or it's
+   * published. False once you've left or been removed from a draft, even
+   * though an old accepted invite still says accepted.
+   */
+  canOpen: boolean;
 }
 
 /** An invite's current state, so one answered or cancelled elsewhere never offers Accept again */

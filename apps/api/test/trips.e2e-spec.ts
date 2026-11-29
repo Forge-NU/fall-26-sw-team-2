@@ -1,7 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { User } from '../src/generated/prisma/client';
+import { Location, User } from '../src/generated/prisma/client';
 import { PrismaService } from '../src/prisma/prisma.service';
 import {
   createTestApp,
@@ -17,6 +17,8 @@ describe('Trips (e2e)', () => {
   let prisma: PrismaService;
   let owner: User;
   let other: User;
+  let place: Location;
+  let pin: Location;
 
   const lisbon = {
     title: '5 Days in Lisbon',
@@ -29,11 +31,35 @@ describe('Trips (e2e)', () => {
     ({ app, prisma } = await createTestApp());
     owner = await createTestUser(prisma, 'owner');
     other = await createTestUser(prisma, 'other');
+    place = await prisma.location.create({
+      data: {
+        provider: 'mapbox',
+        providerPlaceId: `trips-e2e-lisbon-${Date.now()}`,
+        name: 'Lisbon',
+        latitude: 38.72,
+        longitude: -9.14,
+        countryCode: 'PT',
+      },
+    });
+    pin = await prisma.location.create({
+      data: {
+        provider: 'custom',
+        providerPlaceId: `trips-e2e-pin-${Date.now()}`,
+        name: 'Secret beach',
+        latitude: 38.7,
+        longitude: -9.4,
+        createdBy: owner.id,
+      },
+    });
   });
 
   afterAll(async () => {
+    // Trips go with their owner, so the places are free to delete after
     await prisma.user.deleteMany({
       where: { id: { in: [owner.id, other.id] } },
+    });
+    await prisma.location.deleteMany({
+      where: { id: { in: [place.id, pin.id] } },
     });
     await app.close();
   });
@@ -81,15 +107,40 @@ describe('Trips (e2e)', () => {
       expect(trip).toMatchObject({
         title: '5 Days in Lisbon',
         destination: 'Lisbon, Portugal',
-        description: null,
+        location: null,
         startDate: '2026-09-12',
         endDate: '2026-09-16',
         status: 'draft',
         publishedAt: null,
         postCount: 0,
         coverImageUrl: null,
+        coverMediaId: null,
         owner: { id: owner.id, username: owner.username },
       });
+      expect(trip).not.toHaveProperty('description');
+    });
+
+    it('saves the picked place', async () => {
+      const trip = await createTrip({ ...lisbon, locationId: place.id });
+      expect(trip).toMatchObject({
+        location: { id: place.id, name: 'Lisbon' },
+      });
+    });
+
+    it('rejects a dropped pin as the place', async () => {
+      await request(app.getHttpServer())
+        .post('/api/trips')
+        .set(as(owner))
+        .send({ ...lisbon, locationId: pin.id })
+        .expect(400);
+    });
+
+    it('no longer takes a description', async () => {
+      await request(app.getHttpServer())
+        .post('/api/trips')
+        .set(as(owner))
+        .send({ ...lisbon, description: 'Old' })
+        .expect(400);
     });
 
     it('rejects an end date before the start date', async () => {
@@ -143,17 +194,77 @@ describe('Trips (e2e)', () => {
   });
 
   describe('PATCH /api/trips/:id', () => {
-    it('updates details and clears the description', async () => {
-      const trip = await createTrip({ ...lisbon, description: 'Old' });
+    it('updates details and clears the place', async () => {
+      const trip = await createTrip({ ...lisbon, locationId: place.id });
       const res = await request(app.getHttpServer())
         .patch(`/api/trips/${trip.id}`)
         .set(as(owner))
-        .send({ title: 'Lisbon + Sintra', description: null })
+        .send({ title: 'Lisbon + Sintra', locationId: null })
         .expect(200);
       expect(res.body).toMatchObject({
         title: 'Lisbon + Sintra',
-        description: null,
+        location: null,
       });
+    });
+
+    it('picks a trip photo, uses it as the cover, and clears it', async () => {
+      const trip = await createTrip();
+      await addPost(trip.id, '2026-09-12');
+      const second = await addPost(trip.id, '2026-09-13');
+      const photo = await prisma.postMedia.findFirstOrThrow({
+        where: { postId: second.id },
+      });
+
+      const picked = await request(app.getHttpServer())
+        .patch(`/api/trips/${trip.id}`)
+        .set(as(owner))
+        .send({ coverMediaId: photo.id })
+        .expect(200);
+      expect(picked.body).toMatchObject({ coverMediaId: photo.id });
+      expect(storageMock.getReadUrl).toHaveBeenLastCalledWith(photo.s3Key);
+
+      const cleared = await request(app.getHttpServer())
+        .patch(`/api/trips/${trip.id}`)
+        .set(as(owner))
+        .send({ coverMediaId: null })
+        .expect(200);
+      expect(cleared.body).toMatchObject({ coverMediaId: null });
+    });
+
+    it("rejects another trip's photo as the trip photo", async () => {
+      const trip = await createTrip();
+      const otherTrip = await createTrip();
+      const post = await addPost(otherTrip.id);
+      const photo = await prisma.postMedia.findFirstOrThrow({
+        where: { postId: post.id },
+      });
+      await request(app.getHttpServer())
+        .patch(`/api/trips/${trip.id}`)
+        .set(as(owner))
+        .send({ coverMediaId: photo.id })
+        .expect(400);
+    });
+
+    it('goes back to the default photo when the picked one is deleted', async () => {
+      const trip = await createTrip();
+      await addPost(trip.id, '2026-09-12');
+      const second = await addPost(trip.id, '2026-09-13');
+      const photo = await prisma.postMedia.findFirstOrThrow({
+        where: { postId: second.id },
+      });
+      await request(app.getHttpServer())
+        .patch(`/api/trips/${trip.id}`)
+        .set(as(owner))
+        .send({ coverMediaId: photo.id })
+        .expect(200);
+
+      await prisma.post.delete({ where: { id: second.id } });
+
+      const res = await request(app.getHttpServer())
+        .get(`/api/trips/${trip.id}`)
+        .set(as(owner))
+        .expect(200);
+      expect(res.body).toMatchObject({ coverMediaId: null });
     });
 
     it('rejects dates that would leave a post outside the trip', async () => {

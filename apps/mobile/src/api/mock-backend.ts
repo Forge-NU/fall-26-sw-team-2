@@ -6,6 +6,9 @@ import type {
   CreatePostRequest,
   CreateStoryRequest,
   CreateTripRequest,
+  FeedItem,
+  FeedResponse,
+  FeedType,
   LocationResponse,
   PaginatedResponse,
   PlaceSuggestion,
@@ -22,8 +25,9 @@ import type {
   UpdateTripRequest,
 } from 'shared-types';
 
-import { mockDelay, mockError } from '@/api/mock';
+import { mockDelay, mockError, mockPage } from '@/api/mock';
 import type { CurrentUser } from '@/lib/current-user';
+import { defaultTripPhoto } from '@/lib/trips';
 import { addDays, isDateWithin, todayLocalIso } from '@/utils/local-date';
 
 export const me: CurrentUser = {
@@ -51,13 +55,14 @@ function mockTrip(title: string, destination: string, startDate: string, endDate
     owner: me,
     title,
     destination,
-    description: null,
+    location: null,
     startDate,
     endDate,
     status: 'draft',
     publishedAt: null,
     postCount: 0,
     coverImageUrl: null,
+    coverMediaId: null,
     saveCount: 0,
     savedByMe: false,
     createdAt: now,
@@ -94,7 +99,8 @@ function mockPost(
   return {
     id: mockId('post'),
     tripId: trip.id,
-    author: me,
+    // A post's author is always its trip's owner
+    author: trip.owner,
     caption,
     visitedOn,
     location: typeof location === 'string' ? null : location,
@@ -139,7 +145,6 @@ function seed() {
   const today = todayLocalIso();
 
   const lisbon = mockTrip('Lisbon weekend', 'Lisbon, Portugal', addDays(today, -2), addDays(today, 1));
-  lisbon.description = 'Custard tarts, tram 28 and a day trip out to Sintra.';
   const belem = mockLocation('Pastéis de Belém', 'Lisbon', 38.697464, -9.203213);
   const pena = mockLocation('Pena Palace', 'Sintra', 38.787586, -9.390616);
   const cascais = mockLocation('Praia da Rainha', 'Cascais', 38.696392, -9.420598);
@@ -182,7 +187,6 @@ type MockStory = {
   trip?: TripResponse;
   /** The trip on someone else's draft, which the API hides (only tripId is sent) */
   hiddenTripId?: string;
-  keepOnTrip?: boolean;
   storyDate?: string;
 };
 
@@ -197,7 +201,8 @@ function mockStory(story: MockStory): StoryResponse {
     location: typeof story.location === 'object' ? story.location : null,
     customLocationName: typeof story.location === 'string' ? story.location : null,
     imageUrl: `https://picsum.photos/id/${story.photoId}/900/1600`,
-    keepOnTrip: story.keepOnTrip ?? false,
+    // A story with a trip always stays on it (#162)
+    keepOnTrip: Boolean(story.trip ?? story.hiddenTripId),
     storyDate: story.storyDate ?? todayLocalIso(),
     expiresAt: new Date(createdAt.getTime() + STORY_LIFETIME_MS).toISOString(),
     createdAt: createdAt.toISOString(),
@@ -214,8 +219,8 @@ function seedStories(lisbon: TripResponse, copenhagen: TripResponse, pena: Locat
     mockStory({ owner: maya, hoursAgo: 2, photoId: 1043, hiddenTripId: 'trip-maya-draft' }),
     mockStory({ owner: priya, hoursAgo: 8, photoId: 1015, text: 'Still thinking about this view', trip: copenhagen }),
     mockStory({ owner: priya, hoursAgo: 7, photoId: 1067 }),
-    mockStory({ owner: me, hoursAgo: 1, photoId: 1040, text: 'Made it to the top', location: pena, trip: lisbon, keepOnTrip: true }),
-    mockStory({ owner: me, hoursAgo: 30, photoId: 1047, text: 'First tram of the trip', location: 'Tram 28', trip: lisbon, keepOnTrip: true, storyDate: addDays(today, -1) }),
+    mockStory({ owner: me, hoursAgo: 1, photoId: 1040, text: 'Made it to the top', location: pena, trip: lisbon }),
+    mockStory({ owner: me, hoursAgo: 30, photoId: 1047, text: 'First tram of the trip', location: 'Tram 28', trip: lisbon, storyDate: addDays(today, -1) }),
   );
 }
 
@@ -237,6 +242,93 @@ export async function mockGetStoriesFeed(): Promise<StoriesFeedResponse> {
   const latest = (group: StoryGroup) => group.stories[group.stories.length - 1].createdAt;
   const items = [...byOwner.values()].sort((a, b) => latest(b).localeCompare(latest(a)));
   return { items, nextCursor: null };
+}
+
+// Friends feed (#26 FEED-1): Maya's and Priya's published trips, which open on
+// the trip page like any other trip
+let feedSeeded = false;
+
+function seedFeed() {
+  if (feedSeeded) return;
+  feedSeeded = true;
+  seed();
+  const today = todayLocalIso();
+  const daysAgoIso = (days: number) => new Date(Date.now() - days * 24 * HOUR_MS).toISOString();
+
+  const porto = mockOthersTrip(maya, 'Porto by the river', 'Porto, Portugal', addDays(today, -12), addDays(today, -10));
+  posts.push(
+    mockPost(porto, porto.startDate, 'Crossing Dom Luís I at sunset.', 'Ponte Luís I', [1040, 1039]),
+    mockPost(porto, addDays(porto.startDate, 1), 'Every wall is a painting here.', 'São Bento Station', [1047]),
+    mockPost(porto, addDays(porto.startDate, 2), null, 'Livraria Lello', [1018]),
+  );
+
+  const kyoto = mockOthersTrip(priya, 'Kyoto in autumn', 'Kyoto, Japan', addDays(today, -30), addDays(today, -26));
+  posts.push(
+    mockPost(kyoto, kyoto.startDate, 'Fushimi Inari before 7am. Worth it.', 'Fushimi Inari Taisha', [1015, 1036]),
+    mockPost(kyoto, addDays(kyoto.startDate, 2), 'The bamboo grove is quieter than you think.', 'Arashiyama', [1043]),
+  );
+
+  // Some likes, so the cards' hearts aren't all 0
+  postsForTrip(porto.id).forEach((post, i) => (post.likeCount = [128, 64, 41][i] ?? 0));
+  postsForTrip(kyoto.id).forEach((post, i) => (post.likeCount = [96, 57][i] ?? 0));
+
+  porto.status = 'published';
+  porto.publishedAt = daysAgoIso(9);
+  kyoto.status = 'published';
+  kyoto.publishedAt = daysAgoIso(25);
+  [porto, kyoto].forEach(refreshDerived);
+}
+
+/** A stored trip, e.g. one saved from the feed, so other mocks can change its counts */
+export function mockFindTrip(id: string): TripResponse | undefined {
+  seed();
+  seedFeed();
+  return trips.find((trip) => trip.id === id);
+}
+
+// Who the mock user follows, for the Friends feed. The profile mocks
+// (api/profiles.ts) keep it in step when you follow or unfollow someone.
+const followedIds = new Set<string>([maya.id, priya.id]);
+
+export function mockSetFollowing(userId: string, following: boolean) {
+  if (following) followedIds.add(userId);
+  else followedIds.delete(userId);
+}
+
+// Published trips from people the mock user follows, newest publish first.
+// Local is empty, like the API.
+export async function mockGetFeed(type: FeedType, cursor: string | null, limit: number): Promise<FeedResponse> {
+  await mockDelay();
+  if (type === 'local') return { items: [], nextCursor: null };
+  seedFeed();
+  const items = trips
+    .filter((trip) => followedIds.has(trip.owner.id) && trip.status === 'published')
+    .sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''))
+    .map((trip) => feedItem(trip));
+  return mockPage(items, cursor, limit);
+}
+
+// The API's feed card (apps/api/src/feed/feed.service.ts): the summed likes,
+// and the first 5 posts with a photo for the wheel
+function feedItem(trip: TripResponse): FeedItem {
+  const tripPosts = postsForTrip(trip.id);
+  return {
+    trip: { ...trip },
+    likeCount: tripPosts.reduce((total, post) => total + post.likeCount, 0),
+    wheelPosts: tripPosts.flatMap((post) => {
+      const photo = post.media.find((media) => media.mediaType === 'image');
+      return photo
+        ? [
+            {
+              id: post.id,
+              photoUrl: photo.url,
+              placeName: post.location?.name ?? post.customLocationName,
+              visitedOn: post.visitedOn,
+            },
+          ]
+        : [];
+    }).slice(0, 5),
+  };
 }
 
 export async function mockGetTripStories(tripId: string): Promise<TripStoriesResponse> {
@@ -306,7 +398,8 @@ export async function mockCreateTrip(body: CreateTripRequest): Promise<TripRespo
     mockError(400, 'endDate must not be before startDate');
   }
   const trip = mockTrip(body.title, body.destination, body.startDate, body.endDate);
-  trip.description = body.description ?? null;
+  // The place picked in New trip (#163), from mock place search
+  trip.location = body.locationId ? (mockResolvedLocation(body.locationId) ?? null) : null;
   trips.unshift(trip);
   return { ...trip };
 }
@@ -316,15 +409,15 @@ export async function mockGetTrip(id: string): Promise<TripResponse> {
   return { ...findOwnTrip(id) };
 }
 
-// Newest start date first, like the API
-export async function mockGetUserTrips(userId: string): Promise<PaginatedResponse<TripResponse>> {
-  await mockDelay();
+// A user's own trips, newest start date first like the API. The profile
+// grid and the post composer's picker page through this for the signed-in
+// user (listUserTrips), so trips made with mockCreateTrip show in both (#152).
+export function mockUserTrips(userId: string): TripResponse[] {
   seed();
-  const items = trips
+  return trips
     .filter((trip) => trip.owner.id === userId)
     .sort((a, b) => b.startDate.localeCompare(a.startDate))
     .map((trip) => ({ ...trip }));
-  return { items, nextCursor: null };
 }
 
 export async function mockUpdateTrip(id: string, body: UpdateTripRequest): Promise<TripResponse> {
@@ -338,7 +431,19 @@ export async function mockUpdateTrip(id: string, body: UpdateTripRequest): Promi
   if (postsForTrip(id).some((post) => !isDateWithin(post.visitedOn, startDate, endDate))) {
     mockError(400, 'Some posts would fall outside the new dates');
   }
-  Object.assign(trip, body, { updatedAt: new Date().toISOString() });
+  const { locationId, coverMediaId, ...fields } = body;
+  if (locationId !== undefined) {
+    trip.location = locationId ? (mockResolvedLocation(locationId) ?? null) : null;
+  }
+  // Like the API (#163): one of this trip's photos, else back to the first post's first photo
+  if (coverMediaId !== undefined) {
+    const photos = postsForTrip(id).flatMap((post) => post.media.filter((media) => media.mediaType === 'image'));
+    const picked = coverMediaId ? photos.find((media) => media.id === coverMediaId) : undefined;
+    if (coverMediaId && !picked) mockError(400, "coverMediaId must be one of this trip's photos");
+    trip.coverMediaId = coverMediaId;
+    trip.coverImageUrl = (picked ?? defaultTripPhoto(postsForTrip(id)))?.url ?? null;
+  }
+  Object.assign(trip, fields, { updatedAt: new Date().toISOString() });
   return { ...trip };
 }
 
@@ -564,19 +669,31 @@ const mockPlaces: (PlaceSuggestion & Extract<ResolveLocationRequest, { kind: 'ma
   { kind: 'mapbox', mapboxId: 'mock.boca-inferno', name: 'Boca do Inferno', description: 'Cascais, Lisbon, Portugal', latitude: 38.69136, longitude: -9.430774, city: 'Cascais', region: 'Lisbon', countryCode: 'PT' },
 ];
 
-export async function mockSearchPlaces(query: string): Promise<PlaceSuggestion[]> {
+// Cities, regions and countries for New trip's place search (#163)
+const mockAreas: typeof mockPlaces = [
+  { kind: 'mapbox', mapboxId: 'mock.lisbon', name: 'Lisbon', description: 'Portugal', featureType: 'place', latitude: 38.722252, longitude: -9.139337, region: 'Lisbon', countryCode: 'PT' },
+  { kind: 'mapbox', mapboxId: 'mock.lisbon-district', name: 'Lisbon District', description: 'Portugal', featureType: 'region', latitude: 38.9, longitude: -9.15, countryCode: 'PT' },
+  { kind: 'mapbox', mapboxId: 'mock.porto', name: 'Porto', description: 'Portugal', featureType: 'place', latitude: 41.14961, longitude: -8.61099, region: 'Porto', countryCode: 'PT' },
+  { kind: 'mapbox', mapboxId: 'mock.portugal', name: 'Portugal', description: null, featureType: 'country', latitude: 39.5, longitude: -8, countryCode: 'PT' },
+  { kind: 'mapbox', mapboxId: 'mock.tokyo', name: 'Tokyo', description: 'Japan', featureType: 'place', latitude: 35.6764, longitude: 139.65, region: 'Tokyo', countryCode: 'JP' },
+  { kind: 'mapbox', mapboxId: 'mock.kyoto', name: 'Kyoto', description: 'Japan', featureType: 'place', latitude: 35.0116, longitude: 135.7681, region: 'Kyoto', countryCode: 'JP' },
+];
+
+// Places with no featureType count as points of interest
+export async function mockSearchPlaces(query: string, types?: readonly string[]): Promise<PlaceSuggestion[]> {
   await mockDelay(250);
   const needle = query.trim().toLowerCase();
-  return mockPlaces
-    .filter((place) => `${place.name} ${place.description}`.toLowerCase().includes(needle))
-    .map(({ mapboxId, name, description }) => ({ mapboxId, name, description }));
+  return [...mockAreas, ...mockPlaces]
+    .filter((place) => !types || types.includes(place.featureType ?? 'poi'))
+    .filter((place) => `${place.name} ${place.description ?? ''}`.toLowerCase().includes(needle))
+    .map(({ mapboxId, name, description, featureType }) => ({ mapboxId, name, description, featureType }));
 }
 
 export async function mockRetrievePlace(mapboxId: string): Promise<ResolveLocationRequest> {
   await mockDelay(150);
-  const place = mockPlaces.find((p) => p.mapboxId === mapboxId);
+  const place = [...mockAreas, ...mockPlaces].find((p) => p.mapboxId === mapboxId);
   if (!place) mockError(404, 'Place not found');
-  const { description: _description, ...request } = place;
+  const { description: _description, featureType: _featureType, ...request } = place;
   return request;
 }
 
@@ -653,9 +770,6 @@ export async function mockResolveLocation(body: ResolveLocationRequest): Promise
 export async function mockCreateStory(body: CreateStoryRequest): Promise<StoryResponse> {
   await mockDelay();
   seed();
-  if (body.keepOnTrip && !body.tripId) {
-    mockError(400, 'keepOnTrip requires tripId');
-  }
   const today = body.date ?? todayLocalIso();
   const storyDate = body.storyDate ?? today;
   const trip = trips.find((t) => t.id === body.tripId);
@@ -678,7 +792,7 @@ export async function mockCreateStory(body: CreateStoryRequest): Promise<StoryRe
     customLocationName: body.customLocationName ?? null,
     // The mock upload has no real object behind the key, so show a stand-in photo
     imageUrl: `https://picsum.photos/id/${MOCK_UPLOAD_PHOTO_IDS[nextId % MOCK_UPLOAD_PHOTO_IDS.length]}/900/1600`,
-    keepOnTrip: body.keepOnTrip ?? false,
+    keepOnTrip: Boolean(body.tripId),
     storyDate,
     expiresAt: new Date(createdAt.getTime() + STORY_LIFETIME_MS).toISOString(),
     createdAt: createdAt.toISOString(),

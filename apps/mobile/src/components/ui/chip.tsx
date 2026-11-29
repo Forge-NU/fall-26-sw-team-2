@@ -40,10 +40,15 @@ export type GlassChipProps = BaseProps & {
   nearIcon?: boolean;
   /** A chevron after the label: the chip opens a menu (never coral) */
   menu?: boolean;
+  /** Any icon before the label, e.g. Camera over the story photo (CREATE-02). `nearIcon` wins. */
+  leadingIcon?: IconName;
 };
 
-/** Frosted chip over the map. A menu chip shows its current choice and is never coral. */
-export function GlassChip({ label, selected = false, nearIcon, menu, onPress, ...props }: GlassChipProps) {
+/**
+ * Frosted chip over the map or a photo. A menu chip shows its current choice
+ * and is never coral.
+ */
+export function GlassChip({ label, selected = false, nearIcon, menu, leadingIcon, onPress, ...props }: GlassChipProps) {
   const colors = ChipTokens.glass;
   const on = selected && !menu;
   return (
@@ -56,7 +61,11 @@ export function GlassChip({ label, selected = false, nearIcon, menu, onPress, ..
       textColor={on ? colors.selectedText : colors.text}
       border={on ? undefined : colors.border}
       floating
-      leading={nearIcon ? <Icon name="navigate" size={ChipTokens.iconSize} color={on ? 'white' : 'black'} /> : null}
+      leading={
+        nearIcon || leadingIcon ? (
+          <Icon name={nearIcon ? 'navigate' : leadingIcon!} size={ChipTokens.iconSize} color={on ? 'white' : 'black'} />
+        ) : null
+      }
       trailing={menu ? <Icon name="chevron-down" size={ChipTokens.iconSize} color="neutral500" /> : null}
     />
   );

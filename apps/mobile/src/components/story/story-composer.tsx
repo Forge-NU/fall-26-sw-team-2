@@ -1,43 +1,44 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { Icon, type IconName } from '@/components/icon';
+import { LocationPicker } from '@/components/location/location-picker';
+import { StoryDateSheet } from '@/components/story/story-date-sheet';
+import { TripChooserSheet } from '@/components/trip-chooser-sheet';
+import { NewTripSheet } from '@/components/trips/new-trip-flow';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
-import { Icon, IconName } from '@/components/icon';
-import { LocationPicker } from '@/components/location/location-picker';
-import { QuickTripSheet } from '@/components/story/quick-trip-sheet';
-import { StoryDateSheet } from '@/components/story/story-date-sheet';
-import { TripChooserSheet, tripStatusLabel } from '@/components/trip-chooser-sheet';
+import { GlassChip } from '@/components/ui/chip';
 import { Input } from '@/components/ui/input';
 import { Media } from '@/components/ui/media';
-import { Toggle } from '@/components/ui/toggle';
+import { ScreenHeader } from '@/components/ui/screen-header';
+import { useToast } from '@/components/ui/toast-provider';
 import { StoryTokens } from '@/constants/story-tokens';
-import { Palette, Radii, Spacing } from '@/constants/theme';
+import { Spacing, Theme, Typography } from '@/constants/theme';
+import { IconSizes } from '@/constants/icon-tokens';
 import { useStoryComposer } from '@/hooks/use-story-composer';
 import { formatDate, formatDateRange, tripDayNumber } from '@/utils/local-date';
 
+const T = StoryTokens.composer;
+
 type Sheet = 'trip' | 'new-trip' | 'date' | null;
 
-/** Post-story form. Posting hands the story to the background upload queue. */
+/**
+ * Post story (CREATE-02/03). A story with a trip always stays on it, so the
+ * only choices are the photo, text, location, trip and story date. Posting
+ * hands the story to the background upload queue.
+ */
 export function StoryComposer({ onDismiss, onPosted }: { onDismiss: () => void; onPosted: () => void }) {
   const composer = useStoryComposer();
-
+  const { showToast } = useToast();
   const [editingText, setEditingText] = useState(false);
   const [sheet, setSheet] = useState<Sheet>(null);
   // iOS can't present a modal while another is still dismissing, so going
-  // from the trip chooser to Create trip waits for the chooser to close
+  // from the trip chooser to New trip waits for the chooser to close
   const [sheetAfterClose, setSheetAfterClose] = useState<Sheet>(null);
 
   const { trip, storyDate } = composer;
-
-  const tripDetail = trip
-    ? `${formatDateRange(trip.startDate, trip.endDate)} · ${tripStatusLabel(trip)}`
-    : composer.tripsLoading
-      ? 'Loading your trips…'
-      : composer.tripsError
-        ? "Couldn't load your trips"
-        : 'Posting without a trip';
+  const tripsFailed = !trip && Boolean(composer.tripsError);
 
   async function pickPhoto(source: 'camera' | 'library') {
     const result = await composer.pickPhoto(source);
@@ -51,155 +52,94 @@ export function StoryComposer({ onDismiss, onPosted }: { onDismiss: () => void; 
     }
   }
 
-  function post() {
-    if (composer.post()) onPosted();
-  }
-
   return (
     <>
-      <View style={styles.nav}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Discard story" onPress={onDismiss} style={styles.dismiss}>
-          <Icon name="x" />
-          <AppText variant="heading">
-            Post story
-          </AppText>
-        </Pressable>
+      <View style={styles.header}>
+        <ScreenHeader title="Post story" left={{ icon: 'x', label: 'Discard story', onPress: onDismiss }} />
       </View>
 
-      <ScrollView
-        contentContainerStyle={styles.editor}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.editor} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <View style={styles.media}>
-          <Media
-            seed="story-draft"
-            url={composer.photo?.uri}
-            iconSize={36}
-            style={StyleSheet.absoluteFill}
-          />
-          <LinearGradient
-            colors={StoryTokens.mediaScrim.colors}
-            locations={StoryTokens.mediaScrim.locations}
-            style={StyleSheet.absoluteFill}
-          />
-          <View style={styles.mediaControls}>
-            <MediaAction icon="camera" label="Camera" onPress={() => pickPhoto('camera')} />
-            <MediaAction icon="images" label="Photos" onPress={() => pickPhoto('library')} />
-            <MediaAction icon="type" label="Add text" onPress={() => setEditingText(true)} />
-          </View>
-          <View style={styles.textOverlay}>
-            {editingText ? (
-              <Input
-                variant="bare"
-                accessibilityLabel="Story text"
-                value={composer.text}
-                onChangeText={composer.setText}
-                maxLength={composer.textMax}
-                autoFocus
-                onBlur={() => setEditingText(false)}
-                placeholder="Add text"
-                placeholderTextColor={StoryTokens.overlayText.placeholder}
-                style={styles.textInput}
-                returnKeyType="done"
-              />
-            ) : (
-              composer.text.length > 0 && (
-                <AppText variant="heading" color="warmWhite">
-                  {composer.text}
-                </AppText>
-              )
-            )}
-            <Pressable accessibilityRole="button" onPress={() => setEditingText(true)} style={styles.editText}>
-              <Icon name="pencil" size={12} color="warmWhite" />
-              <AppText variant="caption" color="warmWhite">
-                {composer.photoStatus === 'preparing' ? 'Preparing photo…' : 'Edit text · optional'}
-              </AppText>
-            </Pressable>
-          </View>
-        </View>
-
-        <View style={styles.field}>
-          <AppText variant="caption" color="placeholderGray">
-            Location · optional
-          </AppText>
-          {/* The caption above is the label, so the picker's own centered one is off */}
-          <LocationPicker
-            label=""
-            placeholder="Add a location"
-            trip={trip}
-            value={composer.location}
-            onChange={composer.setLocation}
-          />
-        </View>
-
-        <View style={styles.field}>
-          <View style={styles.fieldLabel}>
-            <AppText variant="caption" color="placeholderGray">
-              Trip · optional
-            </AppText>
-            {composer.isSuggestedTrip && (
-              <AppText variant="caption" color="placeholderGray">
-                Suggested active trip
-              </AppText>
-            )}
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => (composer.tripsError ? composer.reloadTrips() : setSheet('trip'))}
-            style={styles.selectedTrip}>
-            <Icon name="calendar-days" size={19} />
-            <View style={styles.grow}>
-              <AppText variant="label">
-                {trip?.title ?? 'No trip'}
-              </AppText>
-              <AppText variant="caption" color="placeholderGray">
-                {composer.tripsError && !trip ? `${tripDetail} · tap to retry` : tripDetail}
-              </AppText>
+          {composer.photo ? (
+            <Media seed="story-draft" url={composer.photo.uri} style={StyleSheet.absoluteFill} />
+          ) : (
+            <View style={[StyleSheet.absoluteFill, styles.emptyMedia]}>
+              <Icon name="image" size={IconSizes.placeholder} color="placeholderGray" />
             </View>
-            <Icon name="chevron-down" />
-          </Pressable>
+          )}
+          <View style={styles.chips}>
+            <GlassChip leadingIcon="camera" label="Camera" onPress={() => void pickPhoto('camera')} />
+            <GlassChip leadingIcon="images" label="Photos" onPress={() => void pickPhoto('library')} />
+            <GlassChip leadingIcon="type" label="Add text" onPress={() => setEditingText(true)} />
+          </View>
+          <View style={styles.textArea}>
+            {editingText ? (
+              <View style={styles.textLabel}>
+                <Input
+                  variant="bare"
+                  accessibilityLabel="Story text"
+                  value={composer.text}
+                  onChangeText={composer.setText}
+                  maxLength={composer.textMax}
+                  autoFocus
+                  onBlur={() => setEditingText(false)}
+                  placeholder="Add text"
+                  style={styles.textInput}
+                  returnKeyType="done"
+                />
+              </View>
+            ) : composer.text.trim() ? (
+              <View style={styles.textLabel}>
+                <AppText variant="headline">{composer.text.trim()}</AppText>
+              </View>
+            ) : null}
+            <View style={styles.editChip}>
+              <GlassChip
+                leadingIcon="pencil"
+                label={composer.photoStatus === 'preparing' ? 'Preparing photo…' : 'Edit text'}
+                onPress={() => setEditingText(true)}
+              />
+            </View>
+          </View>
         </View>
 
-        {trip && (
-          <View style={styles.addToTrip}>
-            <AppText variant="caption">
-              Add to trip
-            </AppText>
-            <Toggle value={composer.keepOnTrip} onValueChange={composer.setKeepOnTrip} accessibilityLabel="Add to trip" />
-          </View>
-        )}
+        <Field label="Location">
+          {/* The label above is the field's label, so the picker's own is off */}
+          <LocationPicker label="" placeholder="Add a location" trip={trip} value={composer.location} onChange={composer.setLocation} />
+        </Field>
 
-        {trip && (
-          <View style={styles.field}>
-            <AppText variant="caption" color="placeholderGray">
-              Story date · optional
-            </AppText>
-            <Pressable accessibilityRole="button" onPress={() => setSheet('date')} style={styles.dateDropdown}>
-              <Icon name="calendar" size={16} color="coral" />
-              <View style={styles.grow}>
-                <AppText variant="caption">
-                  {`${formatDate(storyDate)} · Day ${tripDayNumber(trip.startDate, storyDate)}`}
-                </AppText>
-                <AppText variant="caption" color="placeholderGray">
-                  {storyDate === composer.today ? 'Today · editable' : 'Picked manually · editable'}
-                </AppText>
-              </View>
-              <Icon name="chevron-down" />
-            </Pressable>
-          </View>
-        )}
+        <Field label="Trip">
+          <FieldButton
+            icon="calendar-days"
+            iconColor="coral500"
+            title={trip?.title ?? (tripsFailed ? "Couldn't load your trips" : composer.tripsLoading ? 'Loading your trips…' : 'No trip')}
+            subtitle={trip ? formatDateRange(trip.startDate, trip.endDate) : tripsFailed ? 'Tap to try again' : undefined}
+            accessibilityLabel={trip ? `Trip: ${trip.title}. Change trip` : 'Choose a trip'}
+            onPress={() => (tripsFailed ? composer.reloadTrips() : setSheet('trip'))}
+          />
+        </Field>
 
-        {!composer.photo && (
-          <AppText variant="caption" color="placeholderGray">
-            Add a photo to post your story
-          </AppText>
-        )}
+        {trip ? (
+          <Field label="Story date">
+            <FieldButton
+              icon="calendar"
+              title={`${formatDate(storyDate)} · Day ${tripDayNumber(trip.startDate, storyDate)}`}
+              accessibilityLabel={`Story date: ${formatDate(storyDate)}. Change date`}
+              onPress={() => setSheet('date')}
+            />
+          </Field>
+        ) : null}
+
         <Button
           title="Post story"
-          style={styles.fullWidth}
+          size="large"
+          filled
           disabled={!composer.canPost}
-          loading={composer.photoStatus === 'preparing' || composer.posting}
-          onPress={post}
+          loading={composer.posting}
+          onPress={() => {
+            if (composer.post()) onPosted();
+          }}
+          style={styles.post}
         />
       </ScrollView>
 
@@ -211,7 +151,6 @@ export function StoryComposer({ onDismiss, onPosted }: { onDismiss: () => void; 
           composer.selectTrip(id);
           setSheet(null);
         }}
-        describe={(t) => (t.id === composer.suggestedTripId ? 'Suggested · active today' : 'Active today')}
         onPostWithoutTrip={() => {
           composer.selectTrip(null);
           setSheet(null);
@@ -230,12 +169,18 @@ export function StoryComposer({ onDismiss, onPosted }: { onDismiss: () => void; 
           setSheetAfterClose(null);
         }}
       />
-      <QuickTripSheet
+      <NewTripSheet
         visible={sheet === 'new-trip'}
-        today={composer.today}
-        onCreate={composer.createQuickTrip}
-        onCreated={() => setSheet(null)}
         onClose={() => setSheet(null)}
+        onCreated={(created) => {
+          setSheet(null);
+          if (!composer.adoptNewTrip(created)) {
+            showToast({
+              message: "Stories go on trips happening today, so this story isn't on it.",
+              variant: 'info',
+            });
+          }
+        }}
       />
       <StoryDateSheet
         visible={sheet === 'date'}
@@ -251,103 +196,90 @@ export function StoryComposer({ onDismiss, onPosted }: { onDismiss: () => void; 
   );
 }
 
-function MediaAction({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={styles.mediaAction}>
-      <Icon name={icon} size={14} />
-      <AppText variant="caption">
+    <View style={styles.field}>
+      <AppText variant="footnote" color="textSecondary">
         {label}
       </AppText>
+      {children}
+    </View>
+  );
+}
+
+// A bordered field that opens a sheet: icon, one or two lines, chevron-down
+function FieldButton({
+  icon,
+  iconColor = 'neutral700',
+  title,
+  subtitle,
+  accessibilityLabel,
+  onPress,
+}: {
+  icon: IconName;
+  iconColor?: 'coral500' | 'neutral700';
+  title: string;
+  subtitle?: string;
+  accessibilityLabel: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      style={({ pressed }) => [styles.fieldBox, pressed && styles.pressed]}>
+      <Icon name={icon} size={IconSizes.row} color={iconColor} />
+      <View style={styles.fieldText}>
+        <AppText variant="body" numberOfLines={1}>
+          {title}
+        </AppText>
+        {subtitle ? (
+          <AppText variant="footnote" color="textSecondary" numberOfLines={1}>
+            {subtitle}
+          </AppText>
+        ) : null}
+      </View>
+      <Icon name="chevron-down" size={IconSizes.accessory} color="neutral700" />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  fullWidth: {
-    alignSelf: 'stretch',
-  },
-  nav: {
-    height: 40,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.three,
-  },
-  dismiss: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  editor: {
-    gap: Spacing.three,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-  },
+  header: { paddingHorizontal: Spacing.three },
+  editor: { gap: Spacing.three, padding: Spacing.three },
   media: {
-    height: 188,
+    height: T.mediaHeight,
     justifyContent: 'space-between',
-    padding: Spacing.two + Spacing.one,
-    borderRadius: Radii.small,
+    padding: Spacing.twelve,
+    borderRadius: T.mediaRadius,
     overflow: 'hidden',
   },
-  mediaControls: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  mediaAction: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.one,
-    paddingHorizontal: Spacing.two,
+  emptyMedia: { backgroundColor: T.mediaBackground, alignItems: 'center', justifyContent: 'center' },
+  chips: { flexDirection: 'row', justifyContent: 'space-between' },
+  textArea: { gap: Spacing.two, alignItems: 'flex-start' },
+  textLabel: {
+    maxWidth: '100%',
+    paddingHorizontal: Spacing.twelve,
     paddingVertical: Spacing.two,
-    borderRadius: Radii.small,
-    backgroundColor: Palette.warmWhite,
+    borderRadius: T.textLabelRadius,
+    backgroundColor: T.textLabelBackground,
   },
-  textOverlay: {
-    gap: Spacing.one,
-  },
-  textInput: {
-    fontWeight: StoryTokens.overlayText.fontWeight,
-    fontSize: StoryTokens.overlayText.fontSize,
-    lineHeight: StoryTokens.overlayText.lineHeight,
-    color: Palette.warmWhite,
-  },
-  editText: {
+  textInput: { ...Typography.headline, color: Theme.colors.text, minWidth: Spacing.six * 2 },
+  editChip: { alignSelf: 'flex-start' },
+  field: { gap: Spacing.two },
+  fieldBox: {
+    minHeight: T.fieldMinHeight,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.one,
-    alignSelf: 'flex-start',
-  },
-  grow: {
-    flex: 1,
-    gap: Spacing.half,
-  },
-  field: {
-    gap: Spacing.one,
-  },
-  fieldLabel: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  selectedTrip: {
-    height: 36,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  addToTrip: {
-    height: 36,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  dateDropdown: {
-    height: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    paddingHorizontal: Spacing.two + Spacing.one,
-    borderRadius: Radii.small,
+    gap: Spacing.twelve,
+    paddingHorizontal: Spacing.twelve,
+    paddingVertical: Spacing.two,
+    borderRadius: T.fieldRadius,
     borderWidth: 1,
-    borderColor: Palette.lightPink,
+    borderColor: T.fieldBorder,
   },
+  fieldText: { flex: 1, minWidth: 0 },
+  pressed: { opacity: 0.6 },
+  post: { alignSelf: 'stretch', marginTop: Spacing.two },
 });

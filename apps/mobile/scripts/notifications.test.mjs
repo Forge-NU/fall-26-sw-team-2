@@ -29,7 +29,7 @@ import {
 import { todayLocalIso } from '../src/utils/local-date.ts';
 
 const maya = { id: 'maya', username: 'maya.chen', firstName: 'Maya', lastName: 'Chen', avatarUrl: null };
-const trip = { id: 't1', title: 'Tokyo food crawl', startDate: '2026-12-05', endDate: '2026-12-10' };
+const trip = { id: 't1', title: 'Tokyo food crawl', startDate: '2026-12-05', endDate: '2026-12-10', canOpen: true };
 const invite = (id, status) => ({
   id: `n-${id}`,
   type: 'trip_invite',
@@ -74,10 +74,15 @@ test('only a trip you can see opens: someone joining yours, or an invite you acc
     assert.equal(notificationTripId(invite('i1', status), true), null, status);
   }
   assert.equal(notificationTripId({ ...joined, trip: null }, true), null);
-  // Until COLLAB-2, members can't see drafts, so an accepted invite doesn't
-  // open its trip. The owner can always open theirs.
-  assert.equal(notificationTripId(invite('i1', 'accepted')), null);
-  assert.equal(notificationTripId(joined), 't1');
+  // Members see drafts since COLLAB-2, so by default an accepted invite opens
+  // its trip. Without that, only the owner's "joined" row would.
+  assert.equal(notificationTripId(invite('i1', 'accepted')), 't1');
+  assert.equal(notificationTripId(invite('i1', 'accepted'), false), null);
+  assert.equal(notificationTripId(joined, false), 't1');
+  // Once you've left or been removed from a draft, an old accepted invite stays
+  // accepted but no longer opens it
+  const left = { ...invite('i1', 'accepted'), trip: { ...trip, canOpen: false } };
+  assert.equal(notificationTripId(left), null);
 });
 
 test('types this version of the app does not know stay hidden', () => {
@@ -98,6 +103,15 @@ test('Accept and Decline set the invite status on whichever page it is on, and t
   assert.equal(after.pages[0], before.pages[0]);
   assert.equal(after.pages[1].items[0], joined);
   assert.equal(findInviteStatus(before, 'i2'), 'pending');
+});
+
+test('accepting an invite to a trip you could not open makes it open', () => {
+  const draft = { ...trip, canOpen: false };
+  const before = pages([{ ...invite('i1', 'pending'), trip: draft }]);
+  const accepted = setInviteStatus(before, 'i1', 'accepted').pages[0].items[0];
+  assert.equal(notificationTripId(accepted), 't1');
+  const declined = setInviteStatus(before, 'i1', 'declined').pages[0].items[0];
+  assert.equal(declined.trip.canOpen, false);
 });
 
 test('an invite that is not loaded leaves the cache alone', () => {

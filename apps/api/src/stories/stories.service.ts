@@ -93,9 +93,6 @@ export class StoriesService {
         'Send at most one of locationId and customLocationName',
       );
     }
-    if (dto.keepOnTrip && !dto.tripId) {
-      throw new BadRequestException('keepOnTrip needs a tripId');
-    }
     assertStoryKey(userId, dto.s3Key);
     const today = resolveToday(dto.date);
     const tripId = dto.tripId;
@@ -158,7 +155,8 @@ export class StoriesService {
             text: dto.text || null,
             locationId: dto.locationId ?? null,
             customLocationName: dto.customLocationName ?? null,
-            keepOnTrip: dto.keepOnTrip ?? false,
+            // A story with a trip always stays on it (#162 REB-5)
+            keepOnTrip: tripId != null,
           },
           include: storyInclude(userId),
         });

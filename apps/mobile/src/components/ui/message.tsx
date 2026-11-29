@@ -20,7 +20,7 @@ export function Message({ type, text, style, ...props }: MessageProps) {
       accessibilityLiveRegion="polite"
       accessibilityRole={type === 'error' ? 'alert' : undefined}
       style={[styles.container, { backgroundColor: colors.background }, style]}>
-      <Icon name={type === 'error' ? 'circle-alert' : 'circle-check'} size={T.iconSize} color={colors.icon} />
+      <Icon name={type === 'error' ? 'alert-circle' : 'circle-check'} size={T.iconSize} color={colors.icon} />
       <Text style={[styles.text, { color: colors.text }]}>{text}</Text>
     </View>
   );

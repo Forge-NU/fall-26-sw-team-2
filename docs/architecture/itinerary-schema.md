@@ -45,7 +45,9 @@ erDiagram
         string owner_id FK
         string title
         string destination
-        string description "nullable"
+        string description "nullable, unused since #163"
+        uuid location_id FK "nullable"
+        uuid cover_media_id FK "nullable"
         date start_date
         date end_date
         trip_status status "draft or published"
@@ -115,7 +117,9 @@ A trip is a dated itinerary made of posts. A post is media within a trip, with a
 | `owner_id` | String | No | | FK `users.id`, on delete cascade | Trip creator |
 | `title` | Varchar(100) | No | | | |
 | `destination` | Varchar(100) | No | | | Free text, e.g. "Lisbon, Portugal". Display only, the map and search don't use it. |
-| `description` | Varchar(1000) | Yes | `NULL` | | |
+| `description` | Varchar(1000) | Yes | `NULL` | | Unused since #163 REB-6: trips have no description. Kept so no data is lost; the API neither reads nor writes it. |
+| `location_id` | UUID | Yes | `NULL` | FK `locations.id`, on delete restrict | The place picked in New trip (#163): always a Mapbox place (a city, region or country), never a dropped pin. `NULL` on trips made before it existed. |
+| `cover_media_id` | UUID | Yes | `NULL` | FK `post_media.id`, on delete set null | The trip photo the owner picked (#163), one of the trip's own post photos. `NULL` means the default. |
 | `start_date` | Date | No | | | |
 | `end_date` | Date | No | | `end_date >= start_date` | |
 | `status` | `trip_status` | No | `draft` | | |
@@ -127,7 +131,7 @@ Check constraints:
 - `trips_dates_check`: `end_date >= start_date`
 - `trips_published_at_check`: `(status = 'published') = (published_at IS NOT NULL)`
 
-Indexes: `(owner_id, start_date)` for profiles and the active-trip lookup, `(status, published_at)` for the feed.
+Indexes: `(owner_id, start_date)` for profiles and the active-trip lookup, `(status, published_at)` for the feed, `(location_id)`.
 
 There's no cover image column. The trip card uses the first photo of the trip's first post.
 
@@ -303,13 +307,14 @@ These are in `shared-types`: trips and posts in `content.ts`, `LocationResponse`
   "owner": UserSummary,
   "title": "5 Days in Lisbon",
   "destination": "Lisbon, Portugal",
-  "description": "Sunset viewpoints, custard tarts, tram rides and a day trip to Sintra." | null,
+  "location": Location | null,
   "startDate": "2026-09-12",
   "endDate": "2026-09-16",
   "status": "draft" | "published",
   "publishedAt": "2026-09-18T15:00:00.000Z" | null,
   "postCount": 6,
   "coverImageUrl": "https://..." | null,
+  "coverMediaId": "uuid" | null,
   "saveCount": 3,
   "savedByMe": false,
   "createdAt": "2026-09-10T12:00:00.000Z",
@@ -317,7 +322,8 @@ These are in `shared-types`: trips and posts in `content.ts`, `LocationResponse`
 }
 ```
 
-- `coverImageUrl` is the first photo of the trip's first post, or `null` if the trip has no photos yet.
+- `location` is the place picked in New trip, or `null` on older trips. `destination` is the display text either way.
+- `coverImageUrl` is the trip photo the owner picked (`coverMediaId`), else the first photo of the trip's first post, or `null` if the trip has no photos yet. If the picked photo is deleted, `coverMediaId` goes back to `null`.
 - `saveCount` and `savedByMe` come from #49 ([`likes-and-saves.md`](likes-and-saves.md)). `savedByMe` is for the user making the request.
 - The number of days is `endDate - startDate + 1`, so it isn't returned.
 
@@ -382,19 +388,20 @@ Request:
 {
   "title": "5 Days in Lisbon",
   "destination": "Lisbon, Portugal",
-  "description": "Sunset viewpoints, custard tarts, tram rides and a day trip to Sintra.",
+  "locationId": "uuid",
   "startDate": "2026-09-12",
   "endDate": "2026-09-16"
 }
 ```
 
 - `title` and `destination`: required, 1 to 100 characters. Leading and trailing spaces are trimmed.
-- `description`: optional, up to 1,000 characters.
+- `locationId`: optional. The place from `POST /api/locations/resolve`; it must be a Mapbox place, not a dropped pin.
+- There's no `description` (#163); sending one is a `400`.
 - `startDate` and `endDate`: required. `endDate` can't be before `startDate`. Past and future dates are both allowed.
 
 Every trip starts as a draft. Response `201`: `Trip`.
 
-Errors: `400` for validation, including an end date before the start date.
+Errors: `400` for validation, including an end date before the start date, or a `locationId` that isn't a Mapbox place.
 
 #### `GET /api/trips/:id`
 
@@ -404,12 +411,12 @@ Errors: `404` if the trip doesn't exist, or it's a draft and the viewer isn't th
 
 #### `PATCH /api/trips/:id`
 
-Owner only. Any of `title`, `destination`, `description`, `startDate`, `endDate`. Send `"description": null` to clear it. Status can't be changed here (see publish).
+Owner only. Any of `title`, `destination`, `locationId`, `coverMediaId`, `startDate`, `endDate`. Send `null` for `locationId` or `coverMediaId` to clear it. `coverMediaId` must be a photo (not a video) on one of this trip's posts. Status can't be changed here (see publish).
 
 Response `200`: `Trip`.
 
 Errors:
-- `400` for validation, if the new dates would put the end before the start, or if any of the trip's posts would fall outside the new dates.
+- `400` for validation, if the new dates would put the end before the start, if any of the trip's posts would fall outside the new dates, if `locationId` isn't a Mapbox place, or if `coverMediaId` isn't one of this trip's photos.
 - `403` if the viewer can see the trip but doesn't own it.
 - `404` as in `GET`.
 

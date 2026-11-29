@@ -8,7 +8,7 @@ import { followListFetchers, getMyProfile, getProfile, type FollowList } from '@
 import { queryKeys } from '@/api/query-keys';
 import { UserRow } from '@/components/content/user-row';
 import { AppText } from '@/components/ui/app-text';
-import { BottomTabInset, Palette, Spacing } from '@/constants/theme';
+import { Palette, Spacing } from '@/constants/theme';
 import { useFollow } from '@/hooks/use-follow';
 import { useInfiniteList } from '@/hooks/use-infinite-list';
 import { useCurrentUser } from '@/lib/current-user';
@@ -44,6 +44,8 @@ export function FollowListView({ userId, list, username }: FollowListViewProps) 
     <SafeAreaView edges={['top']} style={styles.screen}>
       <BackBar title={handle ? `@${handle}` : undefined} />
       <FlatList
+        // Native tabs: clears the tab bar and lets content scroll behind it
+        contentInsetAdjustmentBehavior="automatic"
         data={uniqueById(people.items)}
         keyExtractor={(user) => user.id}
         renderItem={({ item }) => <FollowRow user={item} isMe={item.id === currentUser.id} />}
@@ -99,7 +101,7 @@ function Separator() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Palette.warmWhite },
-  content: { paddingHorizontal: Spacing.three, paddingBottom: BottomTabInset + Spacing.four, flexGrow: 1 },
+  content: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.four, flexGrow: 1 },
   title: { paddingVertical: Spacing.two },
   separator: { height: StyleSheet.hairlineWidth, backgroundColor: Palette.peach, marginVertical: Spacing.two },
 });
