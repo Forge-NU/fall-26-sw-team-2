@@ -53,6 +53,7 @@ const Icons = {
   search: { glyph: 'search-outline' },
   share: { glyph: 'share-outline' },
   send: { glyph: 'paper-plane-outline' },
+  settings: { glyph: 'settings-outline' },
   'share-2': { glyph: 'share-social-outline' },
   sparkle: { glyph: 'sparkles-outline' },
   star: { glyph: 'star' },

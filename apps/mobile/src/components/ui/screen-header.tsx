@@ -11,6 +11,7 @@ export type HeaderAction = {
   icon: IconName;
   label: string;
   onPress: () => void;
+  disabled?: boolean;
   /** Icon color. The Figma nav header draws its icons in icon/inactive (neutral500). */
   color?: keyof typeof Palette;
 };
@@ -46,7 +47,15 @@ export function ScreenHeader({ title, left, right, largeTitle = false, hideTitle
   return (
     <View style={styles.row}>
       <View style={styles.side}>
-        {left ? <IconButton icon={left.icon} accessibilityLabel={left.label} onPress={left.onPress} color={left.color} /> : null}
+        {left ? (
+          <IconButton
+            icon={left.icon}
+            accessibilityLabel={left.label}
+            onPress={left.onPress}
+            disabled={left.disabled}
+            color={left.color}
+          />
+        ) : null}
       </View>
       <AppText variant="headline" numberOfLines={1} accessibilityRole="header" style={styles.title}>
         {hideTitle ? '' : title}
