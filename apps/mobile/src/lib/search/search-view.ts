@@ -4,7 +4,6 @@ import {
   buildSearchRequest,
   filterError,
   hasSearchWords,
-  type SearchCenters,
   type SearchFilters,
   type SearchTab,
 } from '@/lib/search/filters';
@@ -30,18 +29,16 @@ export function searchRequest({
   debounced,
   tab,
   filters,
-  centers,
 }: {
   active: boolean;
   debounced: string;
   tab: SearchTab;
   filters: SearchFilters;
-  centers: SearchCenters;
 }): { request: SearchRequest | null; q: string; filtersKey: string; validationError: string | null } {
-  const validationError = filterError(filters, tab, centers);
+  const validationError = filterError(filters, tab);
   const request =
     active && !validationError && hasSearchWords(debounced)
-      ? buildSearchRequest(debounced, tab, filters, centers)
+      ? buildSearchRequest(debounced, tab, filters)
       : null;
   return {
     request,

@@ -57,6 +57,8 @@ export async function searchPlaces(
   query: string,
   sessionToken: string,
   types?: readonly string[],
+  /** A Mapbox canonical category id (MAPBOX_CATEGORY), for search's category chips */
+  poiCategory?: string,
 ): Promise<PlaceSuggestion[]> {
   if (!canSearchMapbox) return mockSearchPlaces(query, types);
   const data = await mapboxGet<SuggestResponse>('/suggest', {
@@ -65,6 +67,7 @@ export async function searchPlaces(
     limit: '8',
     language: 'en',
     ...(types && { types: types.join(',') }),
+    ...(poiCategory && { poi_category: poiCategory }),
   });
   return data.suggestions.map((s) => ({
     mapboxId: s.mapbox_id,

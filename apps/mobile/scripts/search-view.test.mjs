@@ -11,9 +11,8 @@ import {
   searchView,
 } from '../src/lib/search/search-view.ts';
 
-const centers = { permission: 'granted', nearMe: null, mapCenter: { latitude: 38.77, longitude: -9.1 } };
 const filters = defaultSearchFilters();
-const req = (over = {}) => searchRequest({ active: true, debounced: 'lisbon', tab: 'all', filters, centers, ...over });
+const req = (over = {}) => searchRequest({ active: true, debounced: 'lisbon', tab: 'all', filters, ...over });
 // The query key useSearch gives a request
 const keyOf = ({ q, filtersKey }, tab = 'all') => queryKeys.search(tab, q, filtersKey);
 
@@ -110,4 +109,22 @@ test('search stays open while it has text or the bar was focused', () => {
   assert.equal(isSearchOpen(false, '   '), false);
   assert.equal(isSearchOpen(true, ''), true);
   assert.equal(isSearchOpen(false, 'li'), true);
+});
+
+test('a new category chip drops the old results, but a category on Trips changes nothing', () => {
+  const lisbon = req();
+  const food = req({ filters: { ...filters, category: 'food' } });
+  assert.notEqual(food.filtersKey, lisbon.filtersKey);
+  assert.equal(keepPreviousResults(keyOf(lisbon), food.q, food.filtersKey), false);
+  // Category only applies to places, so it doesn't refetch Trips
+  assert.equal(
+    req({ tab: 'trips', filters: { ...filters, category: 'food' } }).filtersKey,
+    req({ tab: 'trips' }).filtersKey,
+  );
+});
+
+test('searchView shows an error while nothing is loaded, but not while typing', () => {
+  assert.equal(view({ isError: true }).status, 'error');
+  assert.notEqual(view({ isError: true, trimmed: 'lisbo' }).status, 'error');
+  assert.notEqual(view({ isError: true, hasData: true }).status, 'error');
 });
