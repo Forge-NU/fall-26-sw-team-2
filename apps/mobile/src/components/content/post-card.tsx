@@ -46,10 +46,14 @@ export function PostCard({
   onShare,
   onLikesPress,
 }: PostCardProps) {
-  const [page, setPage] = useState(0);
   const photos = post.media.filter(
     (item): item is Photo => item.mediaType === "image",
   );
+  // The carousel starts over on photo 1 when the photos change (it's keyed by
+  // them), so the dots do too, rather than keep the last post's page
+  const photoKey = photos.map((photo) => photo.id).join(",");
+  const [paged, setPaged] = useState({ photoKey, page: 0 });
+  const page = paged.photoKey === photoKey ? paged.page : 0;
   const name = displayName(post.author);
   // No location (#143 POST-4): no pin, just the rating if there is one
   const place = postPlaceName(post);
@@ -112,7 +116,11 @@ export function PostCard({
         disabled={!onPress}
         onPress={onPress}
       >
-        <MediaCarousel items={photos} variant="card" onIndexChange={setPage} />
+        <MediaCarousel
+          items={photos}
+          variant="card"
+          onIndexChange={(index) => setPaged({ photoKey, page: index })}
+        />
       </Pressable>
       {(stats || onShare || photos.length > 1) && (
         <View style={styles.actions}>

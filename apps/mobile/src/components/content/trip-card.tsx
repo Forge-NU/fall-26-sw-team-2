@@ -13,6 +13,7 @@ import { AvatarTokens } from '@/constants/avatar-tokens';
 import { ContentTokens } from '@/constants/content-tokens';
 import { Colors, Radii, Spacing } from '@/constants/theme';
 import { TripCardTokens } from '@/constants/trip-card-tokens';
+import { displayName } from '@/lib/display-name';
 import { toggleSave } from '@/lib/engagement';
 import { formatAge } from '@/utils/format-age';
 import { formatCount } from '@/utils/format-count';
@@ -55,14 +56,14 @@ export function TripCard({
   onShare,
   variant = 'full',
 }: TripCardProps) {
-  const ownerName = `${trip.owner.firstName} ${trip.owner.lastName}`.trim();
+  // Falls back to the username, so the compact card never ends in " · "
+  const ownerName = displayName(trip.owner);
   // "Kyoto, Japan" → "Kyoto"
   const place = trip.destination.split(',')[0].trim();
 
   if (variant === 'compact') {
     return <CompactTripCard trip={trip} ownerName={ownerName} onPress={onPress} />;
   }
-
 
   return (
     <View style={styles.card}>

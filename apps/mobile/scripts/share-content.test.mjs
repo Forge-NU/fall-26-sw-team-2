@@ -30,3 +30,36 @@ test('a long caption is cut so the link stays visible', () => {
   assert.equal(message.length, SHARE_CAPTION_MAX);
   assert.ok(message.endsWith('…'));
 });
+
+test('a caption of exactly the limit is kept whole; one more character is cut', () => {
+  const at = (n) => postShareContent({ ...post, location: null, caption: 'a'.repeat(n) }, url, 'ios').message;
+  assert.equal(at(SHARE_CAPTION_MAX), 'a'.repeat(SHARE_CAPTION_MAX));
+  assert.equal(at(SHARE_CAPTION_MAX + 1), `${'a'.repeat(SHARE_CAPTION_MAX - 1)}…`);
+  // No space before the ellipsis
+  const spaced = postShareContent({ ...post, location: null, caption: `${'a'.repeat(110)}         ${'b'.repeat(20)}` }, url, 'ios').message;
+  assert.equal(spaced, `${'a'.repeat(110)}…`);
+});
+
+test('the cut never splits an emoji, and counts it as one character', () => {
+  const caption = `${'a'.repeat(SHARE_CAPTION_MAX - 2)}😀${'b'.repeat(20)}`;
+  const message = postShareContent({ ...post, location: null, caption }, url, 'ios').message;
+  assert.equal(message, `${'a'.repeat(SHARE_CAPTION_MAX - 2)}😀…`);
+  assert.equal(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(message), false);
+});
+
+test('the place is kept whole ahead of a cut caption, and wins over a custom name', () => {
+  const message = postShareContent({ caption: 'a'.repeat(500), location: { name: 'Kyoto' }, customLocationName: 'Our cabin' }, url, 'ios').message;
+  assert.ok(message.startsWith('Kyoto · '));
+  assert.equal(message.length, 'Kyoto · '.length + SHARE_CAPTION_MAX);
+  assert.equal(postShareContent({ caption: null, location: { name: 'Kyoto' }, customLocationName: null }, url, 'ios').message, 'Kyoto');
+});
+
+test('a blank custom place name is left out', () => {
+  assert.equal(postShareContent({ caption: 'Nice', location: null, customLocationName: '   ' }, url, 'ios').message, 'Nice');
+});
+
+test('Android with nothing to say still carries the link, and no url field', () => {
+  assert.deepEqual(postShareContent({ caption: null, location: null, customLocationName: null }, url, 'android'), {
+    message: `A post on Yuji\n${url}`,
+  });
+});

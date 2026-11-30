@@ -14,7 +14,7 @@ export function PhotoDots({ count, index }: { count: number; index: number }) {
     <View
       style={styles.row}
       accessible
-      accessibilityLabel={`Photo ${index + 1} of ${count}`}
+      accessibilityLabel={`Photo ${Math.min(index, count - 1) + 1} of ${count}`}
       accessibilityLiveRegion="polite">
       {Array.from({ length: dots }, (_, i) => {
         const small = more && i === dots - 1;
