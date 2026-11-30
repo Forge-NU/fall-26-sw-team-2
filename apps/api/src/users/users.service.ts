@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { findUserMediaKeys } from './user-media';
+import { purgeUserMedia } from './user-media';
 import { clerkClient } from '../auth/clerk.client';
 import { UpdateMeDto } from './dto/update-me.dto';
 import { CreateProfileDto } from './dto/create-profile.dto';
@@ -196,20 +196,18 @@ export class UsersService {
       throw new NotFoundException('User not found');
     }
 
-    const keys = await findUserMediaKeys(this.prisma, this.storage, id);
-
-    // Keep the database rows (and their S3 keys) available if S3 deletion
-    // fails. Retrying is safe because S3 object deletion is idempotent.
-    await this.storage.deleteObjectsStrict(keys);
-
-    // Then delete the local rows (recomputing the places their posts rated)
-    // and Clerk in one transaction. Clerk is deleted last, inside the
-    // transaction: if anything local fails, Clerk is never called, and if
-    // Clerk fails, the local delete rolls back.
+    // Rows and Clerk first, in one transaction. Clerk is deleted last, inside
+    // it: if anything local fails, Clerk is never called, and if Clerk fails,
+    // the local delete rolls back. Either way no photo has been touched yet
+    // (#185). The transaction also records the user's S3 prefix, so the
+    // photos are deleted even if the step after it fails.
     await this.prisma.$transaction(async (tx) => {
       await deleteUserRows(tx, id);
       await clerkClient.users.deleteUser(id);
     }, DELETE_USER_TX_OPTIONS);
+
+    // Then S3. Never throws: if it keeps failing, the cleanup job finishes it.
+    await purgeUserMedia(this.prisma, this.storage, id);
   }
 
   async listUsers(query: PaginationQueryDto) {

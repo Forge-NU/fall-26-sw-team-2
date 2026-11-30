@@ -169,6 +169,8 @@ Stories kept on a trip, including ones that have expired, ordered by `storyDate`
 
 The same run then calls `StoriesCleanupService.deleteUnusedPins()`, which deletes dropped pins (#94 LOC-2) over 24 hours old that no post or story uses, in batches of 1,000: each batch locks its pins with `FOR UPDATE SKIP LOCKED`, then deletes them in a second statement that checks again that nothing uses them, so a pin attached just before the lock is kept. These are pins from a composer that was abandoned. A pin on an expired story is already gone by then, deleted with the story by the trigger. Pins have no S3 objects.
 
+Last, it calls `StoriesCleanupService.deletePendingMedia()`, which finishes deleting the photos of deleted accounts (#185). Account deletion records the user's `users/{id}/` prefix in `pending_media_deletions` in the same transaction that deletes their rows, then deletes the objects after it commits. If S3 still fails after a few retries, the row stays, and this deletes everything under the prefix and then the row. A prefix that fails again is logged and left for the next run.
+
 ### Running it
 
 - **Locally:** `npm run stories:cleanup:dev` (reads `apps/api/.env`). Without `S3_BUCKET_NAME`, it deletes rows and logs that it skipped S3.
@@ -182,7 +184,7 @@ The script starts only `PrismaModule`, `StorageModule`, and the cleanup service.
 schedule starts a Fargate task from the API image with the command
 `node dist/src/stories/cleanup.main.js`, in the API's subnets and security group so it can
 reach RDS. Its task role can only `s3:DeleteObject` under `users/*`. It writes
-`Deleted N expired stories`, `Deleted N unused pins`, and any S3 keys it failed to delete, to the
+`Deleted N expired stories`, `Deleted N unused pins`, `Finished N of M media deletions`, and any S3 keys it failed to delete, to the
 `YujiStagingApi-StoriesCleanupLogs` log group. See [deployment.md](../process/deployment.md).
 
 Running hourly means a non-kept story's object can outlive the story by up to an hour. The story itself still disappears on time, because reads filter on `expires_at`.

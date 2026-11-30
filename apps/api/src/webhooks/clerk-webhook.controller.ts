@@ -12,7 +12,7 @@ import { verifyWebhook, type WebhookEvent } from '@clerk/backend/webhooks';
 
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
-import { findUserMediaKeys } from '../users/user-media';
+import { purgeUserMedia } from '../users/user-media';
 import {
   deleteUserRows,
   DELETE_USER_TX_OPTIONS,
@@ -82,13 +82,13 @@ export class ClerkWebhookController {
       });
     } else if (event.type === 'user.deleted' && event.data.id) {
       const userId = event.data.id;
-      await this.storage.deleteObjectsStrict(
-        await findUserMediaKeys(this.prisma, this.storage, userId),
-      );
+      // Rows first (recording the S3 prefix), then the objects, so a failed
+      // delete leaves the photos with the rows (#185)
       await this.prisma.$transaction(
         (tx) => deleteUserRows(tx, userId),
         DELETE_USER_TX_OPTIONS,
       );
+      await purgeUserMedia(this.prisma, this.storage, userId);
     }
 
     return { received: true };

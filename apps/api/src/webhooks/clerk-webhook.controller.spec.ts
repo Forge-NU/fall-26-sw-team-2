@@ -29,6 +29,7 @@ describe('ClerkWebhookController', () => {
     },
     post: { groupBy: jest.fn() },
     location: { deleteMany: jest.fn() },
+    pendingMediaDeletion: { upsert: jest.fn(), deleteMany: jest.fn() },
     $queryRaw: jest.fn(),
     $executeRaw: jest.fn(),
     // Runs the callback against this same mock, like an interactive transaction.
@@ -117,33 +118,51 @@ describe('ClerkWebhookController', () => {
     expect(update).not.toHaveProperty('firstName');
   });
 
-  it('deletes the row and S3 media on user.deleted', async () => {
+  it('deletes the row, then everything under the S3 prefix, on user.deleted', async () => {
     mockVerifyWebhook.mockResolvedValue({
       type: 'user.deleted',
       data: { id: 'user_123', deleted: true },
     });
-    mockPrismaService.postMedia.findMany.mockResolvedValue([
-      { s3Key: 'users/user_123/posts/a.jpg' },
-    ]);
-    mockPrismaService.story.findMany.mockResolvedValue([
-      { s3Key: 'users/user_123/stories/b.jpg' },
-    ]);
+    const order: string[] = [];
+    mockPrismaService.user.deleteMany.mockImplementation(() => {
+      order.push('rows');
+      return Promise.resolve({ count: 1 });
+    });
     mockStorageService.listKeys.mockResolvedValue([
       'users/user_123/posts/a.jpg',
       'users/user_123/avatars/c.jpg',
     ]);
+    mockStorageService.deleteObjectsStrict.mockImplementation(() => {
+      order.push('s3');
+      return Promise.resolve();
+    });
 
     await controller.receive(request);
 
+    expect(mockPrismaService.pendingMediaDeletion.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { prefix: 'users/user_123/' } }),
+    );
     expect(mockStorageService.listKeys).toHaveBeenCalledWith('users/user_123/');
     expect(mockStorageService.deleteObjectsStrict).toHaveBeenCalledWith([
       'users/user_123/posts/a.jpg',
-      'users/user_123/stories/b.jpg',
       'users/user_123/avatars/c.jpg',
     ]);
-    expect(mockPrismaService.user.deleteMany).toHaveBeenCalledWith({
-      where: { id: 'user_123' },
+    expect(order).toEqual(['rows', 's3']);
+  });
+
+  it('leaves the photos if the row delete fails on user.deleted (#185)', async () => {
+    mockVerifyWebhook.mockResolvedValue({
+      type: 'user.deleted',
+      data: { id: 'user_123', deleted: true },
     });
+    mockPrismaService.user.deleteMany.mockRejectedValueOnce(
+      new Error('Transaction timed out'),
+    );
+
+    await expect(controller.receive(request)).rejects.toThrow(
+      'Transaction timed out',
+    );
+    expect(mockStorageService.deleteObjectsStrict).not.toHaveBeenCalled();
   });
 
   it('recomputes the places their posts rated on user.deleted', async () => {
