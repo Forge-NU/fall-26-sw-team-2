@@ -19,14 +19,24 @@ import { maya, priya } from '@/api/mock-backend';
 
 // The map (MAP-2 #46, docs/architecture/map.md) and the place sheet (MAP-3 #47)
 
-/** The filters a pin was fetched with, sent unchanged to the place's pages */
-export type MapFilters = { audience: MapAudience; category: LocationCategory | null };
+/**
+ * The filters a pin was fetched with, sent unchanged to the place's pages.
+ * With `userId` it's one traveler's map (MAP-4 #95), and `audience` is ignored.
+ */
+export type MapFilters = { audience: MapAudience; category: LocationCategory | null; userId?: string | null };
 
-// MapFilterQuery's params, as a plain object for the API client
-const filterQuery = ({ audience, category }: MapFilters): Record<string, string> & MapFilterQuery => ({
-  audience,
+// MapFilterQuery's params, as a plain object for the API client. The app sends
+// audience or userId, never both (docs/architecture/map.md "Filters").
+const filterQuery = ({ audience, category, userId }: MapFilters): Record<string, string> & MapFilterQuery => ({
+  ...(userId ? { userId } : { audience }),
   ...(category ? { category } : {}),
 });
+
+/** Whose posts the filters count, for query keys: an audience, or one traveler */
+export const mapScope = ({ audience, userId }: MapFilters): string => (userId ? `user:${userId}` : audience);
+
+// The mock has no per-person data, so one traveler's map shows what friends see
+const mockAudience = ({ audience, userId }: MapFilters): MapAudience => (userId ? 'friends' : audience);
 
 const locationPath = (id: string, rest = '') => `/api/locations/${encodeURIComponent(id)}${rest}`;
 
@@ -48,7 +58,7 @@ export const getLocationDetail = withMock({
     await mockDelay();
     const place = MOCK_PLACES.find((p) => p.location.id === id);
     if (!place) mockError(404, 'Location not found', locationPath(id));
-    const stats = place.stats[filters.audience];
+    const stats = place.stats[mockAudience(filters)];
     return { ...place.location, rating: stats.rating, postCount: stats.postCount };
   },
 });
@@ -68,7 +78,7 @@ export const lookupMapboxPlace = withMock({
     await mockDelay();
     const place = MOCK_PLACES.find((p) => p.location.providerPlaceId === mapboxId);
     if (!place) return null;
-    const stats = place.stats[filters.audience];
+    const stats = place.stats[mockAudience(filters)];
     return { ...place.location, rating: stats.rating, postCount: stats.postCount };
   },
 });
@@ -90,7 +100,7 @@ export const getLocationPeople = withMock({
   mock: async (id: string, filters: MapFilters, sort: LocationPeopleSort): Promise<LocationPeopleResponse> => {
     await mockDelay();
     const place = MOCK_PLACES.find((p) => p.location.id === id);
-    if (!place || filters.audience === 'me') return { items: [] };
+    if (!place || mockAudience(filters) === 'me') return { items: [] };
     const items = [
       { user: maya, saveCount: 18, reviewCount: 2, postCount: 2, trip: { id: 'mock-trip-maya', title: 'Lisbon long weekend' } },
       { user: priya, saveCount: 5, reviewCount: 3, postCount: 3, trip: { id: 'mock-trip-priya', title: 'Portugal with the crew' } },
@@ -199,7 +209,9 @@ function combine(ratings: (LocationRating | null)[]): LocationRating | null {
 
 // Clusters by city once the viewport is wider than a few degrees, so the
 // mock shows both kinds of pin
-function mockPins(bounds: MapBounds, { audience, category }: MapFilters): MapPinsResponse {
+function mockPins(bounds: MapBounds, filters: MapFilters): MapPinsResponse {
+  const audience = mockAudience(filters);
+  const { category } = filters;
   const matching = MOCK_PLACES.filter(
     (p) =>
       p.stats[audience].postCount > 0 &&

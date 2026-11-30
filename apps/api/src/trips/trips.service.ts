@@ -32,7 +32,10 @@ import {
   refreshLocationRatings,
 } from '../locations/location-ratings';
 import { CUSTOM_PROVIDER } from '../locations/custom-locations';
-import { toLocation } from '../locations/locations.service';
+import {
+  locationSaveInclude,
+  toLocation,
+} from '../locations/locations.service';
 import type {
   ActiveTripsResponse,
   PaginatedResponse,
@@ -58,7 +61,7 @@ function tripInclude(viewerId: string) {
   return {
     owner: { select: userSummarySelect },
     _count: { select: { posts: true, saves: true } },
-    location: true,
+    location: { include: locationSaveInclude(viewerId) },
     // Trip photo: the one the owner picked (#163), else the first photo of the
     // first post
     coverMedia: { select: { s3Key: true } },

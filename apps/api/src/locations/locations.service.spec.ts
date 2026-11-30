@@ -1,7 +1,7 @@
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import type { ResolveLocationRequest } from 'shared-types';
-import { LocationsService } from './locations.service';
+import { LocationsService, locationSaveInclude } from './locations.service';
 
 describe('LocationsService', () => {
   let service: LocationsService;
@@ -100,6 +100,7 @@ describe('LocationsService', () => {
           category: null,
         },
         update: {},
+        include: locationSaveInclude(userId),
       });
     });
 
@@ -152,7 +153,7 @@ describe('LocationsService', () => {
       });
 
       expect(mockPrismaService.location.findUniqueOrThrow).toHaveBeenCalledWith(
-        { where },
+        { where, include: locationSaveInclude(userId) },
       );
     });
 
@@ -248,6 +249,7 @@ describe('LocationsService', () => {
           countryCode: null,
           category: null,
           rating: null,
+          savedByMe: false,
         },
       });
       // created_by isn't part of the response

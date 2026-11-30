@@ -17,7 +17,10 @@ import {
 } from '../common/pagination';
 import { toUserSummary, userSummarySelect } from '../common/user-summary';
 import { formatDateOnly, parseDateOnly } from '../common/dates';
-import { toLocation } from '../locations/locations.service';
+import {
+  locationSaveInclude,
+  toLocation,
+} from '../locations/locations.service';
 import { assertCanAttachLocation } from '../locations/custom-locations';
 import {
   canViewTrip,
@@ -38,7 +41,7 @@ import type {
 function storyInclude(viewerId: string) {
   return {
     owner: { select: userSummarySelect },
-    location: true,
+    location: { include: locationSaveInclude(viewerId) },
     trip: {
       select: {
         id: true,

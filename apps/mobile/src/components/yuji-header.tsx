@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { NotificationBell } from '@/components/notifications/notification-bell';
 import { IconButton } from '@/components/ui/icon-button';
 import { Material } from '@/components/ui/material';
+import { BrandTokens } from '@/constants/brand-tokens';
 import { Spacing, Theme } from '@/constants/theme';
 
 // Width ÷ height of the "yuji" wordmark (Figma: Main Design File › Logo v2)
@@ -23,6 +24,25 @@ export function YujiLogo({ size = 26 }: { size?: number }) {
 
 // The header row's height, not counting `topInset`
 export const YUJI_HEADER_HEIGHT = 60;
+
+// The app icon tile: the white wordmark on the logo coral. Tops the auth and onboarding screens.
+export function YujiAppIcon() {
+  const { size, borderRadius, background, wordmarkHeight, wordmarkColor } = BrandTokens.appIcon;
+  return (
+    <View
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel="Yuji"
+      style={{ width: size, height: size, borderRadius, backgroundColor: background, alignItems: 'center', justifyContent: 'center' }}>
+      <Image
+        source={require('@/assets/images/yuji/wordmark.png')}
+        style={{ width: wordmarkHeight * WORDMARK_ASPECT_RATIO, height: wordmarkHeight }}
+        contentFit="contain"
+        tintColor={wordmarkColor}
+      />
+    </View>
+  );
+}
 
 export type YujiHeaderProps = {
   /** Shows a + next to the bell: the backup for when the Post tab can't open the sheet (#160 option B) */
