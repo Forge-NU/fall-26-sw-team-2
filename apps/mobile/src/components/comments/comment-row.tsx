@@ -157,7 +157,7 @@ const styles = StyleSheet.create({
   name: { flexShrink: 1 },
   actions: { flexDirection: 'row', gap: Spacing.three },
   action: { alignSelf: 'flex-start', justifyContent: 'center', minHeight: ContentTokens.actionSize },
-  pressed: { opacity: ContentTokens.disabledOpacity },
+  pressed: { opacity: ContentTokens.pressedOpacity },
   loading: { alignSelf: 'flex-start', paddingVertical: Spacing.two },
   repliesError: { gap: Spacing.one },
 });

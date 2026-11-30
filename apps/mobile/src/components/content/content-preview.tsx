@@ -201,6 +201,30 @@ export function ContentPreview() {
           },
         ]}
       />
+      {/* onCountPress: the heart likes, the count opens who liked it. At 0 the count isn't a target. */}
+      <StatRow
+        items={[
+          {
+            key: "likes",
+            label: "likes",
+            icon: "heart",
+            count: 12 + Number(liked),
+            selected: liked,
+            onPress: () => setLiked((value) => !value),
+            onCountPress: notify("Likes selected."),
+            countLabel: "See who liked this",
+          },
+          {
+            key: "no-likes",
+            label: "likes",
+            icon: "heart",
+            count: 0,
+            onPress: notify("Like selected."),
+            onCountPress: notify("Likes selected."),
+            countLabel: "See who liked this",
+          },
+        ]}
+      />
       <AppText variant="supporting">TripCard</AppText>
       <TripCard
         trip={trip}

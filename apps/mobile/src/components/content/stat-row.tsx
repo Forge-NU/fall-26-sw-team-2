@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
     marginLeft: -Spacing.one,
     paddingRight: Spacing.one,
   },
-  pressed: { opacity: ContentTokens.disabledOpacity },
+  pressed: { opacity: ContentTokens.pressedOpacity },
   row: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.three },
   stat: {
     flexDirection: "row",

@@ -16,7 +16,8 @@ import { useCurrentUser } from '@/lib/current-user';
 const POST_ERRORS = { 404: 'It may have been deleted.', other: "Couldn't delete the post. Try again." };
 
 /**
- * One post (POST-01, POST-02), with its comments in a sheet (`./comments`).
+ * One post (#43 POST-3, frames POST-01 and POST-02), with its comments in a
+ * sheet (`./comments`).
  * The post's owner can edit or delete it. A deleted post, or one in someone
  * else's draft trip, is a 404 (POST-07).
  */

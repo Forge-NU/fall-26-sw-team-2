@@ -10,8 +10,11 @@ linked from the PR template. Background is in
 - [ ] The screen uses `Screen` from `@/components/ui/screen`, with its header in
   the `header` prop (usually a `ScreenHeader`). No hand-rolled `SafeAreaView`,
   background color or side padding.
-- [ ] Sheets use `BottomSheet`, and confirmations use `confirmAction` from
-  `lib/confirm.ts` (the iOS system alert). Its message only adds a fact the
+- [ ] Sheets use `BottomSheet`. The exception is a sheet that's its own route
+  and drags between heights, like comments: present it as an expo-router
+  `formSheet` in `app/_layout.tsx`, with `SheetTokens.radius` for its corners.
+- [ ] Confirmations use `confirmAction` from `lib/confirm.ts` (the system alert,
+  or the browser's confirm dialog on web). Its message only adds a fact the
   title doesn't, and destructive actions pass `destructive`.
 - [ ] A load failure uses `LoadError` ("Couldn't load …" and "Try again"),
   never the raw error text.

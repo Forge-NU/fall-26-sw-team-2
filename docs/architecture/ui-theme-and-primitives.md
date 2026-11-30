@@ -58,6 +58,7 @@ loading, error or empty state in place of the content.
 | `header` | Stays above the content. Usually a `ScreenHeader`. |
 | `scroll` | Wraps the content in a `ScrollView`. Leave it off when the screen has its own `FlatList`. |
 | `edges` | Safe-area edges, default top and bottom. Tab screens use `['top']`. |
+| `refreshing`, `onRefresh` | With `scroll`: pull to refresh calls `onRefresh`, with the spinner while `refreshing`. A screen with its own `FlatList` gives it a `RefreshControl` instead. |
 | `loading`, `loadingFallback` | Shows `loadingFallback`, or a few `Skeleton` rows. |
 | `error`, `onRetry`, `errorState` | Any non-null `error` shows an `EmptyState` with `getErrorMessage(error)` and Try again. `errorState` overrides parts of it. Pass `null` once there's data, so a failed refresh doesn't hide what already loaded. |
 | `empty` | `EmptyState` props, shown instead of the content when set. |

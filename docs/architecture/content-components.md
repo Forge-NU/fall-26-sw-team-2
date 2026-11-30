@@ -16,7 +16,7 @@ Import components from `@/components/content/<file-name>`.
 | `PostCard` | `post`, optional `stats`, `onPress`, `onUserPress` and `onShare`. Shows photos, location, rating, caption and date. |
 | `MediaCarousel` | `items`: image media. Supports swiping, arrows, page count and empty/failed-image fallbacks. Single photos hide paging controls. |
 | `UserRow` | `user`, optional `subtitle`, `verified`, `onPress` and button `action`. |
-| `StatRow` | `items`: counts with labels, optional icons, selection state and callbacks. |
+| `StatRow` | `items`: counts with labels, optional icons, selection state and callbacks. `onCountPress` (with `countLabel`) makes the count its own button next to the icon, e.g. a like count that opens who liked it while the heart still likes. A count of 0 isn't a target. |
 
 ```tsx
 import { TripCard } from '@/components/content/trip-card';

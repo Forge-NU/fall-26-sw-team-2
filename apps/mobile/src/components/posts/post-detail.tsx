@@ -23,9 +23,10 @@ export type PostDetailProps = {
 };
 
 /**
- * Everything about one post on post detail (POST-01, POST-02): author, photos,
- * likes, comments and saves, the place with the author's rating, the caption
- * and a link to the trip. Comments open in a sheet over it.
+ * Everything about one post on post detail (#43 POST-3, frames POST-01 and
+ * POST-02): author, photos, likes, comments and saves, the place with the
+ * author's rating, the caption and a link to the trip. Comments open in a
+ * sheet over it.
  */
 export function PostDetail({ post, onCommentPress, fromTrip = false }: PostDetailProps) {
   const photos = post.media.filter((item): item is Photo => item.mediaType === 'image');
@@ -104,5 +105,5 @@ const styles = StyleSheet.create({
     gap: Spacing.one,
   },
   tripName: { flexShrink: 1 },
-  pressed: { opacity: ContentTokens.disabledOpacity },
+  pressed: { opacity: ContentTokens.pressedOpacity },
 });
