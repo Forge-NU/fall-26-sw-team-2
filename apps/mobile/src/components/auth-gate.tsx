@@ -93,6 +93,11 @@ function ClerkAuthGate({ children }: { children: ReactNode }) {
   const handleSignOut = async () => {
     try {
       await signOut();
+    } catch (error) {
+      // Still signed in, e.g. offline. Reload the profile so the app comes back
+      // instead of waiting on the spinner forever; the caller shows the error.
+      setRetryCount((count) => count + 1);
+      throw error;
     } finally {
       // Even if Clerk fails, e.g. because a deleted account's session is already
       // gone, don't let the next account see this one's cached trips and posts

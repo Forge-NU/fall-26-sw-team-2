@@ -12,6 +12,8 @@ export type Photo = Omit<MediaResponse, "mediaType"> & { mediaType: "image" };
 
 type CarouselProps = {
   items: readonly Photo[];
+  /** A fixed photo height (the trip page's 300), instead of one from the width */
+  height?: number;
   /**
    * card: square photos with the large radius and no badge or arrows; the
    * post card shows the page with its own dots (Figma "Post card")
@@ -27,7 +29,7 @@ export function MediaCarousel(props: CarouselProps) {
     <Carousel key={props.items.map((item) => item.id).join(":")} {...props} />
   );
 }
-function Carousel({ items, variant = "default", onIndexChange }: CarouselProps) {
+function Carousel({ items, height, variant = "default", onIndexChange }: CarouselProps) {
   const card = variant === "card";
   const [width, setWidth] = useState(0);
   const [index, setIndexState] = useState(0);
@@ -86,6 +88,7 @@ function Carousel({ items, variant = "default", onIndexChange }: CarouselProps) 
                   key={item.url}
                   photo={item}
                   width={width}
+                  height={height}
                   square={card}
                   label={`Photo ${i + 1} of ${items.length}`}
                 />
@@ -138,11 +141,13 @@ function Carousel({ items, variant = "default", onIndexChange }: CarouselProps) 
 function PhotoFrame({
   photo,
   width,
+  height,
   square,
   label,
 }: {
   photo: Photo;
   width: number;
+  height?: number;
   square: boolean;
   label: string;
 }) {
@@ -154,12 +159,14 @@ function PhotoFrame({
         square && styles.squarePhoto,
         {
           width,
-          height: square
-            ? width
-            : Math.min(
-                width / ContentTokens.photoAspectRatio,
-                ContentTokens.maxPhotoHeight,
-              ),
+          height:
+            height ??
+            (square
+              ? width
+              : Math.min(
+                  width / ContentTokens.photoAspectRatio,
+                  ContentTokens.maxPhotoHeight,
+                )),
         },
       ]}
     >

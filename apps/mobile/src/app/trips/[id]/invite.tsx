@@ -6,7 +6,7 @@ import type { SearchPerson } from 'shared-types';
 import { MAX_TRIP_PEOPLE } from '@/api/collaboration';
 import { ListEmpty } from '@/components/content/list-states';
 import { UserRow } from '@/components/content/user-row';
-import { tripErrorState } from '@/components/trips/trip-error-state';
+import { tripScreenError } from '@/components/trips/trip-error-state';
 import { AppText } from '@/components/ui/app-text';
 import { Input } from '@/components/ui/input';
 import { LoadError } from '@/components/ui/load-error';
@@ -65,12 +65,11 @@ export default function InviteScreen() {
   return (
     <Screen
       loading={members.isPending || invites.isPending}
-      error={members.data && invites.data ? null : error}
+      {...tripScreenError(members.data && invites.data ? null : error)}
       onRetry={() => {
         void members.refetch();
         void invites.refetch();
       }}
-      errorState={tripErrorState(error)}
       header={
         <ScreenHeader
           title="Invite people"

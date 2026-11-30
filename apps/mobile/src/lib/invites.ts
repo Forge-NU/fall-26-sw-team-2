@@ -53,8 +53,8 @@ export function withoutMember(
 }
 
 /**
- * The avatars the members row shows: the first `max` people (the owner first,
- * as the API orders them), and how many more there are.
+ * The avatars the trip page's people line shows: the first `max` people (the
+ * owner first, as the API orders them), and how many more there are.
  */
 export function memberAvatars<T>(members: T[], max = 5): { shown: T[]; more: number } {
   return { shown: members.slice(0, max), more: Math.max(0, members.length - max) };

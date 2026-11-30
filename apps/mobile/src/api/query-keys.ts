@@ -27,7 +27,7 @@ export const queryKeys = {
   // doesn't refetch these too.
   tripInvites: (tripId: string) => ['trip-invites', tripId] as const,
   inviteSearch: (tripId: string, q: string) => ['trip-invites', tripId, 'search', q] as const,
-  // Everyone on a trip (#133), for the members row and sheet (#138)
+  // Everyone on a trip (#133), for the trip page's people line and the members sheet (#138)
   tripMembers: (tripId: string) => ['trip-members', tripId] as const,
   // Trips you own or joined (#133). Leaving a trip refreshes it.
   planningTrips: ['me', 'trips', 'planning'] as const,

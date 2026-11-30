@@ -7,6 +7,8 @@ import { RangeCalendar, RangeSummary } from '@/components/trips/range-calendar';
 import { Chip, GlassChip, MenuButton } from '@/components/ui/chip';
 import { DateField } from '@/components/ui/date-field';
 import { FiltersButton } from '@/components/ui/filters-button';
+import { EmptyState } from '@/components/ui/empty-state';
+import { SearchFiltersSheet } from '@/components/search/search-filters-sheet';
 import { Input } from '@/components/ui/input';
 import { LoadError } from '@/components/ui/load-error';
 import { Message } from '@/components/ui/message';
@@ -19,6 +21,7 @@ import { Screen } from '@/components/ui/screen';
 import { SearchField } from '@/components/ui/search-field';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { SettingsRow, SettingsSection } from '@/components/ui/settings-row';
 import { StarRating } from '@/components/ui/star-rating';
 import { TabBar } from '@/components/ui/tab-bar';
 import { Toggle } from '@/components/ui/toggle';
@@ -28,6 +31,7 @@ import { RatingTokens, type RatingSize } from '@/constants/rating-tokens';
 import { Radii, Spacing, Theme } from '@/constants/theme';
 import { confirmAction } from '@/lib/confirm';
 import { ratingValueText } from '@/lib/rating';
+import { defaultSearchFilters } from '@/lib/search/filters';
 import { nextRange, tripRangeSummary, type DateRange } from '@/lib/trip-form';
 
 const SCREEN_STATES = ['content', 'loading', 'empty', 'error'] as const;
@@ -52,6 +56,8 @@ export function PrimitivesPreview() {
   const [side, setSide] = useState<'posts' | 'bucket'>('posts');
   const [scope, setScope] = useState<'all' | 'people' | 'places' | 'trips' | 'posts'>('all');
   const [saved, setSaved] = useState(false);
+  const [filtersSheet, setFiltersSheet] = useState(false);
+  const [searchFilters, setSearchFilters] = useState(defaultSearchFilters);
   const [search, setSearch] = useState('Lis');
   const [range, setRange] = useState<DateRange>({ startDate: '2026-10-12', endDate: '2026-10-18' });
   const [menuValue, setMenuValue] = useState<'me' | 'friends' | 'everyone'>('friends');
@@ -189,7 +195,24 @@ export function PrimitivesPreview() {
         <FiltersButton onPress={() => undefined} />
         <FiltersButton open onPress={() => undefined} />
         <FiltersButton count={3} onPress={() => undefined} />
+        <Button title="Filters sheet" variant="secondary" size="small" onPress={() => setFiltersSheet(true)} />
       </View>
+      {/* The grouped BottomSheet (search Filters, MAP-06a) */}
+      <SearchFiltersSheet
+        visible={filtersSheet}
+        onClose={() => setFiltersSheet(false)}
+        tab="all"
+        value={searchFilters}
+        onChange={setSearchFilters}
+      />
+
+      <AppText variant="title">Empty state, badge</AppText>
+      <EmptyState
+        variant="badge"
+        icon="search-outline"
+        title="No results"
+        action={{ title: 'Clear filters', variant: 'primary', onPress: () => undefined }}
+      />
 
       <AppText variant="title">Menu popover</AppText>
       <MenuPopover
@@ -328,6 +351,19 @@ export function PrimitivesPreview() {
         {ratingValueText(rating)} · tap the same star to clear
       </AppText>
 
+      <AppText variant="title">Settings rows</AppText>
+      <View style={[styles.full, styles.settings]}>
+        <SettingsSection title="Account">
+          <SettingsRow icon="edit" label="Edit profile" onPress={() => undefined} />
+          <SettingsRow icon="users" label="With a value" value="12" onPress={() => undefined} />
+          <SettingsRow icon="user-round" label="Disabled" disabled onPress={() => undefined} />
+        </SettingsSection>
+        <SettingsSection>
+          <SettingsRow icon="trash" label="Delete account" tone="destructive" chevron={false} onPress={() => undefined} />
+          <SettingsRow icon="trash" label="Deleting" tone="destructive" chevron={false} busy onPress={() => undefined} />
+        </SettingsSection>
+      </View>
+
       <AppText variant="supporting">Alert</AppText>
       <Button
         title="Delete trip"
@@ -349,6 +385,7 @@ export function PrimitivesPreview() {
 const styles = StyleSheet.create({
   section: { width: '100%', maxWidth: 361, gap: Spacing.three, alignItems: 'center' },
   full: { width: '100%' },
+  settings: { gap: Spacing.four },
   glassRow: { width: '100%', flexDirection: 'row', gap: Spacing.two, padding: Spacing.two, borderRadius: Radii.md },
   ratings: { gap: Spacing.two, alignItems: 'flex-start' },
   ratingSize: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
