@@ -1,10 +1,10 @@
-import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { TripMemberResponse, TripResponse, UserSummary } from 'shared-types';
 
 import { Icon } from '@/components/icon';
 import { AppText } from '@/components/ui/app-text';
 import { Avatar } from '@/components/ui/avatar';
+import { useOpenProfile } from '@/hooks/use-open-profile';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Radii, Spacing, Theme } from '@/constants/theme';
 import { TripPageTokens } from '@/constants/trip-page-tokens';
@@ -57,7 +57,7 @@ export function TripHeader({ trip, meId, today, onTrip, members, onOpenMembers, 
             onPress={onOpenMembers}
           />
         ) : (
-          <AuthorLine trip={trip} meId={meId} whereWhen={whereWhen} />
+          <AuthorLine trip={trip} whereWhen={whereWhen} />
         )}
       </View>
       {tab && onTabChange ? (
@@ -107,17 +107,14 @@ function PeopleLine({ members, meId, whereWhen, onPress }: PeopleLineProps) {
 
 type AuthorLineProps = {
   trip: TripResponse;
-  meId: string;
   whereWhen: string;
 };
 
 // Kind=Solo (or Live): the owner, then where and when. Opens their profile.
-function AuthorLine({ trip, meId, whereWhen }: AuthorLineProps) {
+function AuthorLine({ trip, whereWhen }: AuthorLineProps) {
   const name = displayName(trip.owner);
-  const openOwner = () => {
-    if (trip.owner.id === meId) router.navigate('/profile');
-    else router.push({ pathname: '/users/[id]', params: { id: trip.owner.id } });
-  };
+  const openProfile = useOpenProfile();
+  const openOwner = () => openProfile(trip.owner.id);
   return (
     <Pressable
       accessibilityRole="link"

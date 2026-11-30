@@ -30,6 +30,7 @@ import { MapTokens } from '@/constants/map-tokens';
 import { Colors, Spacing } from '@/constants/theme';
 import { useMapPins, useTravelerPins } from '@/hooks/use-map-pins';
 import { usePlaceSearch } from '@/hooks/use-place-search';
+import { useOpenProfile } from '@/hooks/use-open-profile';
 import { useSearch } from '@/hooks/use-search';
 import { confirmAction } from '@/lib/confirm';
 import { encodeComposerPlace } from '@/lib/composer-place';
@@ -361,10 +362,10 @@ export default function ExploreScreen({
   };
 
   // Profiles open above the tabs, so Back returns to this search
+  const openUserProfile = useOpenProfile();
   const openProfile = (userId: string) => {
     Keyboard.dismiss();
-    if (userId === currentUser.id) router.navigate('/profile');
-    else router.push({ pathname: '/users/[id]', params: { id: userId } });
+    openUserProfile(userId);
   };
 
   const locationIsOff = () =>

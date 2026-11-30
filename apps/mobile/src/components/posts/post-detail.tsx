@@ -13,6 +13,7 @@ import { Icon } from '@/components/icon';
 import { AppText } from '@/components/ui/app-text';
 import { StarRating } from '@/components/ui/star-rating';
 import { ContentTokens } from '@/constants/content-tokens';
+import { useOpenProfile } from '@/hooks/use-open-profile';
 import { Palette } from '@/constants/palette';
 import { Spacing, Typography } from '@/constants/theme';
 import { formatDate } from '@/utils/local-date';
@@ -30,6 +31,7 @@ export function PostDetail({ post, onCommentPress, fromTrip = false }: PostDetai
   const photos = post.media.filter((item): item is Photo => item.mediaType === 'image');
   const placeName = post.location?.name ?? post.customLocationName;
   const placeRating = post.location?.rating;
+  const openProfile = useOpenProfile();
 
   const openTrip = () =>
     // Pushes the trip page when there's nothing to go back to, e.g. a deep link
@@ -39,8 +41,12 @@ export function PostDetail({ post, onCommentPress, fromTrip = false }: PostDetai
 
   return (
     <View style={styles.post}>
-      {/* Not tappable yet, same as the trip page: profiles live inside the Profile tab */}
-      <UserRow user={post.author} subtitle={formatDate(post.visitedOn)} subtitleIcon="calendar" />
+      <UserRow
+        user={post.author}
+        subtitle={formatDate(post.visitedOn)}
+        subtitleIcon="calendar"
+        onPress={() => openProfile(post.author.id)}
+      />
 
       <MediaCarousel items={photos} />
 

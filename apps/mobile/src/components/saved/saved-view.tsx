@@ -16,6 +16,7 @@ import { TabBar } from '@/components/ui/tab-bar';
 import { YujiHeader } from '@/components/yuji-header';
 import { Spacing } from '@/constants/theme';
 import { useInfiniteList } from '@/hooks/use-infinite-list';
+import { useOpenProfile } from '@/hooks/use-open-profile';
 import { engagementKeys, uniqueById, type SaveTarget } from '@/lib/engagement-cache';
 import { sharePost } from '@/lib/share-post';
 
@@ -113,6 +114,7 @@ function SavedTrips() {
 }
 
 function SavedPosts() {
+  const openProfile = useOpenProfile();
   const posts = useInfiniteList<PostResponse>({
     queryKey: engagementKeys.savedList('post'),
     fetchPage: listSavedPosts,
@@ -130,6 +132,7 @@ function SavedPosts() {
           post={item}
           stats={postStats(item, { onCommentsPress: () => openPost(item.id) })}
           onPress={() => openPost(item.id)}
+          onUserPress={() => openProfile(item.author.id)}
           onShare={() => sharePost(item)}
         />
       )}
