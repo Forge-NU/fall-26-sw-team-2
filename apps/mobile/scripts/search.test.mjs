@@ -268,3 +268,60 @@ test('the real endpoint sends the request as query params to GET /api/search', a
     else process.env.EXPO_PUBLIC_API_MOCKS = previousMode;
   }
 });
+
+test('All sends every applicable filter with no type, and no request carries a distance', () => {
+  const filters = { ...defaultSearchFilters(), from: '2026-06-01', to: '2026-06-30', minRating: 4.5, category: 'food' };
+  assert.deepEqual(buildSearchRequest('Lisbon', 'all', filters), {
+    q: 'Lisbon', sort: 'relevance', from: '2026-06-01', to: '2026-06-30', minRating: 4.5, category: 'food',
+  });
+  // People has no rating
+  assert.equal(buildSearchRequest('Lisbon', 'people', filters).minRating, undefined);
+  for (const tab of ['all', 'people', 'places', 'trips', 'posts']) {
+    const request = buildSearchRequest('Lisbon', tab, filters);
+    for (const key of ['lat', 'lng', 'radiusKm']) assert.equal(key in request, false, `${tab} sent ${key}`);
+  }
+});
+
+test('a half-picked date range is valid and sends only its start; places ignore dates', () => {
+  const half = { ...defaultSearchFilters(), from: '2026-06-01', to: null };
+  assert.equal(filterError(half, 'trips'), null);
+  const request = buildSearchRequest('Lisbon', 'trips', half);
+  assert.equal(request.from, '2026-06-01');
+  assert.equal('to' in request, false);
+  assert.equal(filterError({ ...defaultSearchFilters(), from: '2026-02-30' }, 'places'), null);
+});
+
+test('filter labels: singular and zero counts, rating round-trips, partial and cross-year dates', () => {
+  assert.equal(resultCountLabel('all', 1, false), '1 result');
+  assert.equal(resultCountLabel('people', 0, false), '0 people');
+  for (const value of [null, 4, 4.5]) assert.equal(minRatingOf(ratingChoice(value)), value);
+  assert.equal(datesLabel({ from: '2026-12-04', to: null }), null);
+  assert.equal(datesLabel({ from: '2026-12-30', to: '2027-01-02' }), 'Dec 30, 2026 – Jan 2, 2027');
+  // Category isn't one of the Filters sheet's rows, so it doesn't add to the badge
+  assert.equal(activeFilterCount({ ...defaultSearchFilters(), category: 'food' }, 'places'), 0);
+  assert.equal(activeFilterCount({ ...defaultSearchFilters(), from: '2026-06-01', to: '2026-06-02' }, 'trips'), 1);
+  assert.equal(hasActiveFilters({ ...defaultSearchFilters(), minRating: 4 }, 'people'), false);
+  assert.equal(hasActiveFilters({ ...defaultSearchFilters(), category: 'food' }, 'all'), true);
+});
+
+test('unknown country codes are null with or without Intl', async () => {
+  const { countryName } = await import('../src/lib/search/place-line.ts');
+  assert.equal(countryName('ZZ'), null);
+  assert.equal(countryName(''), null);
+  assert.equal(countryName(null), null);
+  // An unknown code falls back to the region
+  assert.equal(placeAreaLine({ city: 'Pristina', region: 'Pristina District', countryCode: 'QQ' }), 'Pristina, Pristina District');
+  assert.equal(placeAreaLine({ city: null, region: 'Kyoto', countryCode: null }), 'Kyoto');
+});
+
+test('mock search narrows places to the category chip, like the API', async () => {
+  const mock = createSearchMock(createSearchFixtures(), 0);
+  const all = await mock({ q: 'lisbon', type: 'places', limit: 50 });
+  const food = await mock({ q: 'lisbon', type: 'places', category: 'food', limit: 50 });
+  assert.ok(food.items.length > 0);
+  assert.ok(food.items.every((place) => place.category === 'food'));
+  assert.ok(food.items.length < all.items.length);
+  // The All preview's places are narrowed too
+  const preview = await mock({ q: 'lisbon', category: 'food' });
+  assert.ok(preview.places.every((place) => place.category === 'food'));
+});

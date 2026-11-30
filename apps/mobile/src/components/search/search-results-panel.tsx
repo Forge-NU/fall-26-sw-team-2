@@ -134,9 +134,11 @@ export function SearchResultsPanel({ search, onFilters, filtersOpen = false, onP
           ))}
         </ScrollView>
       )}
-      {search.status === 'ready' && (
+      {/* Stays up while a filter change reloads or fails, so the control just
+          used doesn't vanish; only the count waits for the results */}
+      {search.status !== 'idle' && (
         <View style={styles.resultsHeader}>
-          {count > 0 ? (
+          {search.status === 'ready' && count > 0 ? (
             <AppText variant="subhead" color="textSecondary" accessibilityLiveRegion="polite">
               {resultCountLabel(search.tab, count, more)}
             </AppText>
@@ -144,7 +146,7 @@ export function SearchResultsPanel({ search, onFilters, filtersOpen = false, onP
             <View />
           )}
           <View style={styles.actions}>
-            {controls.sort && count > 0 && (
+            {controls.sort && (search.status !== 'ready' || count > 0) && (
               <MenuButton
                 label={sortLabel}
                 on={filters.sort !== 'relevance'}

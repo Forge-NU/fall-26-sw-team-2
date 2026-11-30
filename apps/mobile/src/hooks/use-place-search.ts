@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
 import { searchPlaces } from '@/api/locations';
@@ -19,12 +19,17 @@ export function usePlaceSearch(query: string, sessionToken: string, types?: read
   }, [query]);
 
   const enabled = debounced.length >= MIN_PLACE_QUERY;
+  const kinds = types?.join(',') ?? 'all';
+  const category = poiCategory ?? 'any';
   const result = useQuery({
-    queryKey: ['places', 'search', debounced, sessionToken, types?.join(',') ?? 'all', poiCategory ?? 'any'],
+    queryKey: ['places', 'search', debounced, sessionToken, kinds, category],
     queryFn: () => searchPlaces(debounced, sessionToken, types, poiCategory),
     enabled,
     staleTime: 5 * 60_000,
-    placeholderData: keepPreviousData,
+    // Keep the last list while the next query loads, but only for the same kind
+    // of place: a new category chip mustn't show the old category's places
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[4] === kinds && previousQuery.queryKey[5] === category ? previous : undefined,
   });
 
   return {

@@ -18,7 +18,8 @@ export function countryName(code: string | null): string | null {
   const upper = code.toUpperCase();
   try {
     const name = countryNames?.of(upper);
-    if (name && name !== upper) return name;
+    // Intl names codes it doesn't know (ZZ) "Unknown Region"; the table returns null
+    if (name && name !== upper && name !== 'Unknown Region') return name;
   } catch {
     // Not a region code Intl knows; try the table
   }
