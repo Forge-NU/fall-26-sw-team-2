@@ -19,7 +19,8 @@ linked from the PR template. Background is in
 ## Components
 
 - [ ] Text is `AppText`, buttons are `Button` or `IconButton`, fields are
-  `Input` or `DateField`, tags and day tabs are `Pill`.
+  `Input` or `DateField`, chips and day tabs are `Chip`, and two- to five-way
+  switches are `SegmentedControl`.
 - [ ] Trips, posts, people and counts use the UI-2 components (`TripCard`,
   `PostCard`, `MediaCarousel`, `UserRow`, `StatRow`) instead of a local copy.
 - [ ] If you needed something that isn't there, add it to `components/ui/` or
