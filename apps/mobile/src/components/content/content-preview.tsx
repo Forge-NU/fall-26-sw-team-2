@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/toast-provider";
 import { UserRow } from "./user-row";
 import { StatRow } from "./stat-row";
 import { TripCard, TripCardSkeleton } from "./trip-card";
+import { ListEmpty } from "./list-states";
 import { StoryBubble, StoryBubbleSkeleton } from "@/components/feed/story-bubble";
 import { PostCard } from "./post-card";
 import { PostGridSkeleton, PostTile } from "./post-tile";
@@ -201,6 +202,17 @@ export function ContentPreview() {
           },
         ]}
       />
+      <AppText variant="supporting">ListEmpty, cards loading (Saved)</AppText>
+      <ListEmpty list={LOADING} cards title="" />
+      <AppText variant="supporting">ListEmpty, badge (Saved)</AppText>
+      <ListEmpty
+        badge
+        icon="bookmark-outline"
+        title="No saved trips yet"
+        description="Tap the bookmark on a trip to keep it here."
+      />
+      <AppText variant="supporting">TripCard, compact (Saved)</AppText>
+      <TripCard trip={trip} variant="compact" onPress={notify("Lisbon itinerary selected.")} />
       <AppText variant="supporting">TripCard</AppText>
       <TripCard
         trip={trip}
@@ -285,3 +297,14 @@ export function ContentPreview() {
     </View>
   );
 }
+
+// ListEmpty's first load, for its skeletons
+const LOADING = {
+  isPending: true,
+  isError: false,
+  error: null,
+  refetch: () => Promise.reject(new Error("unused")),
+  isFetchingNextPage: false,
+  isFetchNextPageError: false,
+  fetchNextPage: () => Promise.reject(new Error("unused")),
+} as const;

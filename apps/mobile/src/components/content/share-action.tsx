@@ -10,8 +10,8 @@ export function ShareAction({
 }) {
   return (
     <IconButton
-      icon="send"
-      iconSize={Spacing.three + Spacing.one}
+      icon="share"
+      iconSize={Spacing.four}
       accessibilityLabel={label}
       onPress={onPress}
     />

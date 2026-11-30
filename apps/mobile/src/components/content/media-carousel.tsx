@@ -14,17 +14,30 @@ type CarouselProps = {
   items: readonly Photo[];
   /** A fixed photo height (the trip page's 300), instead of one from the width */
   height?: number;
+  /**
+   * card: square photos with the large radius and no badge or arrows; the
+   * post card shows the page with its own dots (Figma "Post card")
+   */
+  variant?: "default" | "card";
+  /** The photo now showing, for dots drawn outside the carousel */
+  onIndexChange?: (index: number) => void;
 };
 
-export function MediaCarousel({ items, height }: CarouselProps) {
+export function MediaCarousel(props: CarouselProps) {
   // Reset the page on data changes; a width change remounts only the pager.
   return (
-    <Carousel key={items.map((item) => item.id).join(":")} items={items} height={height} />
+    <Carousel key={props.items.map((item) => item.id).join(":")} {...props} />
   );
 }
-function Carousel({ items, height }: CarouselProps) {
+function Carousel({ items, height, variant = "default", onIndexChange }: CarouselProps) {
+  const card = variant === "card";
   const [width, setWidth] = useState(0);
-  const [index, setIndex] = useState(0);
+  const [index, setIndexState] = useState(0);
+  const setIndex = (next: number) => {
+    if (next === index) return;
+    setIndexState(next);
+    onIndexChange?.(next);
+  };
   const list = useRef<FlatList<Photo>>(null);
   const move = (next: number) => {
     setIndex(next);
@@ -32,7 +45,7 @@ function Carousel({ items, height }: CarouselProps) {
   };
   return (
     <View
-      style={styles.container}
+      style={[styles.container, card && styles.cardContainer]}
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
     >
       {items.length === 0 ? (
@@ -76,11 +89,12 @@ function Carousel({ items, height }: CarouselProps) {
                   photo={item}
                   width={width}
                   height={height}
+                  square={card}
                   label={`Photo ${i + 1} of ${items.length}`}
                 />
               )}
             />
-            {items.length > 1 && (
+            {items.length > 1 && !card && (
               <>
                 <View style={styles.pageBadge} pointerEvents="none">
                   <AppText
@@ -128,11 +142,13 @@ function PhotoFrame({
   photo,
   width,
   height,
+  square,
   label,
 }: {
   photo: Photo;
   width: number;
   height?: number;
+  square: boolean;
   label: string;
 }) {
   const [failed, setFailed] = useState(false);
@@ -140,14 +156,17 @@ function PhotoFrame({
     <View
       style={[
         styles.photo,
+        square && styles.squarePhoto,
         {
           width,
           height:
             height ??
-            Math.min(
-              width / ContentTokens.photoAspectRatio,
-              ContentTokens.maxPhotoHeight,
-            ),
+            (square
+              ? width
+              : Math.min(
+                  width / ContentTokens.photoAspectRatio,
+                  ContentTokens.maxPhotoHeight,
+                )),
         },
       ]}
     >
@@ -174,6 +193,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  // The card clips the strip instead, so a swipe doesn't show two rounded photos
+  cardContainer: { borderRadius: Radii.lg },
+  squarePhoto: { borderRadius: 0 },
   controls: {
     position: "absolute",
     top: 0,
