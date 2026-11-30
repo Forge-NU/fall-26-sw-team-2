@@ -44,6 +44,32 @@ export function postScrollTarget(
 }
 
 /**
+ * Where the page opens: the linked post; else the linked day (a `?post=` that
+ * isn't here falls back to the `?day=` sent with it), else today on an active
+ * trip. Null opens at the top, which is where the first day already is.
+ */
+export function pageTarget({
+  posts,
+  postParam,
+  dayParam,
+  days,
+  trip,
+  today,
+}: {
+  posts: readonly PostResponse[];
+  postParam: string | string[] | undefined;
+  dayParam: string | string[] | undefined;
+  days: string[];
+  trip: Pick<TripResponse, 'startDate' | 'endDate' | 'status'>;
+  today: string;
+}): { day: string; anchor: string } | null {
+  const linkedPost = postScrollTarget(posts, postParam, days);
+  if (linkedPost) return linkedPost;
+  const linkedDay = initialDay(dayParam, days) ?? (isActiveTrip(trip, today) ? today : null);
+  return linkedDay && linkedDay !== days[0] ? { day: linkedDay, anchor: dayAnchor(linkedDay) } : null;
+}
+
+/**
  * Where the scroll spy reads from, in content coordinates. Normally `baseLine`
  * below the top of the viewport. Over the last screen of scrolling it slides
  * down to the bottom of the viewport, so short days at the end of the page,
@@ -62,8 +88,9 @@ export function readingLine({
   baseLine: number;
 }): number {
   const maxY = contentHeight - viewportHeight;
-  if (maxY <= 0) return y + baseLine;
   const ramp = Math.min(maxY, viewportHeight);
+  // Nothing to scroll, or no viewport measured yet (a zero ramp would be 0/0)
+  if (ramp <= 0) return y + baseLine;
   const t = Math.min(1, Math.max(0, (y - (maxY - ramp)) / ramp));
   return y + baseLine + t * (viewportHeight - baseLine);
 }
@@ -85,19 +112,19 @@ export function dayAtOffset(dayTops: readonly { day: string; y: number }[], y: n
 /**
  * Which side of Posts | Bucket the page opens on. Only people on the trip (the
  * owner or a collaborator) get the Bucket, and a trip with no posts yet, still
- * being planned, opens there. A `?post=` link always opens Posts, and anyone
- * else only has Posts.
+ * being planned, opens there. A `?post=` or `?day=` link (a feed post, a
+ * story's "open trip") always opens Posts, and anyone else only has Posts.
  */
 export function defaultTab({
   onTrip,
   postCount,
-  hasPostParam,
+  linked,
 }: {
   onTrip: boolean;
   postCount: number;
-  hasPostParam: boolean;
+  linked: boolean;
 }): TripTab {
-  if (!onTrip || hasPostParam) return 'posts';
+  if (!onTrip || linked) return 'posts';
   return postCount === 0 ? 'bucket' : 'posts';
 }
 
@@ -130,8 +157,8 @@ export function tripWhereWhen(
 
 /**
  * The day Add post starts on before the page knows which day is on screen:
- * today on an active trip, otherwise the first day with posts or stories, or
- * the trip's first day.
+ * today on an active trip, otherwise the earliest day in the trip's dates
+ * with a post or story, or the trip's first day.
  */
 export function fallbackDay(
   trip: Pick<TripResponse, 'startDate' | 'endDate' | 'status'>,
@@ -140,8 +167,12 @@ export function fallbackDay(
   today: string,
 ): string {
   if (isActiveTrip(trip, today)) return today;
-  const firstDays = [posts[0]?.visitedOn, stories[0]?.storyDate].filter((d): d is string => Boolean(d));
-  return firstDays.sort()[0] ?? trip.startDate;
+  // Dates are YYYY-MM-DD, so they compare as strings. A story kept from outside
+  // the trip's dates isn't a day Add post can use.
+  const inTrip = [...posts.map((p) => p.visitedOn), ...stories.map((s) => s.storyDate)]
+    .filter((day) => day >= trip.startDate && day <= trip.endDate)
+    .sort();
+  return inTrip[0] ?? trip.startDate;
 }
 
 /**

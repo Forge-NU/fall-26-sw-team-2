@@ -26,15 +26,7 @@ import { useCurrentUser } from '@/lib/current-user';
 import { displayName } from '@/lib/display-name';
 import { toggleSave } from '@/lib/engagement';
 import { shareTrip } from '@/lib/share-trip';
-import {
-  dayAnchor,
-  defaultTab,
-  fallbackDay,
-  initialDay,
-  postScrollTarget,
-  type TripTab,
-} from '@/lib/trip-page';
-import { isActiveTrip } from '@/lib/trips';
+import { defaultTab, fallbackDay, pageTarget, type TripTab } from '@/lib/trip-page';
 import { todayLocalIso, tripDays } from '@/utils/local-date';
 
 type Params = {
@@ -156,17 +148,15 @@ function TripBody({ trip, posts, stories, meId, dayParam, postParam, refreshing,
   const today = todayLocalIso();
   const days = tripDays(trip.startDate, trip.endDate);
 
-  // Where the page opens: the linked post, the linked day, or today on an
-  // active trip. A link to a post that isn't here opens at the top. Worked out
-  // once, from the data the page opened with.
-  const [target] = useState(() => {
-    if (postParam !== undefined) return postScrollTarget(posts, postParam, days);
-    const linkedDay = initialDay(dayParam, days) ?? (isActiveTrip(trip, today) ? today : null);
-    // The first day is already at the top
-    return linkedDay && linkedDay !== days[0] ? { day: linkedDay, anchor: dayAnchor(linkedDay) } : null;
-  });
+  // Where the page opens (see pageTarget). Worked out once, from the data the
+  // page opened with.
+  const [target] = useState(() => pageTarget({ posts, postParam, dayParam, days, trip, today }));
   const [tab, setTab] = useState<TripTab>(() =>
-    defaultTab({ onTrip, postCount: posts.length, hasPostParam: typeof postParam === 'string' }),
+    defaultTab({
+      onTrip,
+      postCount: posts.length,
+      linked: typeof postParam === 'string' || typeof dayParam === 'string',
+    }),
   );
   // The Bucket mounts the first time it's opened, then both sides stay mounted
   // so switching back keeps each one's scroll position and day chips

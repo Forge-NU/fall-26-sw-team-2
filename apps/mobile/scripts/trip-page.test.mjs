@@ -7,6 +7,7 @@ import {
   defaultTab,
   fallbackDay,
   initialDay,
+  pageTarget,
   peopleNames,
   placeAnchor,
   postAnchor,
@@ -107,13 +108,13 @@ test('a page just taller than the screen reaches each short day in turn', () => 
 
 test('defaultTab opens an empty trip on the Bucket for people on it, and everything else on Posts', () => {
   // The owner or a collaborator
-  assert.equal(defaultTab({ onTrip: true, postCount: 0, hasPostParam: false }), 'bucket');
-  assert.equal(defaultTab({ onTrip: true, postCount: 3, hasPostParam: false }), 'posts');
-  // A ?post= link always lands on Posts
-  assert.equal(defaultTab({ onTrip: true, postCount: 0, hasPostParam: true }), 'posts');
+  assert.equal(defaultTab({ onTrip: true, postCount: 0, linked: false }), 'bucket');
+  assert.equal(defaultTab({ onTrip: true, postCount: 3, linked: false }), 'posts');
+  // A ?post= or ?day= link (feed post, a story's "open trip") always lands on Posts
+  assert.equal(defaultTab({ onTrip: true, postCount: 0, linked: true }), 'posts');
   // Anyone else has no Bucket
-  assert.equal(defaultTab({ onTrip: false, postCount: 0, hasPostParam: false }), 'posts');
-  assert.equal(defaultTab({ onTrip: false, postCount: 2, hasPostParam: false }), 'posts');
+  assert.equal(defaultTab({ onTrip: false, postCount: 0, linked: false }), 'posts');
+  assert.equal(defaultTab({ onTrip: false, postCount: 2, linked: false }), 'posts');
 });
 
 test('peopleNames lists first names in order, with you as You or you', () => {
@@ -161,4 +162,65 @@ test('tripShareContent puts the link in the text once per platform', () => {
   assert.deepEqual(tripShareContent(trip, url, 'android'), {
     message: '5 Days in Lisbon · Lisbon, Portugal\nmobile://trips/t1',
   });
+});
+
+test('pageTarget opens on the linked post, else the linked day, else today on an active trip', () => {
+  const trip = { startDate: '2026-10-12', endDate: '2026-10-14', status: 'draft' };
+  const open = (over) => pageTarget({ posts, postParam: undefined, dayParam: undefined, days, trip, today: '2026-11-01', ...over });
+  assert.deepEqual(open({ postParam: 'c' }), { day: '2026-10-12', anchor: placeAnchor('2026-10-12', 1) });
+  assert.deepEqual(open({ dayParam: '2026-10-13' }), { day: '2026-10-13', anchor: dayAnchor('2026-10-13') });
+  // A deleted or moved post falls back to the day the feed sent with it
+  assert.deepEqual(open({ postParam: 'gone', dayParam: '2026-10-14' }), { day: '2026-10-14', anchor: dayAnchor('2026-10-14') });
+  // ...or opens at the top without one
+  assert.equal(open({ postParam: 'gone' }), null);
+  // The first day is already at the top; a day off the trip is ignored
+  assert.equal(open({ dayParam: '2026-10-12' }), null);
+  assert.equal(open({ dayParam: '2026-10-20' }), null);
+  // Today on an active trip, unless a link says otherwise
+  assert.deepEqual(open({ today: '2026-10-13' }), { day: '2026-10-13', anchor: dayAnchor('2026-10-13') });
+  assert.deepEqual(open({ today: '2026-10-13', dayParam: '2026-10-14' }), { day: '2026-10-14', anchor: dayAnchor('2026-10-14') });
+  assert.equal(open({ today: '2026-10-13', trip: { ...trip, status: 'published' } }), null);
+});
+
+test('fallbackDay ignores stories outside the trip and doesn\u2019t rely on their order', () => {
+  const trip = { startDate: '2026-10-12', endDate: '2026-10-14', status: 'published' };
+  assert.equal(fallbackDay(trip, [], [{ storyDate: '2026-10-20' }], '2026-11-01'), '2026-10-12');
+  assert.equal(fallbackDay(trip, [], [{ storyDate: '2026-10-14' }, { storyDate: '2026-10-13' }], '2026-11-01'), '2026-10-13');
+  // A story before the first post
+  assert.equal(fallbackDay(trip, [post('x', '2026-10-14', null)], [{ storyDate: '2026-10-13' }], '2026-11-01'), '2026-10-13');
+});
+
+test('readingLine never returns NaN, and follows a pull-to-refresh above the top', () => {
+  assert.equal(readingLine({ y: 500, viewportHeight: 0, contentHeight: 500, baseLine: 60 }), 560);
+  assert.equal(readingLine({ y: 0, viewportHeight: 800, contentHeight: 800, baseLine: 60 }), 60);
+  assert.equal(readingLine({ y: -80, viewportHeight: 800, contentHeight: 4000, baseLine: 60 }), -20);
+});
+
+test('dayAtOffset gives the later of two days at the same height', () => {
+  const tops = [{ day: '2026-10-12', y: 0 }, { day: '2026-10-13', y: 400 }, { day: '2026-10-14', y: 400 }];
+  assert.equal(dayAtOffset(tops, 400), '2026-10-14');
+  assert.equal(dayAtOffset([], 100), null);
+});
+
+test('postScrollTarget: separate runs of no-location posts, and the same place on two days', () => {
+  const ps = [post('n1', '2026-10-12', null), post('x', '2026-10-12', market), post('n2', '2026-10-12', null),
+    post('y', '2026-10-13', market), post('z', '2026-10-13', 'Grandma\u2019s')];
+  assert.deepEqual(postScrollTarget(ps, 'n1', days), { day: '2026-10-12', anchor: dayAnchor('2026-10-12') });
+  assert.deepEqual(postScrollTarget(ps, 'n2', days), { day: '2026-10-12', anchor: postAnchor('n2') });
+  // Groups don't merge across days
+  assert.deepEqual(postScrollTarget(ps, 'y', days), { day: '2026-10-13', anchor: dayAnchor('2026-10-13') });
+  // A custom place name gets its own heading
+  assert.deepEqual(postScrollTarget(ps, 'z', days), { day: '2026-10-13', anchor: placeAnchor('2026-10-13', 1) });
+});
+
+test('tripWhereWhen and peopleNames edge cases', () => {
+  const trip = { destination: 'Lisbon', startDate: '2026-10-12', endDate: '2026-10-18', status: 'draft' };
+  assert.equal(tripWhereWhen({ ...trip, endDate: '2026-10-12' }, '2026-11-01'), 'Lisbon · Oct 12');
+  assert.equal(tripWhereWhen({ ...trip, startDate: '2026-10-30', endDate: '2026-11-02' }, '2026-12-01'), 'Lisbon · Oct 30 – Nov 2');
+  assert.equal(tripWhereWhen(trip, '2026-10-12'), 'Lisbon · Day 1 of 7');
+  assert.equal(tripWhereWhen(trip, '2026-10-18'), 'Lisbon · Day 7 of 7');
+  const person = (id, firstName, lastName = '', username = null) => ({ id, firstName, lastName, username });
+  assert.equal(peopleNames([person('a', 'A'), person('b', 'B'), person('c', 'C'), person('d', 'D')], 'me'), 'A, B, C and D');
+  assert.equal(peopleNames([person('a', '', 'Smith')], 'me'), 'Smith');
+  assert.equal(initialDay('2026-10-12', []), null);
 });
