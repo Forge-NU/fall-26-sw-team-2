@@ -9,6 +9,7 @@ import { queryKeys } from '@/api/query-keys';
 import { createStory } from '@/api/stories';
 import { uploadPhoto } from '@/lib/media/upload-photo';
 import { queryClient } from '@/lib/query-client';
+import { onSessionUserChange } from '@/lib/session';
 import { isRetryableError, RETRY_DELAYS_MS, sleep } from '@/lib/retry';
 import { toCreateStoryRequest, type StoryDraft } from '@/lib/story-draft';
 import { showToast } from '@/lib/toast';
@@ -79,6 +80,17 @@ export function discardStoryUpload(id: string) {
   remove(id);
 }
 
+// The queue belongs to the signed-in account. When the session ends, however
+// it ends, every queued story is dropped (#184): anything sent after that would
+// post to the next account to sign in.
+export function cancelAllStoryUploads() {
+  uploads = [];
+  progress.clear();
+  emit();
+}
+
+onSessionUserChange(() => cancelAllStoryUploads());
+
 async function run(id: string) {
   const state = progress.get(id);
   if (!state || state.running) return;
@@ -91,7 +103,7 @@ async function run(id: string) {
 
       update(id, { status: 'uploading', attempt });
       try {
-        await attemptOnce(job.draft, state);
+        await attemptOnce(job.draft, state, () => progress.get(id) === state);
         remove(id);
         refreshStories(job.draft);
         showToast({ message: 'Story posted', variant: 'success' });
@@ -113,7 +125,8 @@ async function run(id: string) {
   }
 }
 
-async function attemptOnce(draft: StoryDraft, state: Progress) {
+// isLive is false once the story is discarded or the queue is cancelled
+async function attemptOnce(draft: StoryDraft, state: Progress, isLive: () => boolean) {
   if (!state.s3Key) {
     try {
       // One attempt, since run() does the retries
@@ -128,6 +141,9 @@ async function attemptOnce(draft: StoryDraft, state: Progress) {
     }
   }
 
+  // The photo upload may have outlasted the session; don't create the story
+  // as whoever is signed in now
+  if (!isLive()) throw new Error('Story upload cancelled');
   try {
     await createStory(toCreateStoryRequest(draft, state.s3Key, todayLocalIso()));
   } catch (error) {
