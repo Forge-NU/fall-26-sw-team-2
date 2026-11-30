@@ -199,7 +199,8 @@ export class TripsService {
     await this.getOwnedTrip(userId, id);
 
     const updated = await this.prisma.$transaction(async (tx) => {
-      // Locked so a post can't be added outside the new dates while we check
+      // Locked so a post or story can't be added outside the new dates while
+      // we check
       await lockTripForUpdate(tx, id);
       const trip = await tx.trip.findUnique({ where: { id } });
       if (!trip) {
@@ -225,6 +226,25 @@ export class TripsService {
         if (postsOutside > 0) {
           throw new BadRequestException(
             `The new dates would leave ${postsOutside} post(s) outside the trip`,
+          );
+        }
+
+        // Kept stories show under their day too, so they have to stay inside
+        // the trip the same as posts. Stories not kept are waiting for the
+        // cleanup job and never show on the trip.
+        const storiesOutside = await tx.story.count({
+          where: {
+            tripId: id,
+            keepOnTrip: true,
+            OR: [
+              { storyDate: { lt: startDate } },
+              { storyDate: { gt: endDate } },
+            ],
+          },
+        });
+        if (storiesOutside > 0) {
+          throw new BadRequestException(
+            `The new dates would leave ${storiesOutside} story(s) outside the trip`,
           );
         }
       }
