@@ -10,13 +10,19 @@ import { Palette, Radii, Spacing } from "@/constants/theme";
 
 export type Photo = Omit<MediaResponse, "mediaType"> & { mediaType: "image" };
 
-export function MediaCarousel({ items }: { items: readonly Photo[] }) {
+type CarouselProps = {
+  items: readonly Photo[];
+  /** A fixed photo height (the trip page's 300), instead of one from the width */
+  height?: number;
+};
+
+export function MediaCarousel({ items, height }: CarouselProps) {
   // Reset the page on data changes; a width change remounts only the pager.
   return (
-    <Carousel key={items.map((item) => item.id).join(":")} items={items} />
+    <Carousel key={items.map((item) => item.id).join(":")} items={items} height={height} />
   );
 }
-function Carousel({ items }: { items: readonly Photo[] }) {
+function Carousel({ items, height }: CarouselProps) {
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(0);
   const list = useRef<FlatList<Photo>>(null);
@@ -69,6 +75,7 @@ function Carousel({ items }: { items: readonly Photo[] }) {
                   key={item.url}
                   photo={item}
                   width={width}
+                  height={height}
                   label={`Photo ${i + 1} of ${items.length}`}
                 />
               )}
@@ -120,10 +127,12 @@ function Carousel({ items }: { items: readonly Photo[] }) {
 function PhotoFrame({
   photo,
   width,
+  height,
   label,
 }: {
   photo: Photo;
   width: number;
+  height?: number;
   label: string;
 }) {
   const [failed, setFailed] = useState(false);
@@ -133,10 +142,12 @@ function PhotoFrame({
         styles.photo,
         {
           width,
-          height: Math.min(
-            width / ContentTokens.photoAspectRatio,
-            ContentTokens.maxPhotoHeight,
-          ),
+          height:
+            height ??
+            Math.min(
+              width / ContentTokens.photoAspectRatio,
+              ContentTokens.maxPhotoHeight,
+            ),
         },
       ]}
     >

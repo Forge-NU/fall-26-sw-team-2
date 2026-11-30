@@ -8,7 +8,7 @@ import { getErrorMessage } from '@/api/client';
 import { Icon, type IconName } from '@/components/icon';
 import { PlaceSearchList } from '@/components/trips/place-search-list';
 import { RangeCalendar } from '@/components/trips/range-calendar';
-import { tripErrorState } from '@/components/trips/trip-error-state';
+import { tripScreenError } from '@/components/trips/trip-error-state';
 import { TripPhotoSheet, tripPhotos } from '@/components/trips/trip-photo-sheet';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
@@ -48,12 +48,11 @@ export default function EditTripScreen() {
   return (
     <Screen
       loading={trip.isPending || posts.isPending}
-      error={error}
+      {...tripScreenError(error)}
       onRetry={() => {
         void trip.refetch();
         void posts.refetch();
       }}
-      errorState={tripErrorState(error)}
       header={<ScreenHeader title="Edit trip" left={{ icon: 'x', label: 'Close', onPress: close }} />}>
       {trip.data && posts.data ? <EditTripForm trip={trip.data} posts={posts.data} onClose={close} /> : null}
     </Screen>
