@@ -215,16 +215,16 @@ Uses the partial index, so it stays cheap as the inbox grows.
 **`POST /api/me/notifications/read-all`** → 204
 Marks everything read. The app calls it when the inbox opens.
 
-### Saved places (#135 PLACE-1)
+### Saved places (#135 PLACE-1, built)
 
 **`POST /api/locations/:id/save`** → 200 `PlaceSaveStatusResponse` `{ saved: true }`
 **`DELETE /api/locations/:id/save`** → 200 `PlaceSaveStatusResponse` `{ saved: false }`
 Both idempotent. Place saves are private, so there's no count.
-- 400 a custom location (save only)
+- 400 `custom_location` for a custom location, on save or unsave
 - 404 no such location
 
 **`GET /api/me/saved/places`** → 200 paginated `SavedPlaceResponse` `{ location, savedAt }`
-Newest save first (`created_at`, then `location_id`).
+Newest save first (`created_at`, then `location_id`, both descending), using API-2 cursors scoped to the signed-in user. Each item uses the shared location response, including coordinates, category and rating; there is no public save count. The user comes from authentication, not a request parameter. Saving an already saved place keeps the original `savedAt`; unsaving and saving again creates a new timestamp. Saves live in the database and survive app reloads and signing out. Invalid UUIDs, cursors and pagination parameters return 400.
 
 ### Buckets (#136 BUCKET-1)
 
@@ -271,3 +271,10 @@ Each UI issue edits its own file when it switches to `live: true`:
 | `apps/mobile/src/api/bucket.ts` | The bucket, adding, editing and removing places, saved-in | No |
 
 The mocks follow the rules above, including the errors, so the UI's error states can be built before the endpoints exist. `scripts/collaboration.test.mjs` checks them.
+
+### Viewer save state on locations (#135)
+
+Locations in post, trip and search responses include `savedByMe`: true if the place is in the viewer's My Places or a Bucket of a trip they own or have joined. Pending invitations do not count. Custom pins return false. This describes the place's save state, separate from saving a post or trip.
+
+Undo in Saved > Places calls `POST /api/locations/:id/save` again.
+Removing a personal save leaves Bucket entries unchanged, so `savedByMe` can remain true.

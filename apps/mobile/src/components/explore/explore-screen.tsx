@@ -1,7 +1,8 @@
+import { useQuery } from '@tanstack/react-query';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Keyboard, Linking, Platform, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { Animated, Keyboard, Linking, Platform, StyleSheet, TextInput, View } from 'react-native';
 import MapView, { type Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type {
@@ -14,7 +15,9 @@ import type {
 
 import { newSearchSessionToken, retrievePlace, type MapboxPlace } from '@/api/locations';
 import { lookupMapboxPlace, type MapFilters } from '@/api/map';
-import { AroundCard } from '@/components/explore/map-cards';
+import { getMyProfile, getProfile } from '@/api/profiles';
+import { queryKeys } from '@/api/query-keys';
+import { AroundCard, PersonFilterChip, TravelerEmptyCard } from '@/components/explore/map-cards';
 import { mapStyle } from '@/components/explore/map-style';
 import { MapTop } from '@/components/explore/map-top';
 import { PlaceActions, PlaceSheetBody, type SheetPlace } from '@/components/explore/place-sheet';
@@ -25,7 +28,7 @@ import { SearchResultsPanel } from '@/components/search/search-results-panel';
 import { useToast } from '@/components/ui/toast-provider';
 import { MapTokens } from '@/constants/map-tokens';
 import { Colors, Spacing } from '@/constants/theme';
-import { useMapPins } from '@/hooks/use-map-pins';
+import { useMapPins, useTravelerPins } from '@/hooks/use-map-pins';
 import { usePlaceSearch } from '@/hooks/use-place-search';
 import { useSearch } from '@/hooks/use-search';
 import { confirmAction } from '@/lib/confirm';
@@ -36,8 +39,11 @@ import {
   aroundTitle,
   DEFAULT_AUDIENCE,
   deltaForFeature,
+  fitRegion,
   MAPBOX_CATEGORY,
   regionForBounds,
+  travelerChipLabel,
+  travelerEmptyCopy,
   WORLD_REGION,
   type LatLng,
   type MapRegion,
@@ -48,11 +54,26 @@ import { isSearchOpen } from '@/lib/search/search-view';
 // How far in to zoom on the user, and on a place when its sheet opens
 const USER_DELTA = 0.02;
 const PLACE_DELTA = 0.014;
+// How long after a Map tap brings the tab back a search focus counts as iOS
+// restoring it, not the user tapping the field
+const SEARCH_REFOCUS_WINDOW_MS = 800;
 
 const placeKey = (place: SheetPlace) => (place.kind === 'yuji' ? place.location.id : `mapbox-${place.place.mapboxId}`);
 
+/**
+ * A profile's Map button (MAP-4 #95): show only this person's places. `at`
+ * changes on every tap, so tapping it again after clearing the chip applies it
+ * again.
+ */
+export type TravelerRequest = { userId: string; at: string };
+
 /** The Maps tab on live data (MAP-3 #47, docs/architecture/map.md) */
-export default function ExploreScreen() {
+export default function ExploreScreen({
+  travelerRequest = null,
+}: {
+  /** Memoized by the caller: a new object means a new tap */
+  travelerRequest?: TravelerRequest | null;
+}) {
   const insets = useSafeAreaInsets();
   const { showToast } = useToast();
   const currentUser = useCurrentUser();
@@ -68,8 +89,27 @@ export default function ExploreScreen() {
   const [menuOpen, setMenuOpen] = useState(false);
   // The map reports its region once it settles; until then, the world it starts on
   const [region, setRegion] = useState<MapRegion>(WORLD_REGION);
-  const filters = useMemo<MapFilters>(() => ({ audience, category }), [audience, category]);
+
+  // One traveler's map (MAP-4 #95): set from a profile's Map button, cleared by the chip's ✕
+  const [traveler, setTraveler] = useState<TravelerRequest | null>(travelerRequest);
+  const travelerId = traveler?.userId ?? null;
+
+  const filters = useMemo<MapFilters>(
+    () => ({ audience, category, userId: travelerId }),
+    [audience, category, travelerId],
+  );
   const map = useMapPins(region, filters);
+  const travelerPins = useTravelerPins(travelerId);
+  const isOwnMap = travelerId === currentUser.id;
+  // Usually already cached from the profile the Map button was on
+  const travelerProfile = useQuery({
+    queryKey: isOwnMap ? queryKeys.myProfile : queryKeys.profile(travelerId ?? ''),
+    queryFn: ({ signal }) => (isOwnMap ? getMyProfile(signal) : getProfile(travelerId!, signal)),
+    enabled: travelerId !== null,
+  });
+  const travelerName = travelerProfile.data
+    ? travelerProfile.data.firstName || travelerProfile.data.username || 'this traveler'
+    : null;
 
   // The open place sheet
   const [selected, setSelected] = useState<SheetPlace | null>(null);
@@ -90,6 +130,47 @@ export default function ExploreScreen() {
   // session is the /suggest calls plus one /retrieve, so start a new one after each pick.
   const [searchSession, setSearchSession] = useState(newSearchSessionToken);
   const [openingWorldId, setOpeningWorldId] = useState<string | null>(null);
+
+  // A new Map button tap: filter to that person and start over on their
+  // places, closing any open search so the chip and map show. Set while
+  // rendering, not in an effect, so the old map never shows.
+  const [lastRequest, setLastRequest] = useState(travelerRequest);
+  if (travelerRequest !== lastRequest) {
+    setLastRequest(travelerRequest);
+    if (travelerRequest) {
+      setTraveler(travelerRequest);
+      setSelected(null);
+      setCategory(null);
+      setMenuOpen(false);
+      setQuery('');
+      setSearchOpen(false);
+      setSearchFiltersOpen(false);
+    }
+  }
+  // iOS gives the search field its focus back some time after the tab is
+  // shown again, and its onFocus would reopen search. So after a new Map tap,
+  // blur the field when the tab comes back, and for a moment after, treat a
+  // focus as that restore: blur it again instead of opening search.
+  // (Keyboard.dismiss() doesn't clear a restored focus; blur() does.)
+  const blurSearchOnFocusRef = useRef(false);
+  const ignoreSearchFocusUntilRef = useRef(0);
+  const searchInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  useEffect(() => {
+    if (!travelerRequest) return;
+    blurSearchOnFocusRef.current = true;
+    // Already the open tab (no focus event coming): blur now
+    ignoreSearchFocusUntilRef.current = Date.now() + SEARCH_REFOCUS_WINDOW_MS;
+    searchInputRef.current?.blur();
+  }, [travelerRequest]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!blurSearchOnFocusRef.current) return;
+      blurSearchOnFocusRef.current = false;
+      ignoreSearchFocusUntilRef.current = Date.now() + SEARCH_REFOCUS_WINDOW_MS;
+      searchInputRef.current?.blur();
+      setSearchOpen(false);
+    }, []),
+  );
 
   const headerTop = insets.top + Spacing.two;
   const half = Math.round(screenH * 0.52);
@@ -173,6 +254,26 @@ export default function ExploreScreen() {
       cancelled = true;
     };
   }, []);
+
+  // Zoom to fit all of the traveler's pins, once per Map button tap
+  const fittedRef = useRef<string | null>(null);
+  const { extent, loaded: travelerLoaded } = travelerPins;
+  useEffect(() => {
+    if (!mapReady || !traveler || !travelerLoaded) return;
+    const key = `${traveler.userId}:${traveler.at}`;
+    if (fittedRef.current === key) return;
+    fittedRef.current = key;
+    setNearMe(false);
+    if (extent) {
+      // Their places win over the user's location, even if the fix comes later
+      centeredOnUserRef.current = true;
+      mapRef.current?.animateToRegion(fitRegion(extent), 450);
+    } else {
+      // No places anywhere: show the whole world under the empty card. A
+      // location fix that comes later still centers on the user.
+      mapRef.current?.animateToRegion(WORLD_REGION, 450);
+    }
+  }, [mapReady, traveler, travelerLoaded, extent]);
 
   // The map ignores camera moves made before it has loaded, so wait for both
   useEffect(() => {
@@ -422,12 +523,17 @@ export default function ExploreScreen() {
         ) : null}
       </MapView>
 
-      {mode === 'idle' && (
+      {mode === 'idle' && !(travelerId && travelerPins.empty) && (
         <View style={styles.idleStack} pointerEvents="box-none">
           <AroundCard
             title={aroundTitle(map.pins)}
-            subtitle={aroundSubtitle(audience, category, map.totals)}
+            subtitle={aroundSubtitle(
+              travelerId ? (isOwnMap ? 'me' : { name: travelerName ?? '…' }) : audience,
+              category,
+              map.totals,
+            )}
             places={topPlaces}
+            emptyText={travelerId ? 'Nothing logged here yet. Try zooming out.' : undefined}
             onSelect={(pin) => openPlace({ kind: 'yuji', location: pin.location })}
           />
         </View>
@@ -445,7 +551,20 @@ export default function ExploreScreen() {
           }}
           footer={selected && logVisit ? <PlaceActions onLogVisit={logVisit} /> : undefined}>
           {selected ? (
-            <PlaceSheetBody key={selectedKey} place={selected} filters={filters} onClose={() => setSelected(null)} />
+            <PlaceSheetBody
+              key={selectedKey}
+              place={selected}
+              filters={filters}
+              onClose={() => setSelected(null)}
+              onShowEveryone={
+                travelerId
+                  ? () => {
+                      setTraveler(null);
+                      setAudience('everyone');
+                    }
+                  : undefined
+              }
+            />
           ) : (
             <SearchResultsPanel
               search={search}
@@ -480,12 +599,19 @@ export default function ExploreScreen() {
           setSelected(null);
           setMenuOpen(false);
         }}
+        searchInputRef={searchInputRef}
         onFocusSearch={() => {
+          if (Date.now() < ignoreSearchFocusUntilRef.current) {
+            searchInputRef.current?.blur();
+            return;
+          }
           setSearchOpen(true);
           setMenuOpen(false);
         }}
         showChips={mode !== 'results'}
         audience={audience}
+        // Audience doesn't apply to one person's places
+        showAudience={!travelerId}
         menuOpen={menuOpen}
         onToggleMenu={() => setMenuOpen((open) => !open)}
         onAudience={(next) => {
@@ -496,6 +622,21 @@ export default function ExploreScreen() {
         onNearMe={() => void locate()}
         category={category}
         onCategory={setCategory}
+        below={
+          traveler ? (
+            <>
+              <PersonFilterChip
+                label={travelerName ? travelerChipLabel(travelerName, isOwnMap) : 'Showing their places'}
+                name={travelerName ?? ''}
+                avatarUrl={travelerProfile.data?.avatarUrl ?? null}
+                onClear={() => setTraveler(null)}
+              />
+              {travelerPins.empty && mode === 'idle' ? (
+                <TravelerEmptyCard {...travelerEmptyCopy(travelerName, isOwnMap)} />
+              ) : null}
+            </>
+          ) : null
+        }
       />
 
       <SearchFiltersSheet

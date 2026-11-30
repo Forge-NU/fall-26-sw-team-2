@@ -1,4 +1,5 @@
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import type { ComponentRef, ReactNode, Ref } from 'react';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import type { LocationCategory, MapAudience } from 'shared-types';
 
 import { SearchBar } from '@/components/explore/search-bar';
@@ -14,6 +15,7 @@ type Props = {
   query: string;
   onChangeQuery: (text: string) => void;
   onFocusSearch: () => void;
+  searchInputRef?: Ref<ComponentRef<typeof TextInput>>;
   /** The chips row. Hidden while searching or with the sheet at full height. */
   showChips: boolean;
   audience: MapAudience;
@@ -26,6 +28,8 @@ type Props = {
   onNearMe: () => void;
   category: LocationCategory | null;
   onCategory: (category: LocationCategory | null) => void;
+  /** Under the chips: one traveler's person chip and empty card (MAP-4 #95) */
+  below?: ReactNode;
 };
 
 /** The floating top of the map (MAP-3 #47): search, then Friends ▾, Near me and the categories */
@@ -34,6 +38,7 @@ export function MapTop({
   query,
   onChangeQuery,
   onFocusSearch,
+  searchInputRef,
   showChips,
   audience,
   showAudience = true,
@@ -44,6 +49,7 @@ export function MapTop({
   onNearMe,
   category,
   onCategory,
+  below,
 }: Props) {
   return (
     <>
@@ -53,7 +59,7 @@ export function MapTop({
       )}
       <View style={[styles.header, { paddingTop: top }]} pointerEvents="box-none">
         <View style={styles.gutter}>
-          <SearchBar value={query} onChangeText={onChangeQuery} onFocus={onFocusSearch} />
+          <SearchBar value={query} onChangeText={onChangeQuery} onFocus={onFocusSearch} inputRef={searchInputRef} />
         </View>
         {showChips && (
           <ScrollView
@@ -84,6 +90,11 @@ export function MapTop({
             ))}
           </ScrollView>
         )}
+        {showChips && below ? (
+          <View style={styles.below} pointerEvents="box-none">
+            {below}
+          </View>
+        ) : null}
         {showChips && menuOpen && (
           <MenuPopover
             accessibilityLabel="Whose places"
@@ -108,4 +119,6 @@ const styles = StyleSheet.create({
   chipsScroll: { marginTop: Spacing.two },
   chips: { gap: Spacing.two, paddingHorizontal: Spacing.three, paddingTop: Spacing.one, paddingBottom: Spacing.twelve },
   menu: { position: 'absolute', left: Spacing.three },
+  // 8 under the chips (frame 08a); the chips row keeps 12 under it for their shadow
+  below: { paddingHorizontal: Spacing.three, marginTop: Spacing.two - Spacing.twelve, gap: Spacing.three },
 });

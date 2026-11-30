@@ -42,7 +42,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FFFCFA",
+          "backgroundColor": "#FFFFFF",
           "image": "./assets/images/yuji/wordmark@3x.png",
           "imageWidth": 120
         }

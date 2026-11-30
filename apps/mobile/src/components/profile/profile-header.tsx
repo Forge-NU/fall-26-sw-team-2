@@ -7,6 +7,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spacing } from '@/constants/theme';
+import { openTravelerMap } from '@/lib/map/traveler-map';
 import { FollowButton } from './follow-button';
 
 type ProfileHeaderProps = {
@@ -47,12 +48,27 @@ export function ProfileHeader({ profile, isFollowing, isOwn = false }: ProfileHe
           </View>
         </View>
       </View>
-      {isOwn ? (
-        <Button title="Edit profile" variant="secondary" onPress={() => router.push('/profile/edit')} />
-      ) : null}
-      {!isOwn && isFollowing !== null && (
-        <FollowButton userId={profile.id} handle={handle} isFollowing={isFollowing} />
-      )}
+      <View style={styles.actions}>
+        {isOwn ? (
+          <View style={styles.action}>
+            <Button title="Edit profile" variant="secondary" onPress={() => router.push('/profile/edit')} />
+          </View>
+        ) : null}
+        {!isOwn && isFollowing !== null && (
+          <View style={styles.action}>
+            <FollowButton userId={profile.id} handle={handle} isFollowing={isFollowing} />
+          </View>
+        )}
+        {/* Every place they've posted from (MAP-4 #95). REB-11 #168 moves it into the redesigned header. */}
+        <View style={styles.action}>
+          <Button
+            title="Map"
+            variant="secondary"
+            accessibilityLabel={isOwn ? 'See your places on the map' : `See ${name || handle}'s places on the map`}
+            onPress={() => openTravelerMap(profile.id)}
+          />
+        </View>
+      </View>
     </View>
   );
 }
@@ -81,6 +97,8 @@ export function ProfileHeaderSkeleton() {
 
 const styles = StyleSheet.create({
   header: { gap: Spacing.three },
+  actions: { flexDirection: 'row', gap: Spacing.two },
+  action: { flex: 1 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   copy: { flex: 1, minWidth: 0, gap: Spacing.half },
   counts: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, marginTop: Spacing.one },
