@@ -12,7 +12,6 @@ import { Input } from '@/components/ui/input';
 import { Screen } from '@/components/ui/screen';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { useToast } from '@/components/ui/toast-provider';
-import { Palette } from '@/constants/palette';
 import { Spacing } from '@/constants/theme';
 import { usePost, useUpdatePost } from '@/hooks/use-post';
 import { POST_LIMITS } from '@/lib/post-form';
@@ -100,7 +99,7 @@ function EditPostForm({ post, onDone }: { post: PostResponse; onDone: () => void
               accessibilityLabel="Your rating"
             />
           ) : (
-            <AppText variant="label" style={styles.muted}>
+            <AppText variant="footnote" color="textSecondary">
               {unratableReason(values.location === null, ratingCleared)}
             </AppText>
           )}
@@ -123,7 +122,7 @@ function EditPostForm({ post, onDone }: { post: PostResponse; onDone: () => void
 
       <View style={styles.footer}>
         {update.error ? (
-          <AppText variant="label" accessibilityLiveRegion="polite" style={styles.error}>
+          <AppText variant="footnote" color="error" accessibilityLiveRegion="polite" style={styles.error}>
             {getErrorMessage(update.error, SAVE_ERRORS)}
           </AppText>
         ) : null}
@@ -153,18 +152,18 @@ function Section({ label, aside, error, children }: SectionProps) {
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
-        <AppText variant="caption" style={styles.muted}>
+        <AppText variant="footnote" color="textSecondary">
           {label}
         </AppText>
         {aside ? (
-          <AppText variant="caption" style={styles.muted}>
+          <AppText variant="footnote" color="textSecondary">
             {aside}
           </AppText>
         ) : null}
       </View>
       {children}
       {error ? (
-        <AppText variant="label" accessibilityLiveRegion="polite" style={styles.error}>
+        <AppText variant="footnote" color="error" accessibilityLiveRegion="polite" style={styles.error}>
           {error}
         </AppText>
       ) : null}
@@ -177,9 +176,8 @@ const styles = StyleSheet.create({
   body: { gap: Spacing.three, paddingBottom: Spacing.four },
   section: { gap: Spacing.two },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between' },
-  muted: { color: Palette.placeholderGray },
-  error: { color: Palette.coral, textAlign: 'center' },
-  caption: { minHeight: 88, textAlignVertical: 'top' },
+  error: { textAlign: 'center' },
+  caption: { minHeight: Spacing.six + Spacing.four, textAlignVertical: 'top' },
   footer: { gap: Spacing.two, paddingTop: Spacing.two },
   submit: { width: '100%' },
 });

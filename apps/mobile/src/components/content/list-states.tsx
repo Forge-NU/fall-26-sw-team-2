@@ -31,10 +31,12 @@ type ListEmptyProps = {
   cards?: boolean;
   /** Finishes the error's "Couldn't load …", e.g. "your saved posts" */
   errorWhat?: string;
+  /** The empty state's look, e.g. the badge (Figma: Empty state) */
+  variant?: ComponentProps<typeof EmptyState>["variant"];
 };
 
 /** What a list shows with no rows: skeletons, the first-load error, or empty. */
-export function ListEmpty({ list, title, description, icon, cards, errorWhat }: ListEmptyProps) {
+export function ListEmpty({ list, title, description, icon, cards, errorWhat, variant }: ListEmptyProps) {
   if (list?.isPending) {
     return (
       <View style={styles.skeletons}>
@@ -56,7 +58,7 @@ export function ListEmpty({ list, title, description, icon, cards, errorWhat }: 
       <LoadError what={errorWhat} onRetry={() => void list.refetch()} style={styles.centered} />
     );
   }
-  return <EmptyState icon={icon} title={title} description={description} style={styles.centered} />;
+  return <EmptyState icon={icon} title={title} description={description} variant={variant} style={styles.centered} />;
 }
 
 /** Spinner while the next page loads, or a retry after it fails. */

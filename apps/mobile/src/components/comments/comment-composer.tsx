@@ -5,7 +5,8 @@ import type { CommentResponse } from 'shared-types';
 import { AppText } from '@/components/ui/app-text';
 import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
-import { Palette, Spacing } from '@/constants/theme';
+import { CommentTokens as T } from '@/constants/comment-tokens';
+import { Spacing, Theme } from '@/constants/theme';
 import { bodyToSend, canSendComment, COMMENT_MAX_LENGTH, commentLength } from '@/lib/comment-cache';
 
 // The counter shows once you're this close to the limit
@@ -42,10 +43,16 @@ export function CommentComposer({
     <View style={styles.composer}>
       {replyingTo && (
         <View style={styles.replying}>
-          <AppText variant="caption" color="placeholderGray" style={styles.replyingText}>
+          <AppText variant="footnote" color="textSecondary" style={styles.replyingText}>
             Replying to @{replyingTo.author.username}
           </AppText>
-          <IconButton icon="x" iconSize={Spacing.three} accessibilityLabel="Cancel reply" onPress={onCancelReply} />
+          <IconButton
+            icon="x"
+            iconSize={Spacing.three}
+            color="neutral500"
+            accessibilityLabel="Cancel reply"
+            onPress={onCancelReply}
+          />
         </View>
       )}
       <View style={styles.row}>
@@ -56,13 +63,16 @@ export function CommentComposer({
           placeholder={replyingTo ? `Reply to @${replyingTo.author.username}…` : 'Add a comment…'}
           accessibilityLabel={replyingTo ? `Reply to @${replyingTo.author.username}` : 'Add a comment'}
           multiline
+          variant="bare"
           editable={!sending}
           error={over ? `Comments can be up to ${COMMENT_MAX_LENGTH} characters` : undefined}
           containerStyle={styles.input}
+          style={styles.field}
         />
         <IconButton
           icon="send"
-          color="coral"
+          // Dimmed until there's something to send (Figma: Comment composer)
+          color={canSend ? 'coral500' : 'neutral500'}
           accessibilityLabel={replyingTo ? 'Post reply' : 'Post comment'}
           disabled={!canSend}
           onPress={() => onSend(body)}
@@ -70,8 +80,8 @@ export function CommentComposer({
       </View>
       {length >= COUNTER_FROM && (
         <AppText
-          variant="caption"
-          color={over ? 'coral' : 'placeholderGray'}
+          variant="footnote"
+          color={over ? 'error' : 'textSecondary'}
           accessibilityLiveRegion="polite"
           style={styles.counter}>
           {length}/{COMMENT_MAX_LENGTH}
@@ -87,12 +97,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Palette.peach,
-    backgroundColor: Palette.warmWhite,
+    borderTopColor: Theme.colors.border,
+    backgroundColor: Theme.colors.background,
   },
   replying: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   replyingText: { flexShrink: 1 },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.two },
   input: { flex: 1, width: undefined },
+  // The filled pill; `bare` drops Input's outlined box
+  field: {
+    minHeight: T.fieldMinHeight,
+    paddingHorizontal: T.fieldPaddingHorizontal,
+    paddingVertical: T.fieldPaddingVertical,
+    borderRadius: T.fieldRadius,
+    backgroundColor: T.fieldBackground,
+  },
   counter: { alignSelf: 'flex-end' },
 });

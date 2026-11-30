@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRef, useState, type ReactElement, type RefObject } from 'react';
-import { Alert, FlatList, Platform, StyleSheet, View, type TextInputInstance } from 'react-native';
+import { FlatList, StyleSheet, View, type TextInputInstance } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { CommentResponse } from 'shared-types';
 
 import { ApiError } from '@/api/client';
@@ -10,9 +11,11 @@ import { queryKeys } from '@/api/query-keys';
 import { ListEmpty, ListFooter } from '@/components/content/list-states';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Spacing } from '@/constants/theme';
+import { confirmAction } from '@/lib/confirm';
 import { useCreateComment, useDeleteComment } from '@/hooks/use-comments';
 import { useInfiniteList } from '@/hooks/use-infinite-list';
-import { commentKeys, replyPrefill } from '@/lib/comment-cache';
+import { useKeyboardInset } from '@/hooks/use-keyboard-inset';
+import { commentDeleteMessage, commentKeys, replyPrefill } from '@/lib/comment-cache';
 import { uniqueById } from '@/lib/engagement-cache';
 import { CommentComposer } from './comment-composer';
 import { CommentThread } from './comment-row';
@@ -20,8 +23,9 @@ import { CommentThread } from './comment-row';
 /**
  * A post's comments, oldest first, Instagram-style: replies sit one level
  * under each comment behind "View replies", and the composer stays at the bottom.
- * Post detail (#43) puts the post above them as `header`, and wraps this in a
- * KeyboardAvoidingView so the composer clears the keyboard.
+ * It fills its container down to the bottom of the screen, and keeps the
+ * composer above the keyboard, or above the home indicator when it's down.
+ * Post detail opens it in the comments sheet (`app/posts/[id]/comments.tsx`).
  */
 export function CommentsView({
   postId,
@@ -30,7 +34,7 @@ export function CommentsView({
   onRefresh,
 }: {
   postId: string;
-  /** Scrolls with the comments, above them */
+  /** Stays put above the comments, e.g. the sheet's title */
   header?: ReactElement;
   /** The composer's input, so the screen can focus it */
   inputRef?: RefObject<TextInputInstance | null>;
@@ -43,6 +47,8 @@ export function CommentsView({
     queryKey: commentKeys.list(postId),
     fetchPage: (cursor, signal) => listComments(postId, cursor, signal),
   });
+  const keyboardInset = useKeyboardInset();
+  const insets = useSafeAreaInsets();
   const create = useCreateComment(postId);
   const remove = useDeleteComment(postId);
 
@@ -86,16 +92,13 @@ export function CommentsView({
     );
 
   const confirmDelete = (comment: CommentResponse) => {
-    const message = comment.parentCommentId || !comment.replyCount ? undefined : 'Its replies will be deleted too.';
-    if (Platform.OS === 'web') {
-      // Alert has no buttons on web
-      if (globalThis.confirm(['Delete this comment?', message].filter(Boolean).join('\n'))) remove.mutate(comment);
-      return;
-    }
-    Alert.alert('Delete this comment?', message, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => remove.mutate(comment) },
-    ]);
+    confirmAction({
+      title: 'Delete this comment?',
+      message: commentDeleteMessage(comment),
+      confirmLabel: 'Delete',
+      destructive: true,
+      onConfirm: () => remove.mutate(comment),
+    });
   };
 
   if (deleted) {
@@ -110,7 +113,8 @@ export function CommentsView({
   }
 
   return (
-    <View style={styles.body}>
+    <View style={[styles.body, { paddingBottom: Math.max(keyboardInset, insets.bottom) }]}>
+      {header}
       <FlatList
         data={uniqueById(comments.items)}
         keyExtractor={(comment) => comment.id}
@@ -124,10 +128,10 @@ export function CommentsView({
             onDelete={confirmDelete}
           />
         )}
-        ListHeaderComponent={header}
         ListEmptyComponent={
           <ListEmpty
             list={comments}
+            variant="badge"
             icon="chatbubble-outline"
             title="No comments yet"
             description="Ask about a place or say what you liked."
@@ -160,6 +164,6 @@ export function CommentsView({
 
 const styles = StyleSheet.create({
   body: { flex: 1 },
-  content: { flexGrow: 1, gap: Spacing.three, paddingBottom: Spacing.three },
+  content: { flexGrow: 1, gap: Spacing.two, paddingHorizontal: Spacing.three, paddingBottom: Spacing.three },
   centered: { alignSelf: 'center', marginTop: Spacing.five },
 });

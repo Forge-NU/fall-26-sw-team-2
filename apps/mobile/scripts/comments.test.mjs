@@ -5,6 +5,7 @@ import {
   appendComment,
   bodyToSend,
   canSendComment,
+  commentDeleteMessage,
   commentLength,
   formatTimeAgo,
   removeComment,
@@ -72,4 +73,11 @@ test('formatTimeAgo uses short Instagram-style units', () => {
   assert.equal(formatTimeAgo('2026-10-31T09:00:00Z', now), '3h');
   assert.equal(formatTimeAgo('2026-10-29T12:00:00Z', now), '2d');
   assert.equal(formatTimeAgo('2026-10-03T12:00:00Z', now), '4w');
+});
+
+test('deleting a comment mentions its replies only when it has some', () => {
+  assert.equal(commentDeleteMessage(comment('c1', me)), undefined);
+  assert.equal(commentDeleteMessage(comment('c2', me, null, 2)), 'Its replies will be deleted too.');
+  // A reply never has replies of its own, whatever its count says
+  assert.equal(commentDeleteMessage(comment('r1', me, 'c2', 1)), undefined);
 });
