@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { useRef, useState, type ReactElement, type RefObject } from 'react';
+import { router } from 'expo-router';
+import { useRef, useState, type ReactElement } from 'react';
 import { FlatList, StyleSheet, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { CommentResponse } from 'shared-types';
@@ -30,16 +31,10 @@ import { CommentThread } from './comment-row';
 export function CommentsView({
   postId,
   header,
-  inputRef,
-  onRefresh,
 }: {
   postId: string;
   /** Stays put above the comments, e.g. the sheet's title */
   header?: ReactElement;
-  /** The composer's input, so the screen can focus it */
-  inputRef?: RefObject<TextInputInstance | null>;
-  /** Runs with pull to refresh, e.g. to reload the header's post */
-  onRefresh?: () => void;
 }) {
   const me = useQuery({ queryKey: queryKeys.myProfile, queryFn: ({ signal }) => getMyProfile(signal) });
   const myId = me.data?.id;
@@ -52,8 +47,7 @@ export function CommentsView({
   const create = useCreateComment(postId);
   const remove = useDeleteComment(postId);
 
-  const ownInput = useRef<TextInputInstance>(null);
-  const input = inputRef ?? ownInput;
+  const input = useRef<TextInputInstance>(null);
   const [text, setText] = useState('');
   const [replyingTo, setReplyingTo] = useState<CommentResponse | null>(null);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
@@ -103,12 +97,16 @@ export function CommentsView({
 
   if (deleted) {
     return (
-      <EmptyState
-        icon="alert-circle-outline"
-        title="Post no longer available"
-        description="It may have been deleted."
-        style={styles.centered}
-      />
+      <View style={[styles.body, { paddingBottom: insets.bottom }]}>
+        {header}
+        <EmptyState
+          icon="alert-circle-outline"
+          title="Post no longer available"
+          description="It may have been deleted."
+          action={{ title: 'Close', onPress: () => router.back() }}
+          style={styles.centered}
+        />
+      </View>
     );
   }
 
@@ -141,10 +139,7 @@ export function CommentsView({
         onEndReached={comments.loadMore}
         onEndReachedThreshold={0.5}
         refreshing={comments.isRefetching && !comments.isFetchingNextPage}
-        onRefresh={() => {
-          void comments.refetch();
-          onRefresh?.();
-        }}
+        onRefresh={() => void comments.refetch()}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.content}
       />

@@ -1,4 +1,4 @@
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 
 export type ConfirmActionOptions = {
   title: string;
@@ -14,7 +14,8 @@ export type ConfirmActionOptions = {
 
 /**
  * Asks before an action with the system alert. The alert has no spinner, so a
- * screen that waits on the request shows its own busy state.
+ * screen that waits on the request shows its own busy state. On web, where
+ * Alert has no buttons, it uses the browser's confirm dialog.
  */
 export function confirmAction({
   title,
@@ -25,6 +26,11 @@ export function confirmAction({
   onConfirm,
   onCancel,
 }: ConfirmActionOptions) {
+  if (Platform.OS === 'web') {
+    if (globalThis.confirm([title, message].filter(Boolean).join('\n'))) onConfirm();
+    else onCancel?.();
+    return;
+  }
   Alert.alert(
     title,
     message,

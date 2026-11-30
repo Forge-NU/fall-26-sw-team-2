@@ -46,7 +46,8 @@ export function StatRow({ items }: { items: readonly Stat[] }) {
                   accessibilityRole="button"
                   accessibilityLabel={`${item.countLabel ?? "See all"}, ${label}`}
                   onPress={item.onCountPress}
-                  hitSlop={Spacing.two}
+                  // No left slop: the count sits on top of the heart, so slop there would take its taps
+                  hitSlop={{ top: Spacing.two, bottom: Spacing.two, right: Spacing.two, left: 0 }}
                   style={({ pressed }) => [styles.count, pressed && styles.pressed]}
                 >
                   <AppText variant="label">{item.count.toLocaleString()}</AppText>

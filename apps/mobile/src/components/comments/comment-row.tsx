@@ -7,7 +7,7 @@ import { AppText } from '@/components/ui/app-text';
 import { Avatar } from '@/components/ui/avatar';
 import { ContentTokens } from '@/constants/content-tokens';
 import { AvatarTokens } from '@/constants/avatar-tokens';
-import { Spacing, Theme, Typography } from '@/constants/theme';
+import { Spacing, Theme } from '@/constants/theme';
 import { useInfiniteList } from '@/hooks/use-infinite-list';
 import { commentKeys, formatTimeAgo } from '@/lib/comment-cache';
 import { uniqueById } from '@/lib/engagement-cache';
@@ -139,14 +139,10 @@ function TextAction({
   );
 }
 
-// The text links are only as tall as their text, so threads stay tight (POST-03b).
-// The slop brings each one's tap area back up to the 44 point minimum.
-const ACTION_HIT_SLOP = {
-  top: (ContentTokens.actionSize - Typography.footnote.lineHeight) / 2,
-  bottom: (ContentTokens.actionSize - Typography.footnote.lineHeight) / 2,
-  left: Spacing.two,
-  right: Spacing.two,
-};
+// Each link is 44 points tall itself (`styles.action`): hitSlop can't reach past
+// the parent row, which is only as tall as its children, so on Android slop
+// alone wouldn't make the 44 point minimum. The sideways slop fits in the gaps.
+const ACTION_HIT_SLOP = { left: Spacing.two, right: Spacing.two };
 
 const styles = StyleSheet.create({
   replies: {
@@ -160,7 +156,7 @@ const styles = StyleSheet.create({
   meta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   name: { flexShrink: 1 },
   actions: { flexDirection: 'row', gap: Spacing.three },
-  action: { alignSelf: 'flex-start' },
+  action: { alignSelf: 'flex-start', justifyContent: 'center', minHeight: ContentTokens.actionSize },
   pressed: { opacity: ContentTokens.disabledOpacity },
   loading: { alignSelf: 'flex-start', paddingVertical: Spacing.two },
   repliesError: { gap: Spacing.one },

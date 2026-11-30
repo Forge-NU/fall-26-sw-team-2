@@ -37,7 +37,7 @@ export function PostDetail({ post, onCommentPress, fromTrip = false }: PostDetai
     // Pushes the trip page when there's nothing to go back to, e.g. a deep link
     fromTrip && router.canGoBack()
       ? router.back()
-      : router.push({ pathname: '/trips/[id]', params: { id: post.tripId, post: post.id } });
+      : router.push({ pathname: '/trips/[id]', params: { id: post.tripId } });
 
   return (
     <View style={styles.post}>

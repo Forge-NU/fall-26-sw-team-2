@@ -35,6 +35,7 @@ export default function PostDetailScreen() {
   const confirmDelete = () =>
     confirmAction({
       title: 'Delete this post?',
+      message: "Its photos, likes and comments go too. You can't undo this.",
       confirmLabel: 'Delete',
       destructive: true,
       onConfirm: () =>
@@ -77,6 +78,8 @@ export default function PostDetailScreen() {
       // A 404 wins over cached data: the post was deleted while this was open
       error={post.data && !gone ? null : post.error}
       onRetry={gone ? undefined : () => void post.refetch()}
+      refreshing={post.isRefetching}
+      onRefresh={() => void post.refetch()}
       errorWhat="this post"
       errorState={
         gone
