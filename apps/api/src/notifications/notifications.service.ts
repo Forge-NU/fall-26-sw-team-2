@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { Notification, Prisma } from '../generated/prisma/client';
+import {
+  Notification,
+  NotificationType,
+  Prisma,
+} from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   PaginationQueryDto,
@@ -49,15 +53,34 @@ type NotificationRow = Prisma.NotificationGetPayload<{
   include: ReturnType<typeof notificationInclude>;
 }>;
 
-// The in-app inbox (#132 NOTIF-1). Rows are written by the features that
-// cause them, e.g. accepting an invite (InvitesService). You only ever see
-// your own notifications.
+export interface CreateNotificationInput {
+  recipientId: string;
+  actorId: string;
+  type: NotificationType;
+  tripId?: string;
+  inviteId?: string;
+}
+
+// The in-app inbox (#132 NOTIF-1). Features that cause a notification write
+// it with create(), inside their own transaction, e.g. accepting an invite
+// (InvitesService). You only ever see your own notifications.
 @Injectable()
 export class NotificationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
   ) {}
+
+  // Writes one notification inside the caller's transaction, so it commits
+  // or rolls back with whatever caused it. You're never notified about your
+  // own action: recipientId === actorId writes nothing.
+  async create(
+    tx: Prisma.TransactionClient,
+    input: CreateNotificationInput,
+  ): Promise<void> {
+    if (input.recipientId === input.actorId) return;
+    await tx.notification.create({ data: input });
+  }
 
   async list(
     userId: string,
