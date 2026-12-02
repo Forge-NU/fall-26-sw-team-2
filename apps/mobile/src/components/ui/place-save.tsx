@@ -10,17 +10,20 @@ export type PlaceSaveProps = {
   /** Always opens the Save a place sheet (PLACE-2 #139), saved or not */
   onPress: () => void;
   placeName?: string;
+  disabled?: boolean;
 };
 
 /** The small + after a place name; a coral check once saved. A 44 point tap area. */
-export function PlaceSave({ saved, onPress, placeName }: PlaceSaveProps) {
+export function PlaceSave({ saved, onPress, placeName, disabled = false }: PlaceSaveProps) {
   const squish = usePressScale();
   return (
     <AnimatedPressable
+      disabled={disabled}
+      accessibilityState={{ disabled, selected: saved }}
       accessibilityRole="button"
       accessibilityLabel={`${saved ? 'Saved' : 'Save'}${placeName ? ` ${placeName}` : ''}`}
       accessibilityHint="Choose where to save this place"
-      onPress={onPress}
+      onPress={event => { event.stopPropagation(); onPress(); }}
       onPressIn={squish.pressIn}
       onPressOut={squish.pressOut}
       style={[styles.hit, squish.animatedStyle]}>

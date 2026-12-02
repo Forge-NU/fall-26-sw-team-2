@@ -1,3 +1,4 @@
+import { LocationSave, MapboxLocationSave } from '@/components/saved/place-save-provider';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -43,7 +44,7 @@ export function PlaceSheetBody({ place, filters, onClose, onShowEveryone }: Body
     const { name, address, city } = place.place;
     return (
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <TitleRow title={name} subtitle={[address, city].find(Boolean) ?? ''} onClose={onClose} />
+        <TitleRow title={name} subtitle={[address, city].find(Boolean) ?? ''} onClose={onClose} mapboxPlace={place.place} />
         <View style={styles.newPlace}>
           <NoRatings />
           <NoPosts />
@@ -96,6 +97,7 @@ function YujiPlace({
         title={location?.name ?? name}
         subtitle={location ? placeSubtitle(location) : null}
         onClose={onClose}
+        location={location}
       />
       {!location ? (
         <Skeleton height={MapTokens.searchBarHeight + Spacing.two} style={styles.ratingCard} />
@@ -210,14 +212,16 @@ function PlaceContent({ location, filters }: { location: LocationDetailResponse;
   );
 }
 
-function TitleRow({ title, subtitle, onClose }: { title: string; subtitle: string | null; onClose: () => void }) {
+function TitleRow({ title, subtitle, onClose, location, mapboxPlace }: { title: string; subtitle: string | null; onClose: () => void; location?: LocationResponse; mapboxPlace?: MapboxPlace }) {
   return (
     <View style={styles.titleRow}>
       <View style={styles.titleText}>
-        {/* The Place save + after the name comes with the Save a place sheet (#139 PLACE-2) */}
-        <AppText variant="title" accessibilityRole="header">
+<View style={styles.nameRow}>
+        <AppText variant="title" accessibilityRole="header" style={styles.name}>
           {title}
         </AppText>
+        {location ? <LocationSave place={location} /> : mapboxPlace ? <MapboxLocationSave place={mapboxPlace} /> : null}
+        </View>
         {subtitle === null ? (
           <Skeleton width="60%" />
         ) : subtitle ? (
@@ -294,6 +298,8 @@ export function PlaceActions({ onLogVisit }: ActionsProps) {
 }
 
 const styles = StyleSheet.create({
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  name: { flexShrink: 1 },
   content: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.four },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.twelve, paddingTop: Spacing.two, paddingBottom: Spacing.three },
   titleText: { flex: 1, gap: Spacing.one },

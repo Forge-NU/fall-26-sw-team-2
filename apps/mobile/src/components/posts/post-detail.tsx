@@ -1,3 +1,4 @@
+import { LocationSave } from '@/components/saved/place-save-provider';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { PostResponse } from 'shared-types';
@@ -67,6 +68,7 @@ export function PostDetail({ post, onCommentPress, fromTrip = false }: PostDetai
           <AppText variant="label" style={styles.placeName}>
             {placeName}
           </AppText>
+          {post.location && <LocationSave place={post.location} />}
           {placeRating ? (
             <StarRating
               value={placeRating.average}
