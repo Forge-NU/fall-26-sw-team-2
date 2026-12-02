@@ -173,6 +173,24 @@ describe('YujiStagingApi', () => {
     });
   });
 
+  // #185: it finishes deleted accounts' photos, which lists their prefix
+  it('lets the cleanup task list and delete under the users/ prefix', () => {
+    api.hasResourceProperties('AWS::IAM::Policy', {
+      PolicyDocument: {
+        Statement: Match.arrayWith([
+          Match.objectLike({
+            Action: 's3:DeleteObject',
+            Resource: Match.objectLike({ 'Fn::Join': Match.arrayWith([Match.arrayWith(['/users/*'])]) }),
+          }),
+          Match.objectLike({
+            Action: 's3:ListBucket',
+            Condition: { StringLike: { 's3:prefix': ['users/*'] } },
+          }),
+        ]),
+      },
+    });
+  });
+
   it('runs the stories cleanup hourly', () => {
     api.hasResourceProperties('AWS::Scheduler::Schedule', {
       ScheduleExpression: 'rate(1 hour)',
