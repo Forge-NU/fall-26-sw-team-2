@@ -1,0 +1,112 @@
+import { Children, Fragment, type ReactNode } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+
+import { Icon, type IconName } from '@/components/icon';
+import { AppText } from '@/components/ui/app-text';
+import { ButtonTokens } from '@/constants/button-tokens';
+import { IconSizes } from '@/constants/icon-tokens';
+import { Radii, Spacing, Theme } from '@/constants/theme';
+
+export type SettingsSectionProps = {
+  // The list section header above the group ("Account"). Leave off for a bare group.
+  title?: string;
+  children: ReactNode;
+};
+
+// A group of settings rows on a card, with an optional header above it.
+// Rows are split by a divider inset past the icon; the last row has none.
+export function SettingsSection({ title, children }: SettingsSectionProps) {
+  const rows = Children.toArray(children);
+  return (
+    <View style={styles.section}>
+      {title ? (
+        <AppText variant="headline" accessibilityRole="header">
+          {title}
+        </AppText>
+      ) : null}
+      <View style={styles.group}>
+        {rows.map((row, index) => (
+          <Fragment key={index}>
+            {index > 0 ? <View style={styles.divider} /> : null}
+            {row}
+          </Fragment>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+export type SettingsRowProps = {
+  icon: IconName;
+  label: string;
+  // Gray text before the chevron, like a version number or a count
+  value?: string;
+  chevron?: boolean;
+  // Destructive turns the icon and label red, for rows like Delete account
+  tone?: 'default' | 'destructive';
+  onPress: () => void;
+  disabled?: boolean;
+  // The row's request is running: dims it, shows a spinner and ignores taps
+  busy?: boolean;
+};
+
+// One row of a SettingsSection: icon, label, optional value, then a chevron
+export function SettingsRow({
+  icon,
+  label,
+  value,
+  chevron = true,
+  tone = 'default',
+  onPress,
+  disabled = false,
+  busy = false,
+}: SettingsRowProps) {
+  const destructive = tone === 'destructive';
+  const inactive = disabled || busy;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={value ? `${label}: ${value}` : label}
+      accessibilityState={{ disabled: inactive, busy }}
+      disabled={inactive}
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, inactive ? styles.disabled : pressed && styles.pressed]}>
+      {/* Same as the other list rows; red600 is feedback/error */}
+      <Icon name={icon} size={IconSizes.row} color={destructive ? 'red600' : 'neutral700'} />
+      <AppText variant="body" color={destructive ? 'error' : 'text'} numberOfLines={1} style={styles.label}>
+        {label}
+      </AppText>
+      {value ? (
+        <AppText variant="subhead" color="textSecondary" numberOfLines={1}>
+          {value}
+        </AppText>
+      ) : null}
+      {busy ? (
+        <ActivityIndicator size="small" color={Theme.colors.iconInactive} />
+      ) : chevron ? (
+        <Icon name="chevron-right" size={IconSizes.accessory} color="neutral500" />
+      ) : null}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  section: { gap: Spacing.two },
+  group: { borderRadius: Radii.lg, backgroundColor: Theme.colors.card, overflow: 'hidden' },
+  row: {
+    minHeight: Spacing.six - Spacing.two,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.twelve,
+    paddingHorizontal: Spacing.three,
+  },
+  label: { flex: 1 },
+  // Starts under the label, past the icon
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: Theme.colors.border,
+    marginLeft: Spacing.three + IconSizes.row + Spacing.twelve,
+  },
+  pressed: { opacity: 0.6 },
+  disabled: { opacity: ButtonTokens.disabledOpacity },
+});

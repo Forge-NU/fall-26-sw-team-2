@@ -44,7 +44,14 @@ export function EmptyState({
         <AppText accessibilityRole="header" style={[badge ? B.titleTypography : EmptyStateTokens.titleTypography, styles.text]}>
           {title}
         </AppText>
-        {description ? <AppText style={styles.text}>{description}</AppText> : null}
+        {description ? (
+          <AppText
+            variant={badge ? 'subhead' : undefined}
+            color={badge ? 'textSecondary' : undefined}
+            style={styles.text}>
+            {description}
+          </AppText>
+        ) : null}
       </View>
       {action ? <View style={!badge && styles.action}><Button {...action} /></View> : null}
     </View>
@@ -68,6 +75,7 @@ const styles = StyleSheet.create({
   action: { marginTop: EmptyStateTokens.actionMarginTop },
   text: { textAlign: 'center' },
   badgeContainer: {
+    maxWidth: EmptyStateTokens.badge.maxWidth,
     paddingHorizontal: EmptyStateTokens.badge.paddingHorizontal,
     paddingVertical: EmptyStateTokens.badge.paddingVertical,
     gap: EmptyStateTokens.badge.gap,
@@ -80,5 +88,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeCopy: { maxWidth: undefined },
+  badgeCopy: { maxWidth: undefined, gap: EmptyStateTokens.badge.copyGap },
 });

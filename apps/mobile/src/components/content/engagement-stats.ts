@@ -43,7 +43,7 @@ export function postStats(
   ];
 }
 
-/** The save button with its count, for TripCard and the trip page header. */
+/** The save button with its count, for a trip. No screen uses it yet. */
 export function tripStats(trip: TripResponse): Stat[] {
   return [
     {

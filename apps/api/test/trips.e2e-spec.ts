@@ -277,6 +277,25 @@ describe('Trips (e2e)', () => {
         .expect(400);
     });
 
+    it('rejects dates that would leave a kept story outside the trip', async () => {
+      const trip = await createTrip();
+      await prisma.story.create({
+        data: {
+          ownerId: owner.id,
+          tripId: trip.id,
+          s3Key: `users/${owner.id}/stories/${trip.id}.jpg`,
+          keepOnTrip: true,
+          storyDate: new Date('2026-09-16'),
+          expiresAt: new Date(Date.now() + 60_000),
+        },
+      });
+      await request(app.getHttpServer())
+        .patch(`/api/trips/${trip.id}`)
+        .set(as(owner))
+        .send({ endDate: '2026-09-15' })
+        .expect(400);
+    });
+
     it("returns 403 for someone else's published trip and 404 for their draft", async () => {
       const draft = await createTrip();
       await request(app.getHttpServer())

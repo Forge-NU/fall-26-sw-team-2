@@ -14,6 +14,7 @@ import { Screen } from '@/components/ui/screen';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { Spacing } from '@/constants/theme';
 import { useInfiniteList } from '@/hooks/use-infinite-list';
+import { useOpenProfile } from '@/hooks/use-open-profile';
 import { toggleFollow } from '@/lib/engagement';
 import { engagementKeys, uniqueById } from '@/lib/engagement-cache';
 
@@ -42,7 +43,7 @@ export function PostLikesView({ postId }: { postId: string }) {
           icon="alert-circle-outline"
           title="Post no longer available"
           description="It may have been deleted."
-          action={{ title: 'Go back', onPress: back }}
+          action={{ title: 'Go back', variant: 'primary', onPress: back }}
           style={styles.centered}
         />
       ) : (
@@ -50,7 +51,7 @@ export function PostLikesView({ postId }: { postId: string }) {
           data={uniqueById(likers.items)}
           keyExtractor={(user) => user.id}
           renderItem={({ item }) => <LikerRow user={item} isMe={item.id === me.data?.id} />}
-          ListEmptyComponent={<ListEmpty list={likers} variant="badge" icon="heart-outline" title="No likes yet" />}
+          ListEmptyComponent={<ListEmpty list={likers} badge icon="heart-outline" title="No likes yet" />}
           ListFooterComponent={<ListFooter list={likers} />}
           onEndReached={likers.loadMore}
           onEndReachedThreshold={0.5}
@@ -64,10 +65,12 @@ export function PostLikesView({ postId }: { postId: string }) {
 }
 
 function LikerRow({ user, isMe }: { user: PostLikerResponse; isMe: boolean }) {
+  const openProfile = useOpenProfile();
   return (
     <UserRow
       user={user}
       subtitle={isMe ? 'You' : undefined}
+      onPress={() => openProfile(user.id)}
       action={
         isMe
           ? undefined

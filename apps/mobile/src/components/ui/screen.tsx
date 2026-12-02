@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View, type ScrollViewProps } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { EmptyState, type EmptyStateProps } from '@/components/ui/empty-state';
-import { LoadError } from '@/components/ui/load-error';
+import { LoadError, type LoadErrorProps } from '@/components/ui/load-error';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MaxContentWidth, Spacing, Theme } from '@/constants/theme';
 
@@ -13,10 +13,16 @@ export type ScreenProps = {
   header?: ReactNode;
   // Wrap the content in a ScrollView. Leave off for screens with their own FlatList.
   scroll?: boolean;
+  // With `scroll`: "automatic" on screens under the native tab bar, so the
+  // content clears it (see BottomTabInset in constants/theme.ts)
+  contentInsetAdjustmentBehavior?: ScrollViewProps['contentInsetAdjustmentBehavior'];
   edges?: Edge[];
   // Turn off the 16px side gutters for screens whose rows run edge to edge,
   // like the feed's tab bar and stories bar. Those rows pad themselves.
   gutters?: boolean;
+  // No bottom padding, for content that runs to the bottom edge under its own
+  // bar, like the trip page's footer. Pair with edges={['top']}.
+  flushBottom?: boolean;
   // With `scroll`: on iOS, inset the content above the keyboard, for forms that
   // don't wrap Screen in their own KeyboardAvoidingView (sign in, profile setup)
   keyboardInsets?: boolean;
@@ -35,6 +41,8 @@ export type ScreenProps = {
   errorWhat?: string;
   // Replaces parts of the error state, e.g. "Trip not found" for a 404
   errorState?: Partial<EmptyStateProps>;
+  // Without `errorState`: the LoadError's look, e.g. the badge (TRIP-11b)
+  loadError?: Pick<LoadErrorProps, 'variant' | 'icon'>;
   // Shown instead of the content when set, e.g. `empty={trips.length === 0 && { title: 'No trips yet' }}`
   empty?: EmptyStateProps | false | null;
 };
@@ -46,8 +54,10 @@ export function Screen({
   children,
   header,
   scroll = false,
+  contentInsetAdjustmentBehavior,
   edges = ['top', 'bottom'],
   gutters = true,
+  flushBottom = false,
   keyboardInsets = false,
   refreshing = false,
   onRefresh,
@@ -57,6 +67,7 @@ export function Screen({
   onRetry,
   errorWhat,
   errorState,
+  loadError,
   empty,
 }: ScreenProps) {
   let body: ReactNode;
@@ -77,7 +88,7 @@ export function Screen({
             {...errorState}
           />
         ) : (
-          <LoadError what={errorWhat} onRetry={onRetry} />
+          <LoadError what={errorWhat} onRetry={onRetry} {...loadError} />
         )}
       </View>
     );
@@ -92,6 +103,7 @@ export function Screen({
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
+        contentInsetAdjustmentBehavior={contentInsetAdjustmentBehavior}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets={keyboardInsets}
         refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined}
@@ -105,7 +117,7 @@ export function Screen({
 
   return (
     <SafeAreaView edges={edges} style={styles.safeArea}>
-      <View style={[styles.content, !gutters && styles.flush]}>
+      <View style={[styles.content, !gutters && styles.flush, flushBottom && styles.flushBottom]}>
         {header}
         {body}
       </View>
@@ -137,6 +149,7 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
   },
   flush: { paddingHorizontal: 0 },
+  flushBottom: { paddingBottom: 0 },
   body: { flex: 1, gap: Spacing.three },
   scroll: { flex: 1 },
   scrollContent: { flexGrow: 1, gap: Spacing.three, paddingBottom: Spacing.three },

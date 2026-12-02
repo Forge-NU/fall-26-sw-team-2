@@ -15,7 +15,7 @@ import { ScreenHeader } from '@/components/ui/screen-header';
 import { TabBar } from '@/components/ui/tab-bar';
 import { Palette, Spacing } from '@/constants/theme';
 import { useInfiniteList } from '@/hooks/use-infinite-list';
-import { useCurrentUser, useSignOut } from '@/lib/current-user';
+import { useCurrentUser } from '@/lib/current-user';
 import { uniqueById } from '@/lib/follow-cache';
 import { ListEmpty, ListFooter } from '@/components/content/list-states';
 import { ProfileHeader, ProfileHeaderSkeleton } from './profile-header';
@@ -37,7 +37,6 @@ const TABS: { key: ProfileTab; label: string }[] = [
 export function ProfileView({ userId: routeUserId }: { userId?: string }) {
   const [tab, setTab] = useState<ProfileTab>('itineraries');
   const currentUser = useCurrentUser();
-  const signOut = useSignOut();
   // Two tiles and the gap between them span the screen (the list has no side
   // padding). A fixed size, not flex: 1, so a lone tile in the last row stays
   // half width. From the window rather than onLayout, so the first frame isn't
@@ -75,7 +74,8 @@ export function ProfileView({ userId: routeUserId }: { userId?: string }) {
   ) : (
     <View style={styles.topBar}>
       <ScreenHeader
-        left={signOut ? { icon: 'log-out', label: 'Sign out', onPress: () => void signOut() } : undefined}
+        // Sign out lives in Settings now, behind a confirmation (PROF-09c)
+        left={{ icon: 'settings', label: 'Settings', onPress: () => router.push('/profile/settings') }}
         right={<IconButton icon="plus" accessibilityLabel="New trip" onPress={newTrip} />}
       />
     </View>

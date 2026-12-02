@@ -64,7 +64,7 @@ describe('TripsService', () => {
     tripSave: { findFirst: jest.fn(), findMany: jest.fn() },
     postMedia: { findMany: jest.fn(), findUnique: jest.fn() },
     location: { findUnique: jest.fn() },
-    story: { findMany: jest.fn() },
+    story: { findMany: jest.fn(), count: jest.fn() },
     user: { findUnique: jest.fn() },
     $transaction: jest.fn(),
     $queryRaw: jest.fn(),
@@ -83,6 +83,7 @@ describe('TripsService', () => {
       (fn: (tx: typeof prisma) => unknown) => fn(prisma),
     );
     prisma.story.findMany.mockResolvedValue([]);
+    prisma.story.count.mockResolvedValue(0);
 
     const module = await Test.createTestingModule({
       providers: [
@@ -378,6 +379,25 @@ describe('TripsService', () => {
       });
     });
 
+    it('rejects new dates that leave kept stories outside the trip', async () => {
+      prisma.post.count.mockResolvedValue(0);
+      prisma.story.count.mockResolvedValue(1);
+      await expect(
+        service.update(owner.id, makeTrip().id, { endDate: '2026-10-14' }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.story.count).toHaveBeenCalledWith({
+        where: {
+          tripId: makeTrip().id,
+          keepOnTrip: true,
+          OR: [
+            { storyDate: { lt: parseDateOnly('2026-10-12') } },
+            { storyDate: { gt: parseDateOnly('2026-10-14') } },
+          ],
+        },
+      });
+      expect(prisma.trip.update).not.toHaveBeenCalled();
+    });
+
     it('locks the trip while checking posts against the new dates', async () => {
       prisma.post.count.mockResolvedValue(0);
       await service.update(owner.id, makeTrip().id, { endDate: '2026-10-20' });
@@ -388,6 +408,7 @@ describe('TripsService', () => {
     it("doesn't check posts when the dates don't change", async () => {
       await service.update(owner.id, makeTrip().id, { title: 'New' });
       expect(prisma.post.count).not.toHaveBeenCalled();
+      expect(prisma.story.count).not.toHaveBeenCalled();
     });
 
     it('sets the trip photo to one of its own photos', async () => {

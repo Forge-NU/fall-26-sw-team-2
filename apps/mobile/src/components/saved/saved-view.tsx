@@ -16,7 +16,9 @@ import { TabBar } from '@/components/ui/tab-bar';
 import { YujiHeader } from '@/components/yuji-header';
 import { Spacing } from '@/constants/theme';
 import { useInfiniteList } from '@/hooks/use-infinite-list';
+import { useOpenProfile } from '@/hooks/use-open-profile';
 import { engagementKeys, uniqueById, type SaveTarget } from '@/lib/engagement-cache';
+import { sharePost } from '@/lib/share-post';
 
 // Places are saved on the device from the Maps tab (#81), not through the API
 type SavedTab = SaveTarget | 'place';
@@ -86,17 +88,19 @@ function SavedTrips() {
       renderItem={({ item }) => (
         <TripCard
           trip={item}
+          variant="compact"
           onPress={() => router.push({ pathname: '/trips/[id]', params: { id: item.id } })}
         />
       )}
-      ListHeaderComponent={<Intro />}
       ListEmptyComponent={
         <ListEmpty
           list={trips}
           cards
+          badge
           icon="bookmark-outline"
           title="No saved trips yet"
           description="Tap the bookmark on a trip to keep it here."
+          errorWhat="your saved trips"
         />
       }
       ListFooterComponent={<ListFooter list={trips} />}
@@ -110,6 +114,7 @@ function SavedTrips() {
 }
 
 function SavedPosts() {
+  const openProfile = useOpenProfile();
   const posts = useInfiniteList<PostResponse>({
     queryKey: engagementKeys.savedList('post'),
     fetchPage: listSavedPosts,
@@ -127,17 +132,19 @@ function SavedPosts() {
           post={item}
           stats={postStats(item, { onCommentsPress: () => openPost(item.id) })}
           onPress={() => openPost(item.id)}
-          onLikesPress={() => router.push({ pathname: '/posts/[id]/likes', params: { id: item.id } })}
+          onUserPress={() => openProfile(item.author.id)}
+          onShare={() => sharePost(item)}
         />
       )}
-      ListHeaderComponent={<Intro />}
       ListEmptyComponent={
         <ListEmpty
           list={posts}
           cards
+          badge
           icon="bookmark-outline"
           title="No saved posts yet"
           description="Tap the bookmark on a post to keep it here."
+          errorWhat="your saved posts"
         />
       }
       ListFooterComponent={<ListFooter list={posts} />}
@@ -145,7 +152,7 @@ function SavedPosts() {
       onEndReachedThreshold={0.5}
       refreshing={posts.isRefetching && !posts.isFetchingNextPage}
       onRefresh={() => void posts.refetch()}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, styles.posts]}
     />
   );
 }
@@ -171,4 +178,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingBottom: Spacing.four,
   },
+  // Posts sit further apart than cards, with no divider (SAVED-02)
+  posts: { gap: Spacing.five },
 });

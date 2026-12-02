@@ -10,4 +10,12 @@ export const SkeletonTokens = {
   maxOpacity: 1,
   previewSize: 44,
   previewGap: 8,
+  // The Card skeleton (frame Skeleton, Type = Card): an image block, then two lines
+  card: {
+    imageHeight: 180,
+    lineWide: 208,
+    lineWideHeight: 14,
+    lineNarrow: 136,
+    lineNarrowHeight: 12,
+  },
 } as const;

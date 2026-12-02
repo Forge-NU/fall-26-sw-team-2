@@ -13,16 +13,17 @@ linked from the PR template. Background is in
 - [ ] Sheets use `BottomSheet`. The exception is a sheet that's its own route
   and drags between heights, like comments: present it as an expo-router
   `formSheet` in `app/_layout.tsx`, with `SheetTokens.radius` for its corners.
-- [ ] Confirmations use `confirmAction` from `lib/confirm.ts` (the system alert,
-  or the browser's confirm dialog on web). Its message only adds a fact the
-  title doesn't, and destructive actions pass `destructive`.
+- [ ] Confirmations use `confirmAction` from `lib/confirm.ts` (the iOS system
+  alert). Its message only adds a fact the title doesn't, and destructive
+  actions pass `destructive`.
 - [ ] A load failure uses `LoadError` ("Couldn't load …" and "Try again"),
   never the raw error text.
 
 ## Components
 
 - [ ] Text is `AppText`, buttons are `Button` or `IconButton`, fields are
-  `Input` or `DateField`, tags and day tabs are `Pill`.
+  `Input` or `DateField`, chips and day tabs are `Chip`, and two- to five-way
+  switches are `SegmentedControl`.
 - [ ] Trips, posts, people and counts use the UI-2 components (`TripCard`,
   `PostCard`, `MediaCarousel`, `UserRow`, `StatRow`) instead of a local copy.
 - [ ] If you needed something that isn't there, add it to `components/ui/` or

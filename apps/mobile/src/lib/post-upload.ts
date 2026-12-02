@@ -16,6 +16,7 @@ import {
 import { uploadPhoto } from '@/lib/media/upload-photo';
 import { deleteDraft, saveDraft, type PostDraft } from '@/lib/post-drafts';
 import { RETRY_DELAYS_MS } from '@/lib/retry';
+import { getSessionUserId } from '@/lib/session';
 
 // current: 1-based photo being uploaded. fraction: 0 to 1, for that photo.
 export type UploadProgress = {
@@ -49,14 +50,23 @@ export async function submitPostDraft(
   if (inFlight.has(input.id)) throw new Error('This draft is already uploading');
   inFlight.add(input.id);
 
+  // The draft belongs to whoever started the upload. If that session ends
+  // midway (#184), nothing more is sent, since it would go out as the next
+  // account, and the draft is saved as failed for this one to retry.
+  const ownerId = getSessionUserId();
+  const signedOut = () => getSessionUserId() !== ownerId;
+  const save = (d: PostDraft) => saveDraft(d, ownerId);
+  const remove = (id: string) => deleteDraft(id, ownerId);
+
   let draft: PostDraft = { ...input, photos: input.photos.map((p) => ({ ...p })), status: 'uploading', error: null };
   const total = draft.photos.length;
   const countUploaded = () => draft.photos.filter((p) => p.s3Key).length;
 
   try {
-    await saveDraft(draft);
+    await save(draft);
     for (const [index, photo] of draft.photos.entries()) {
       if (photo.s3Key) continue;
+      if (signedOut()) break;
       const report = (fraction: number) =>
         onProgress({ current: index + 1, uploaded: countUploaded(), total, fraction, creating: false });
       report(0);
@@ -65,7 +75,7 @@ export async function submitPostDraft(
           retryDelaysMs: PHOTO_RETRY_DELAYS_MS,
           onProgress: report,
         });
-        await saveDraft(draft);
+        await save(draft);
       } catch {
         // Keep going, so one bad photo doesn't stop the rest from uploading
       }
@@ -78,14 +88,15 @@ export async function submitPostDraft(
         status: 'failed',
         error: `Couldn't upload ${failed} ${failed === 1 ? 'photo' : 'photos'}.`,
       };
-      await saveDraft(draft);
+      await save(draft);
       return { status: 'failed', draft };
     }
 
     onProgress({ current: total, uploaded: total, total, fraction: 1, creating: true });
+    const create = (location: PickedLocation | null) => {
+      if (signedOut()) throw new Error('Signed out');
+      return createPost({
     // The location is optional (#143 POST-4): no location sends neither field
-    const create = (location: PickedLocation | null) =>
-      createPost({
         tripId: draft.tripId,
         visitedOn: draft.visitedOn,
         caption: draft.caption.trim() || null,
@@ -99,6 +110,7 @@ export async function submitPostDraft(
           height: Math.round(p.height),
         })),
       });
+    };
     try {
       let post: PostResponse;
       try {
@@ -112,11 +124,12 @@ export async function submitPostDraft(
           getTripPosts(draft.tripId, cursor),
         ).catch(() => null);
         if (existing) {
-          await deleteDraft(draft.id);
+          await remove(draft.id);
           return { status: 'created', post: existing };
         }
         if (!isExpiredPinError(location, error.status, error.message)) throw error;
         // The draft sat long enough for the unused pin to be cleaned up: drop it again
+        if (signedOut()) throw new Error('Signed out');
         const pin = await resolveLocation({
           kind: 'pin',
           name: location.location.name,
@@ -124,10 +137,10 @@ export async function submitPostDraft(
           longitude: location.location.longitude,
         });
         draft = { ...draft, location: pin };
-        await saveDraft(draft);
+        await save(draft);
         post = await create(pin);
       }
-      await deleteDraft(draft.id);
+      await remove(draft.id);
       return { status: 'created', post };
     } catch (error) {
       draft = {
@@ -138,7 +151,7 @@ export async function submitPostDraft(
             ? "Couldn't save this post. Check the details and try again."
             : "Photos uploaded, but the post couldn't be saved.",
       };
-      await saveDraft(draft);
+      await save(draft);
       return { status: 'failed', draft };
     }
   } finally {

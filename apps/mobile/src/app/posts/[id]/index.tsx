@@ -36,7 +36,6 @@ export default function PostDetailScreen() {
   const confirmDelete = () =>
     confirmAction({
       title: 'Delete this post?',
-      message: "Its photos, likes and comments go too. You can't undo this.",
       confirmLabel: 'Delete',
       destructive: true,
       onConfirm: () =>
@@ -89,7 +88,7 @@ export default function PostDetailScreen() {
               icon: 'alert-circle-outline',
               title: 'Post no longer available',
               description: 'It may have been deleted.',
-              action: { title: 'Go back', onPress: back },
+              action: { title: 'Go back', variant: 'primary', onPress: back },
             }
           : undefined
       }

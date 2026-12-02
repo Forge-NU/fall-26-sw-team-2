@@ -103,7 +103,7 @@ export function CommentsView({
           icon="alert-circle-outline"
           title="Post no longer available"
           description="It may have been deleted."
-          action={{ title: 'Close', onPress: () => router.back() }}
+          action={{ title: 'Close', variant: 'primary', onPress: () => router.back() }}
           style={styles.centered}
         />
       </View>
@@ -127,13 +127,17 @@ export function CommentsView({
           />
         )}
         ListEmptyComponent={
-          <ListEmpty
-            list={comments}
-            variant="badge"
-            icon="chatbubble-outline"
-            title="No comments yet"
-            description="Ask about a place or say what you liked."
-          />
+          // The empty and error states sit in the middle of the sheet; the skeletons stay at the top
+          <View style={!comments.isPending && styles.emptyCentered}>
+            <ListEmpty
+              list={comments}
+              badge
+              icon="chatbubble-outline"
+              title="No comments yet"
+              description="Ask about a place or say what you liked."
+              style={styles.emptyBadge}
+            />
+          </View>
         }
         ListFooterComponent={<ListFooter list={comments} />}
         onEndReached={comments.loadMore}
@@ -161,4 +165,10 @@ const styles = StyleSheet.create({
   body: { flex: 1 },
   content: { flexGrow: 1, gap: Spacing.two, paddingHorizontal: Spacing.three, paddingBottom: Spacing.three },
   centered: { alignSelf: 'center', marginTop: Spacing.five },
+  // Fills the list's grown content container, so the badge centers in what's left above the composer
+  emptyCentered: { flex: 1, justifyContent: 'center' },
+  // The badge's own 32pt top and bottom padding would make it taller than the
+  // list at half height (about 205pt on a 6.1" iPhone), and a scroll view top-aligns
+  // content that overflows it. Centering already spaces it, so drop the padding.
+  emptyBadge: { paddingVertical: 0 },
 });

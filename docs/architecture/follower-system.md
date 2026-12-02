@@ -262,3 +262,25 @@ psql '<test database URL>' -v ON_ERROR_STOP=1 -f test/follows.constraints.sql
 Database tests cover concurrent follow requests, repeated unfollow, count changes,
 pagination, viewer-relative `isFollowing`, uniqueness, self-follow rejection and
 cascading deletion.
+
+## Opening a profile from a name or face (PROF-4 #178)
+
+Every name and face in the app opens that person's profile through
+`useOpenProfile()` (`hooks/use-open-profile.ts`). Your own switches to the My
+Profile tab (`/profile`); anyone else's pushes `/users/[id]` on top, so Back
+returns to where you were. `profileRoute` (`lib/profile-route.ts`) holds that
+rule, so the node tests can check it.
+
+| Where | What opens it |
+| --- | --- |
+| Feed trip card | The author row |
+| Trip page | The owner byline; each person in the members sheet, including pending invites (the sheet closes first) |
+| Post detail | The author row |
+| Post card (Saved, search) | The author row |
+| Comments | The avatar and the username |
+| Likes list | Each row |
+| Notifications | The avatar and the name. The rest of the row still opens the trip, and VoiceOver gets an "Open profile" action on the row. |
+| Story viewer | The face and name in the header (the viewer closes first) |
+| Search, follow lists | Each person, as before |
+
+The map place sheet's "People who logged this" rows open that person's trip, as frame MAP-03b shows, so they don't open a profile.

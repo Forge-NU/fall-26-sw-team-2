@@ -4,6 +4,7 @@ import type { PostResponse } from 'shared-types';
 
 import { postStats } from '@/components/content/engagement-stats';
 import { MediaCarousel, type Photo } from '@/components/content/media-carousel';
+import { ShareAction } from '@/components/content/share-action';
 import { StatRow } from '@/components/content/stat-row';
 import { UserRow } from '@/components/content/user-row';
 import { Icon } from '@/components/icon';
@@ -11,8 +12,16 @@ import { AppText } from '@/components/ui/app-text';
 import { StarRating } from '@/components/ui/star-rating';
 import { ContentTokens } from '@/constants/content-tokens';
 import { Spacing, Theme } from '@/constants/theme';
+import { useOpenProfile } from '@/hooks/use-open-profile';
 import { useTrip } from '@/hooks/use-trips';
+import { sharePost } from '@/lib/share-post';
 import { formatDate } from '@/utils/local-date';
+
+// Likes and comments sit on the left of the actions row, saves on the right by share (POST-01)
+const LEFT_STATS = new Set(['likes', 'comments']);
+
+// The space between a 24pt icon and the edge of its 44pt button
+const ICON_INSET = (ContentTokens.actionSize - Spacing.four) / 2;
 
 export type PostDetailProps = {
   post: PostResponse;
@@ -33,27 +42,42 @@ export function PostDetail({ post, onCommentPress, fromTrip = false }: PostDetai
   const placeName = post.location?.name ?? post.customLocationName;
   // The trip page's query, so going there next is instant
   const trip = useTrip(post.tripId);
+  const openProfile = useOpenProfile();
+
+  const stats = postStats(post, {
+    onCommentsPress: onCommentPress,
+    onLikesPress: () => router.push({ pathname: '/posts/[id]/likes', params: { id: post.id } }),
+  });
+  const left = stats.filter((stat) => LEFT_STATS.has(stat.key));
+  const right = stats.filter((stat) => !LEFT_STATS.has(stat.key));
 
   const openTrip = () =>
-    // Pushes the trip page when there's nothing to go back to, e.g. a deep link
+    // Pushes the trip page, open at this post, when there's nothing to go back
+    // to, e.g. a deep link (#164)
     fromTrip && router.canGoBack()
       ? router.back()
-      : router.push({ pathname: '/trips/[id]', params: { id: post.tripId } });
+      : router.push({ pathname: '/trips/[id]', params: { id: post.tripId, post: post.id } });
 
   return (
     <View style={styles.post}>
-      {/* Not tappable yet, same as the trip page: profiles live inside the Profile tab */}
-      <UserRow user={post.author} subtitle={formatDate(post.visitedOn)} subtitleIcon="calendar" />
+      <UserRow
+        user={post.author}
+        subtitle={formatDate(post.visitedOn)}
+        subtitleIcon="calendar"
+        onPress={() => openProfile(post.author.id)}
+      />
 
       <MediaCarousel items={photos} />
 
-      {/* Share comes back once posts have a link to share */}
-      <StatRow
-        items={postStats(post, {
-          onCommentsPress: onCommentPress,
-          onLikesPress: () => router.push({ pathname: '/posts/[id]/likes', params: { id: post.id } }),
-        })}
-      />
+      <View style={styles.actions}>
+        <View style={styles.side}>
+          <StatRow items={left} />
+        </View>
+        <View style={[styles.side, styles.end]}>
+          <StatRow items={right} />
+          <ShareAction label="Share post" onPress={() => sharePost(post)} />
+        </View>
+      </View>
 
       {placeName ? (
         <View style={styles.place}>
@@ -88,6 +112,11 @@ export function PostDetail({ post, onCommentPress, fromTrip = false }: PostDetai
 
 const styles = StyleSheet.create({
   post: { gap: Spacing.three, paddingBottom: Spacing.four },
+  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.two },
+  // Each side reaches past its buttons' 44pt targets so the heart and share
+  // icons sit flush with the gutters, like the frame (and PostCard)
+  side: { flexDirection: 'row', alignItems: 'center', marginLeft: -ICON_INSET },
+  end: { justifyContent: 'flex-end', gap: Spacing.twelve, marginLeft: 0, marginRight: -ICON_INSET },
   place: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.one },
   placeName: { flexShrink: 1 },
   rating: { marginLeft: Spacing.one },

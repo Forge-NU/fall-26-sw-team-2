@@ -1,0 +1,133 @@
+import { useIsMutating, useMutation } from '@tanstack/react-query';
+import { Stack, router } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
+
+import { getErrorMessage } from '@/api/client';
+import { deleteMe } from '@/api/profiles';
+import { Screen } from '@/components/ui/screen';
+import { ScreenHeader } from '@/components/ui/screen-header';
+import { SettingsRow, SettingsSection } from '@/components/ui/settings-row';
+import { Spacing } from '@/constants/theme';
+import { confirmAction } from '@/lib/confirm';
+import { useSignOut } from '@/lib/current-user';
+import { showToast } from '@/lib/toast';
+
+// Shared so a Settings screen opened again mid-delete still sees it running
+const DeleteAccountKey = ['me', 'delete'];
+
+/** Settings (PROF-09a): your account, Sign out and Delete account. */
+export function SettingsView() {
+  const signOut = useSignOut();
+
+  const signingOut = useMutation({
+    // This screen shows its own toasts
+    meta: { toast: false },
+    mutationFn: signOut,
+    // On failure AuthGate reloads the profile and you stay signed in
+    onError: () => showToast({ message: "Couldn't sign out. Try again.", variant: 'error' }),
+  });
+
+  const deleteAccount = useMutation({
+    mutationKey: DeleteAccountKey,
+    // This screen shows its own toasts
+    meta: { toast: false },
+    mutationFn: deleteMe,
+    onSuccess: async () => {
+      showToast({ message: 'Account deleted', variant: 'success' });
+      // Sign out ends the Clerk session and clears the query cache, so AuthGate
+      // shows the sign-in screen. The account is already gone, so a failed
+      // sign-out mustn't count as a failed delete; AuthGate clears the cache either way.
+      await signOut().catch(() => undefined);
+    },
+    onError: (error) => {
+      // The account is untouched, so stay signed in on this screen
+      showToast({
+        message: getErrorMessage(error, { other: "Couldn't delete your account. Try again." }),
+        variant: 'error',
+      });
+    },
+  });
+  // Nothing else may run, and you can't leave, while the account is being deleted
+  const deleting = useIsMutating({ mutationKey: DeleteAccountKey }) > 0;
+  const busy = deleting || signingOut.isPending;
+
+  function back() {
+    if (router.canGoBack()) router.back();
+    else router.navigate('/profile');
+  }
+
+  function confirmSignOut() {
+    confirmAction({
+      title: 'Sign out?',
+      message: "You'll need to sign in again to see your trips and posts.",
+      confirmLabel: 'Sign out',
+      destructive: true,
+      onConfirm: () => signingOut.mutate(),
+    });
+  }
+
+  function confirmDelete() {
+    confirmAction({
+      title: 'Delete your account?',
+      message:
+        "Your profile, posts, stories, likes, saves and comments are deleted for good. Trips you own are deleted for everyone on them, including collaborators. You can't undo this.",
+      confirmLabel: 'Delete',
+      destructive: true,
+      // The alert closes on its own; the row shows the request running
+      onConfirm: () => deleteAccount.mutate(),
+    });
+  }
+
+  return (
+    <Screen
+      scroll
+      // Settings sits under the native tab bar, so the last row has to clear it
+      contentInsetAdjustmentBehavior="automatic"
+      edges={['top']}
+      header={
+        <ScreenHeader
+          title="Settings"
+          left={{ icon: 'chevron-left', label: 'Back', onPress: back, disabled: deleting }}
+        />
+      }>
+      <Stack.Screen options={{ gestureEnabled: !deleting }} />
+      <View style={styles.sections}>
+        <SettingsSection title="Account">
+          {/* REB-11 (#168) turns this route into the Edit profile sheet; the link stays the same */}
+          <SettingsRow
+            icon="edit"
+            label="Edit profile"
+            disabled={busy}
+            onPress={() => router.push('/profile/edit')}
+          />
+        </SettingsSection>
+        <SettingsSection>
+          <SettingsRow
+            icon="log-out"
+            label="Sign out"
+            chevron={false}
+            disabled={deleting}
+            busy={signingOut.isPending}
+            onPress={confirmSignOut}
+          />
+        </SettingsSection>
+        <SettingsSection>
+          <SettingsRow
+            icon="trash"
+            label="Delete account"
+            tone="destructive"
+            chevron={false}
+            disabled={signingOut.isPending}
+            busy={deleting}
+            onPress={confirmDelete}
+          />
+        </SettingsSection>
+      </View>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  // 24 between groups and above the first header (PROF-09a); Screen's own gap adds 16
+  sections: { gap: Spacing.four, paddingTop: Spacing.two },
+});

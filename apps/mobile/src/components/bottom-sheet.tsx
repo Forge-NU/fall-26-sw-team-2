@@ -18,6 +18,11 @@ type BottomSheetProps = {
   gap?: number;
   /** iOS only: called once the sheet has finished closing. */
   onDismiss?: () => void;
+  /**
+   * The grouped look (search Filters, MAP-06a): a gray sheet holding white
+   * inset groups, a Title-sized heading and a white round close button
+   */
+  grouped?: boolean;
   children: ReactNode;
 };
 
@@ -30,6 +35,7 @@ export function BottomSheet({
   closeSize = Spacing.four,
   gap = Spacing.three,
   onDismiss,
+  grouped = false,
   children,
 }: BottomSheetProps) {
   const insets = useSafeAreaInsets();
@@ -44,13 +50,17 @@ export function BottomSheet({
         <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel="Close" />
         <Animated.View
           entering={SlideInDown.duration(220)}
-          style={[styles.sheet, { gap, paddingBottom: Math.max(insets.bottom, Spacing.three) }]}>
+          style={[
+            styles.sheet,
+            grouped && styles.groupedSheet,
+            { gap, paddingBottom: Math.max(insets.bottom, Spacing.three) },
+          ]}>
           <View style={styles.handleRow}>
             <View style={styles.handle} />
           </View>
           <View style={styles.heading}>
             <View style={styles.headingText}>
-              <AppText variant="heading">
+              <AppText variant={grouped ? 'title' : 'heading'} accessibilityRole="header">
                 {title}
               </AppText>
               {subtitle && (
@@ -59,7 +69,20 @@ export function BottomSheet({
                 </AppText>
               )}
             </View>
-            <IconButton icon="x" iconSize={closeSize} accessibilityLabel="Close" onPress={onClose} style={styles.close} />
+            {grouped ? (
+              <IconButton
+                icon="x"
+                iconSize={SheetTokens.grouped.closeGlyph}
+                color="neutral500"
+                accessibilityLabel="Close"
+                onPress={onClose}
+                // A 32 point white circle, with the 44 point tap area kept
+                hitSlop={(SheetTokens.grouped.closeTarget - SheetTokens.grouped.closeButton) / 2}
+                style={styles.groupedClose}
+              />
+            ) : (
+              <IconButton icon="x" iconSize={closeSize} accessibilityLabel="Close" onPress={onClose} style={styles.close} />
+            )}
           </View>
           {children}
         </Animated.View>
@@ -105,5 +128,17 @@ const styles = StyleSheet.create({
   // Lines the icon up with the sheet's edge instead of the button's padding
   close: {
     marginRight: -Spacing.two,
+  },
+  groupedSheet: {
+    backgroundColor: SheetTokens.grouped.background,
+  },
+  groupedClose: {
+    width: SheetTokens.grouped.closeButton,
+    height: SheetTokens.grouped.closeButton,
+    minWidth: SheetTokens.grouped.closeButton,
+    minHeight: SheetTokens.grouped.closeButton,
+    padding: 0,
+    borderRadius: Radii.full,
+    backgroundColor: SheetTokens.background,
   },
 });

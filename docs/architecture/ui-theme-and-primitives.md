@@ -59,8 +59,9 @@ loading, error or empty state in place of the content.
 | `scroll` | Wraps the content in a `ScrollView`. Leave it off when the screen has its own `FlatList`. |
 | `edges` | Safe-area edges, default top and bottom. Tab screens use `['top']`. |
 | `refreshing`, `onRefresh` | With `scroll`: pull to refresh calls `onRefresh`, with the spinner while `refreshing`. A screen with its own `FlatList` gives it a `RefreshControl` instead. |
+| `flushBottom` | No bottom padding, for content that runs under its own bottom bar, like the trip page's footer. Pair with `edges={['top']}`. |
 | `loading`, `loadingFallback` | Shows `loadingFallback`, or a few `Skeleton` rows. |
-| `error`, `onRetry`, `errorState` | Any non-null `error` shows an `EmptyState` with `getErrorMessage(error)` and Try again. `errorState` overrides parts of it. Pass `null` once there's data, so a failed refresh doesn't hide what already loaded. |
+| `error`, `onRetry`, `errorState`, `loadError` | Any non-null `error` shows an `EmptyState` with `getErrorMessage(error)` and Try again. `errorState` overrides parts of it. Without `errorState`, `loadError` (`variant`, `icon`) changes the default `LoadError`'s look, e.g. the badge. Pass `null` once there's data, so a failed refresh doesn't hide what already loaded. |
 | `empty` | `EmptyState` props, shown instead of the content when set. |
 
 Loading wins over error, error wins over empty, and the children only show when
@@ -82,7 +83,9 @@ Import components from `@/components/ui/<file-name>`.
 | `ToastProvider` / `useToast` | Success, error and info notifications. Provider is mounted in `_layout.tsx`. |
 | `ScreenHeader` | `title`, `left` (`{ icon, label, onPress }`) and `right` (usually `IconButton`s). The title stays centered. |
 | `IconButton` | `icon` (an `Icon` name), `accessibilityLabel`, `onPress`; optional `count`, `selected`, `variant="surface"`. |
-| `Pill` | `label`, `state`: default, selected or live; `showPin`, `onPress`. Day tabs, places and status badges. |
+| `Pill` | `label`, `state`: default, selected or live; `showPin`, `onPress`. Places and status badges. |
+| `Chip` | `label`, `selected`, `leadingIcon`, `onPress`. Flat chip, coral when selected: search categories and day chips. `GlassChip` is the frosted version over the map or a photo, and `MenuButton` is a pull-down trigger like "Most relevant ▾". |
+| `SegmentedControl` | `segments` (`{ key, label, leadingIcon? }`), `value`, `onChange`, `accessibilityLabel`, `shape` (default or pill). Two to five segments, e.g. the trip page's Posts \| Bucket and the search scopes. |
 | `DateField` | `label`, `value` (`YYYY-MM-DD` or null), `onChange`, `error`. Opens a month calendar that works the same on iOS, Android and web. |
 | `ConfirmDialog` | `visible`, `title`, `message`, `confirmLabel`, `onConfirm`, `onCancel`, `loading`. Use it instead of `Alert.alert`, which does nothing on web. |
 | `Toggle` | `value`, `onValueChange`, `accessibilityLabel`. |

@@ -1,15 +1,24 @@
-import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { BottomSheet } from '@/components/bottom-sheet';
+import { Icon } from '@/components/icon';
+import { RangeCalendar } from '@/components/trips/range-calendar';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
-import { DateField } from '@/components/ui/date-field';
-import { Palette, Radii, Spacing } from '@/constants/theme';
+import { MenuPopover } from '@/components/ui/menu-popover';
+import { SearchTokens } from '@/constants/search-tokens';
+import { Colors, Radii, Spacing } from '@/constants/theme';
 import {
-  applicableFilters, defaultSearchFilters, filterError,
-  type SearchCenters, type SearchFilters, type SearchTab,
+  applicableFilters,
+  datesLabel,
+  minRatingOf,
+  RATING_OPTIONS,
+  ratingChoice,
+  type SearchFilters,
+  type SearchTab,
 } from '@/lib/search/filters';
+import { nextRange } from '@/lib/trip-form';
 
 type Props = {
   visible: boolean;
@@ -17,84 +26,151 @@ type Props = {
   tab: SearchTab;
   value: SearchFilters;
   onChange: (filters: SearchFilters) => void;
-  centers: SearchCenters;
-  onRequestLocation: () => void;
-  locating?: boolean;
+  /** Open with the calendar showing, from the Trips scope's Dates button */
+  openDates?: boolean;
 };
 
-/** Controlled panel: requests and location permission belong to the caller.
- * Selections apply immediately; Done closes the panel. */
-export function SearchFiltersSheet({ visible, onClose, tab, value, onChange, centers, onRequestLocation, locating }: Props) {
+/**
+ * Search's Filters sheet (MAP-06a, 06b): Dates and Rating in one inset group,
+ * only the rows that apply to the scope. Every pick applies at once; there's
+ * no Apply or Reset.
+ */
+export function SearchFiltersSheet({ visible, onClose, tab, value, onChange, openDates = false }: Props) {
   const { height } = useWindowDimensions();
-  const show = applicableFilters(tab);
-  const error = filterError(value, tab, centers);
+  const applies = applicableFilters(tab);
+  const [datesOpen, setDatesOpen] = useState(openDates);
+  const [ratingOpen, setRatingOpen] = useState(false);
+  // Each time it opens: the calendar as asked, the menu closed
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (wasVisible !== visible) {
+    setWasVisible(visible);
+    if (visible) {
+      setDatesOpen(openDates);
+      setRatingOpen(false);
+    }
+  }
+
   const update = (patch: Partial<SearchFilters>) => onChange({ ...value, ...patch });
+  const dates = datesLabel(value);
+  const rating = RATING_OPTIONS.find((o) => o.value === ratingChoice(value.minRating));
+
   return (
-    <BottomSheet visible={visible} onClose={onClose} title="Filters">
-      <ScrollView style={[styles.scroll, { maxHeight: height * 0.6 }]} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {show.dates && <Group title="Dates">
-          <View style={styles.row}>
-            <DateField label="From" value={value.from} onChange={from => update({ from })} />
-            <DateField label="To" value={value.to} onChange={to => update({ to })} />
-          </View>
-          <Choice label="Any dates" selected={!value.from && !value.to} onPress={() => update({ from: null, to: null })} />
-        </Group>}
-        {show.rating && <Group title="Minimum rating">
-          <View style={styles.row}>
-            {([null, 3, 4, 4.5] as const).map(rating => <Choice key={String(rating)} label={rating === null ? 'Any' : `${rating}+`}
-              selected={value.minRating === rating} onPress={() => update({ minRating: rating })} />)}
-          </View>
-        </Group>}
-        {show.distance && <Group title="Distance">
-          <View style={styles.row}>
-            {([null, 1, 5, 10, 50] as const).map(radiusKm => <Choice key={String(radiusKm)} label={radiusKm === null ? 'Anywhere' : `${radiusKm} km`}
-              selected={value.radiusKm === radiusKm} onPress={() => update({ radiusKm })} />)}
-          </View>
-          <View style={styles.row}>
-            <Choice label={locating ? 'Finding location…' : 'Near me'} selected={value.distanceSource === 'nearMe'}
-              disabled={centers.permission === 'denied' || locating} onPress={() => {
-                update({ distanceSource: 'nearMe' });
-                if (centers.permission !== 'granted' || !centers.nearMe) onRequestLocation();
-              }} />
-            <Choice label="Near the map’s center" selected={value.distanceSource === 'mapCenter'}
-              onPress={() => update({ distanceSource: 'mapCenter' })} />
-          </View>
-          {centers.permission === 'denied' && <AppText variant="caption" color="placeholderGray">
-            Location access is off. Use the map’s center, or allow location in your device settings.
-          </AppText>}
-        </Group>}
-        <Group title="Sort">
-          <View style={styles.row}>
-            <Choice label="Most relevant" selected={value.sort === 'relevance'} onPress={() => update({ sort: 'relevance' })} />
-            <Choice label="Newest" selected={value.sort === 'newest'} onPress={() => update({ sort: 'newest' })} />
-          </View>
-        </Group>
-        {error && <AppText variant="caption" color="coral" accessibilityLiveRegion="polite">{error}</AppText>}
+    <BottomSheet visible={visible} onClose={onClose} title="Filters" grouped gap={Spacing.twelve}>
+      <ScrollView style={{ maxHeight: height * 0.7 }} keyboardShouldPersistTaps="handled">
+        <View style={styles.group}>
+          {applies.dates && (
+            <>
+              <Row
+                label="Dates"
+                value={dates ?? 'Any'}
+                on={dates !== null}
+                expanded={datesOpen}
+                chevron={datesOpen ? 'chevron-down' : 'chevron-right'}
+                onPress={() => {
+                  setRatingOpen(false);
+                  setDatesOpen((open) => !open);
+                }}
+              />
+              {datesOpen && (
+                <View style={styles.calendar}>
+                  <RangeCalendar
+                    startDate={value.from}
+                    endDate={value.to}
+                    onPressDay={(day) => {
+                      const range = nextRange({ startDate: value.from ?? '', endDate: value.to ?? '' }, day);
+                      update({ from: range.startDate, to: range.endDate });
+                    }}
+                  />
+                  {dates !== null && (
+                    <Button
+                      title="Any dates"
+                      variant="tertiary"
+                      size="small"
+                      onPress={() => update({ from: null, to: null })}
+                      style={styles.anyDates}
+                    />
+                  )}
+                </View>
+              )}
+            </>
+          )}
+          {applies.dates && applies.rating && <View style={styles.divider} />}
+          {applies.rating && (
+            <Row
+              label="Rating"
+              value={rating?.value === 'any' ? 'Any' : (rating?.label ?? 'Any')}
+              on={value.minRating !== null}
+              expanded={ratingOpen}
+              chevron="chevron-down"
+              onPress={() => setRatingOpen((open) => !open)}
+            />
+          )}
+        </View>
       </ScrollView>
-      <View style={styles.footer}>
-        <Button title="Reset" size="compact" onPress={() => onChange(defaultSearchFilters())} />
-        <Button title="Done" size="compact" variant="secondary" onPress={onClose} />
-      </View>
+      {ratingOpen && (
+        <MenuPopover
+          accessibilityLabel="Minimum rating"
+          options={RATING_OPTIONS}
+          value={ratingChoice(value.minRating)}
+          onSelect={(choice) => {
+            update({ minRating: minRatingOf(choice) });
+            setRatingOpen(false);
+          }}
+          style={styles.ratingMenu}
+        />
+      )}
     </BottomSheet>
   );
 }
 
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return <View style={styles.group}><AppText variant="label">{title}</AppText>{children}</View>;
+function Row({
+  label,
+  value,
+  on,
+  expanded,
+  chevron,
+  onPress,
+}: {
+  label: string;
+  value: string;
+  /** A set filter: the value in coral */
+  on: boolean;
+  expanded: boolean;
+  chevron: 'chevron-down' | 'chevron-right';
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${value}`}
+      accessibilityState={{ expanded }}
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+      <AppText variant="body">{label}</AppText>
+      <View style={styles.value}>
+        <AppText variant="body" color={on ? 'textAccent' : 'textSecondary'}>
+          {value}
+        </AppText>
+        <Icon name={chevron} size={SearchTokens.filterRowChevron} color="neutral500" />
+      </View>
+    </Pressable>
+  );
 }
-function Choice({ label, selected, onPress, disabled = false }: { label: string; selected: boolean; onPress: () => void; disabled?: boolean }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected, disabled }}
-    disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.choice, selected && styles.selected, (disabled || pressed) && styles.dimmed]}>
-    <AppText variant="caption" color={selected ? 'black' : 'placeholderGray'}>{label}</AppText>
-  </Pressable>;
-}
+
 const styles = StyleSheet.create({
-  scroll: { flexShrink: 1 },
-  content: { gap: Spacing.four, paddingBottom: Spacing.three },
-  group: { gap: Spacing.two },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  choice: { minHeight: 44, justifyContent: 'center', borderWidth: 1, borderColor: Palette.peach, borderRadius: Radii.pill, paddingHorizontal: Spacing.three },
-  selected: { backgroundColor: Palette.peach, borderColor: Palette.coral },
-  dimmed: { opacity: 0.5 },
-  footer: { flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.three, paddingBottom: Spacing.two },
+  group: { borderRadius: Radii.md, backgroundColor: Colors.light.background, overflow: 'hidden' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.twelve,
+  },
+  pressed: { backgroundColor: Colors.light.backgroundElement },
+  value: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  calendar: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.three },
+  anyDates: { alignSelf: 'center' },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: Colors.light.border, marginLeft: Spacing.three },
+  // Under the Rating row's value, at the group's right edge (06b)
+  ratingMenu: { alignSelf: 'flex-end', marginTop: -Spacing.one },
 });

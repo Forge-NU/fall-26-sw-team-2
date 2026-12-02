@@ -64,7 +64,7 @@ A trip is either a **draft** or **published**.
 
 ### Trip page
 
-- The trip page shows a cover photo: the first photo of the trip's first post. A trip with no posts shows its destination instead.
+- The trip page is one scroll of every day, posts first (#164 REB-7). There's no cover photo: the title and a byline with the destination and dates sit at the top.
 - There's no map on the trip page in the MVP. The trip map from wireframe 02 is post-MVP.
 
 ### Active trip
@@ -295,7 +295,7 @@ These use cases in `SW TEAM 2 - Design Notebook` need to be updated to match thi
   - Set the limits: 30 photos or videos per post, and the file sizes in [Media limits](#media-limits).
   - A post's location is optional (see [Posts](#posts)).
   - Posts can rate their place, 1 to 5 stars, and a custom location can have a dropped pin (see [Posts](#posts) and [Locations](#locations)).
-  - The trip page shows a cover photo and no trip map (see [Trip page](#trip-page)).
+  - The trip page has no cover photo and no trip map (see [Trip page](#trip-page)).
 - **Use Case 5 (Post story):**
   - Replace "Each story belongs to exactly one trip" with: linking a trip is optional, and only an active trip can be linked.
   - "No active trip" extension: the user can post without a trip, or quickly create a trip that includes today. Picking a trip that isn't active isn't allowed.

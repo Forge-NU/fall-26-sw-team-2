@@ -1,53 +1,44 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useRef, useState, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { PostResponse, StoryResponse, TripResponse } from 'shared-types';
 
 import { queryKeys } from '@/api/query-keys';
-import { StatRow } from '@/components/content/stat-row';
-import { UserRow } from '@/components/content/user-row';
-import { PostDraftsBanner } from '@/components/posts/post-drafts-banner';
-import { DayAtAGlance } from '@/components/trips/day-at-a-glance';
-import { DayPosts } from '@/components/trips/day-posts';
-import { DayStories } from '@/components/trips/day-stories';
-import { MembersRow } from '@/components/trips/members-row';
 import { MembersSheet } from '@/components/trips/members-sheet';
-import { leaveTrip, tripErrorState } from '@/components/trips/trip-error-state';
-import { AppText } from '@/components/ui/app-text';
-import { Button } from '@/components/ui/button';
-import { EmptyState } from '@/components/ui/empty-state';
-import { Media } from '@/components/ui/media';
-import { Pill, type PillState } from '@/components/ui/pill';
+import { leaveTrip, tripScreenError } from '@/components/trips/trip-error-state';
+import { TripBucket } from '@/components/trips/trip-bucket';
+import { TripFooter } from '@/components/trips/trip-footer';
+import { TripHeader } from '@/components/trips/trip-header';
+import { TripPosts } from '@/components/trips/trip-posts';
 import { IconButton } from '@/components/ui/icon-button';
 import { Screen } from '@/components/ui/screen';
 import { ScreenHeader } from '@/components/ui/screen-header';
-import { Palette } from '@/constants/palette';
-import { Radii, Spacing } from '@/constants/theme';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ChipTokens } from '@/constants/chip-tokens';
+import { Spacing, Typography } from '@/constants/theme';
+import { TripPageTokens } from '@/constants/trip-page-tokens';
 import { useTripStories } from '@/hooks/use-stories';
 import { useTripMembers } from '@/hooks/use-trip-members';
 import { useTrip, useTripPosts } from '@/hooks/use-trips';
 import { useCurrentUser } from '@/lib/current-user';
 import { displayName } from '@/lib/display-name';
-import { countPlaces } from '@/lib/post-location';
+import { toggleSave } from '@/lib/engagement';
 import { shareTrip } from '@/lib/share-trip';
-import { storiesOnDay } from '@/lib/stories';
-import { dayPlaces, initialDay } from '@/lib/trip-page';
-import { isActiveTrip } from '@/lib/trips';
-import {
-  formatDate,
-  formatDateRange,
-  formatWeekdayDate,
-  todayLocalIso,
-  tripDayCount,
-  tripDayNumber,
-  tripDays,
-} from '@/utils/local-date';
+import { defaultTab, fallbackDay, pageTarget, type TripTab } from '@/lib/trip-page';
+import { todayLocalIso, tripDays } from '@/utils/local-date';
+
+type Params = {
+  id: string;
+  /** YYYY-MM-DD: opens on that day, e.g. from a story */
+  day?: string;
+  /** A post id: opens on that post, under its day and place (FEED-2, post detail) */
+  post?: string;
+};
 
 export default function TripScreen() {
-  // `day` (YYYY-MM-DD) opens on that day, e.g. from a day tile on a feed card
-  const { id, day } = useLocalSearchParams<{ id: string; day?: string }>();
+  const { id, day, post } = useLocalSearchParams<Params>();
   const trip = useTrip(id);
   const posts = useTripPosts(id);
   // Not part of loading or errors: the page works without its stories
@@ -55,58 +46,39 @@ export default function TripScreen() {
   const user = useCurrentUser();
 
   const data = trip.data;
-  const isOwner = data?.owner.id === user.id;
-  const error = trip.error ?? posts.error;
   const queryClient = useQueryClient();
   const refetch = () => {
     void trip.refetch();
     void posts.refetch();
     void stories.refetch();
-    // The members row's list, and the owner's pending invites, if loaded
+    // The people line's list, and the owner's pending invites, if loaded
     void queryClient.invalidateQueries({ queryKey: queryKeys.tripMembers(id), exact: true });
     void queryClient.invalidateQueries({ queryKey: queryKeys.tripInvites(id), exact: true });
   };
 
   return (
     <Screen
+      gutters={false}
+      edges={['top']}
+      flushBottom
       loading={trip.isPending || posts.isPending}
-      error={error}
+      loadingFallback={<TripSkeleton />}
+      {...tripScreenError(data && posts.data ? null : (trip.error ?? posts.error))}
       onRetry={refetch}
-      errorState={tripErrorState(error)}
       header={
         <ScreenHeader
-          left={{ icon: 'arrow-left', label: 'Back', onPress: leaveTrip }}
-          right={
-            <>
-              {/* Published only: a link to a draft opens "not found" for anyone else */}
-              {data?.status === 'published' ? (
-                <IconButton icon="share" accessibilityLabel="Share trip" onPress={() => shareTrip(data)} />
-              ) : null}
-              {isOwner ? (
-                <IconButton
-                  icon="user-plus"
-                  accessibilityLabel="Invite people"
-                  onPress={() => router.push({ pathname: '/trips/[id]/invite', params: { id } })}
-                />
-              ) : null}
-              {isOwner ? (
-                <IconButton
-                  icon="pencil"
-                  accessibilityLabel="Edit trip"
-                  onPress={() => router.push({ pathname: '/trips/[id]/edit', params: { id } })}
-                />
-              ) : null}
-            </>
-          }
+          left={{ icon: 'chevron-left', label: 'Back', onPress: leaveTrip }}
+          right={data ? <TripActions trip={data} meId={user.id} /> : null}
         />
       }>
       {data && posts.data ? (
         <TripBody
-          dayParam={day}
           trip={data}
           posts={posts.data}
           stories={stories.data ?? []}
-          isOwner={isOwner}
+          meId={user.id}
+          dayParam={day}
+          postParam={post}
           refreshing={trip.isRefetching || posts.isRefetching}
           onRefresh={refetch}
         />
@@ -115,217 +87,191 @@ export default function TripScreen() {
   );
 }
 
-type TripBodyProps = {
-  /** The `day` route param; ignored unless it's one of the trip's days */
-  dayParam?: string;
-  trip: TripResponse;
-  posts: PostResponse[];
-  /** Kept stories ("Add to trip"), including ones that left the stories bar */
-  stories: StoryResponse[];
-  isOwner: boolean;
-  refreshing: boolean;
-  onRefresh: () => void;
-};
+// The nav bar's buttons. The owner: Share (once published) and Edit. People
+// who aren't on the trip: Save and Share. A collaborator: none (SHARE-07a).
+// Invite people lives in Members, from the people line.
+function TripActions({ trip, meId }: { trip: TripResponse; meId: string }) {
+  const isOwner = trip.owner.id === meId;
+  const onTrip = isOwner || trip.myRole != null;
+  // A link to a draft opens "not found" for anyone else, so only published trips share
+  const share =
+    trip.status === 'published' ? (
+      <IconButton icon="share" accessibilityLabel="Share trip" onPress={() => shareTrip(trip)} />
+    ) : null;
 
-function TripBody({ dayParam, trip, posts, stories, isOwner, refreshing, onRefresh }: TripBodyProps) {
-  // Owner or collaborator (#133 COLLAB-2). Only they see who's on the trip.
-  const isMember = trip.myRole != null;
-  const members = useTripMembers(trip.id, isMember);
-  const [membersOpen, setMembersOpen] = useState(false);
-  const today = todayLocalIso();
-  const days = tripDays(trip.startDate, trip.endDate);
-  const active = isActiveTrip(trip, today);
-  // Null until the user picks a day (or a link names one), so the default can
-  // use stories that load after the page
-  const [selectedDay, setSelectedDay] = useState<string | null>(() => initialDay(dayParam, days));
-  const fallbackDay = defaultDay(trip, posts, stories, today);
-  // The trip's dates can change under the selection after an edit
-  const day = [selectedDay, fallbackDay].find((d): d is string => d !== null && days.includes(d)) ?? days[0];
-  const dayPosts = posts.filter((post) => post.visitedOn === day);
-  const dayStories = storiesOnDay(stories, day);
-  const dayStops = dayPlaces(dayPosts);
-  // Posts with no location (#143 POST-4) don't count as a place
-  const places = countPlaces(posts);
-
-  const addPost = () =>
-    router.push({ pathname: '/posts/new', params: { tripId: trip.id, visitedOn: day } });
-
-  const dayCount = tripDayCount(trip.startDate, trip.endDate);
-  // Likes and saves join these once INT-3 (#51) lands
-  const stats = [
-    { key: 'posts', label: posts.length === 1 ? 'post' : 'posts', count: posts.length },
-    { key: 'places', label: places === 1 ? 'place' : 'places', count: places },
-    { key: 'days', label: dayCount === 1 ? 'day' : 'days', count: dayCount },
-  ];
-
+  if (!onTrip) {
+    return (
+      <>
+        <IconButton
+          icon="bookmark"
+          selectedIcon="bookmark-filled"
+          selected={trip.savedByMe}
+          accessibilityLabel={trip.savedByMe ? 'Unsave trip' : 'Save trip'}
+          onPress={() => toggleSave('trip', trip)}
+        />
+        {share}
+      </>
+    );
+  }
+  if (!isOwner) return null;
   return (
     <>
-      <ScrollView
-        style={styles.flex}
-        contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
-        <View style={styles.titleRow}>
-          <AppText variant="heading" style={styles.title} numberOfLines={2}>
-            {trip.title}
-          </AppText>
-          <Pill {...statusPill(trip, active, today)} />
-        </View>
-        {/* Not tappable yet: profiles live inside the Profile tab, and this page is
-            outside the tabs, so linking there either stacks a second tab bar or
-            closes this page. Needs profiles pushable from any screen first. */}
-        <UserRow user={trip.owner} />
-        {/* Hidden if the list fails: the page works without it */}
-        {members.data ? <MembersRow members={members.data.items} onPress={() => setMembersOpen(true)} /> : null}
-        <AppText variant="label" style={styles.muted}>
-          {trip.destination} · {formatDateRange(trip.startDate, trip.endDate)}
-        </AppText>
-        <StatRow items={stats} />
-
-        {isOwner ? <PostDraftsBanner tripId={trip.id} /> : null}
-
-        <Cover trip={trip} />
-
-        {posts.length === 0 && stories.length === 0 ? (
-          <EmptyState
-            icon="images-outline"
-            title="No posts yet"
-            description={
-              isOwner
-                ? "This trip is saved and shows as in progress on your profile. Add posts to each day, then publish when you're ready."
-                : isMember
-                  ? `You're planning this trip with ${displayName(trip.owner)}. Their posts show here as they add them.`
-                  : 'Nothing has been posted to this trip yet.'
-            }
-            style={styles.empty}
-          />
-        ) : (
-          <>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.days}>
-              {days.map((date, i) => (
-                <Pill
-                  key={date}
-                  label={`Day ${i + 1}`}
-                  accessibilityLabel={`Day ${i + 1}, ${formatWeekdayDate(date)}`}
-                  state={date === day ? 'selected' : 'default'}
-                  onPress={() => setSelectedDay(date)}
-                />
-              ))}
-            </ScrollView>
-
-            <View style={styles.dayHeader}>
-              <AppText variant="subheading" style={styles.flex}>
-                Day {tripDayNumber(trip.startDate, day)} · {formatWeekdayDate(day)}
-              </AppText>
-              <AppText variant="caption" style={styles.muted}>
-                {dayPosts.length === 1 ? '1 post' : `${dayPosts.length} posts`}
-              </AppText>
-            </View>
-
-            {dayStories.length > 0 ? <DayStories tripId={trip.id} day={day} stories={dayStories} /> : null}
-
-            {/* With one stop it would only repeat the place header in the post list */}
-            {dayStops.length > 1 ? <DayAtAGlance places={dayStops} /> : null}
-
-            {dayPosts.length > 0 ? (
-              <DayPosts posts={dayPosts} />
-            ) : dayStories.length > 0 ? null : (
-              <AppText variant="label" style={[styles.muted, styles.center]}>
-                Nothing on this day yet.
-              </AppText>
-            )}
-          </>
-        )}
-      </ScrollView>
-
-      {isMember ? (
-        <MembersSheet
-          visible={membersOpen}
-          onClose={() => setMembersOpen(false)}
-          trip={trip}
-          isOwner={isOwner}
-        />
-      ) : null}
-
-      {isOwner ? (
-        <View style={styles.actions}>
-          <Button title="+ Add post" onPress={addPost} style={styles.fullWidth} />
-          {trip.status === 'draft' && posts.length > 0 ? (
-            <Button
-              title="Publish trip"
-              variant="secondary"
-              onPress={() => router.push({ pathname: '/trips/[id]/publish', params: { id: trip.id } })}
-              style={styles.fullWidth}
-            />
-          ) : null}
-          {trip.status === 'published' || posts.length === 0 ? (
-            <AppText variant="caption" style={[styles.muted, styles.center]}>
-              {trip.status === 'published'
-                ? `Published ${formatDate(trip.publishedAt!.slice(0, 10))}. Everyone can see this trip.`
-                : 'Add at least one post to publish this trip.'}
-            </AppText>
-          ) : null}
-        </View>
-      ) : null}
+      {share}
+      <IconButton
+        icon="pencil"
+        accessibilityLabel="Edit trip"
+        onPress={() => router.push({ pathname: '/trips/[id]/edit', params: { id: trip.id } })}
+      />
     </>
   );
 }
 
-// Wireframe 02 has a trip map here. Until the map tickets land, it's the cover
-// photo, or a placeholder with the destination.
-function Cover({ trip }: { trip: TripResponse }) {
-  if (trip.coverImageUrl) {
-    return (
-      <View accessible accessibilityRole="image" accessibilityLabel={`${trip.title} cover photo`}>
-        <Media seed={trip.id} url={trip.coverImageUrl} style={styles.cover} />
-      </View>
-    );
-  }
+type TripBodyProps = {
+  trip: TripResponse;
+  posts: PostResponse[];
+  /** Kept stories ("Add to trip"), including ones that left the stories bar */
+  stories: StoryResponse[];
+  meId: string;
+  dayParam?: string | string[];
+  postParam?: string | string[];
+  refreshing: boolean;
+  onRefresh: () => void;
+};
+
+function TripBody({ trip, posts, stories, meId, dayParam, postParam, refreshing, onRefresh }: TripBodyProps) {
+  const isOwner = trip.owner.id === meId;
+  // Owner or collaborator (#133 COLLAB-2). Only they get the people line and the Bucket.
+  const onTrip = isOwner || trip.myRole != null;
+  const members = useTripMembers(trip.id, onTrip);
+  const [membersOpen, setMembersOpen] = useState(false);
+  const insets = useSafeAreaInsets();
+  const today = todayLocalIso();
+  const days = tripDays(trip.startDate, trip.endDate);
+
+  // Where the page opens (see pageTarget). Worked out once, from the data the
+  // page opened with.
+  const [target] = useState(() => pageTarget({ posts, postParam, dayParam, days, trip, today }));
+  const [tab, setTab] = useState<TripTab>(() =>
+    defaultTab({
+      onTrip,
+      postCount: posts.length,
+      linked: typeof postParam === 'string' || typeof dayParam === 'string',
+    }),
+  );
+  // The Bucket mounts the first time it's opened, then both sides stay mounted
+  // so switching back keeps each one's scroll position and day chips
+  const [bucketOpened, setBucketOpened] = useState(tab === 'bucket');
+  const changeTab = (next: TripTab) => {
+    setTab(next);
+    if (next === 'bucket') setBucketOpened(true);
+  };
+  const initialChipDay = target?.day ?? days[0];
+  // The day Add post starts on: the one being read on the Posts side
+  const addPostDay = useRef(posts.length > 0 ? initialChipDay : fallbackDay(trip, posts, stories, today));
+  const [footerHeight, setFooterHeight] = useState(0);
+
+  const canPublish = isOwner && trip.status === 'draft' && posts.length > 0;
+  const showFooter = isOwner && (tab === 'posts' || canPublish);
+  const bottomInset = showFooter ? footerHeight : insets.bottom + Spacing.three;
+
+  const addPost = () =>
+    router.push({ pathname: '/posts/new', params: { tripId: trip.id, visitedOn: addPostDay.current } });
+
+  const header = (
+    <TripHeader
+      trip={trip}
+      meId={meId}
+      today={today}
+      onTrip={onTrip}
+      members={onTrip ? members.data?.items : undefined}
+      onOpenMembers={() => setMembersOpen(true)}
+      tab={onTrip ? tab : undefined}
+      onTabChange={onTrip ? changeTab : undefined}
+    />
+  );
+
   return (
-    <View style={[styles.cover, styles.coverEmpty]}>
-      <Ionicons name="map-outline" size={24} color={Palette.coral600} />
-      <AppText variant="caption" style={styles.muted}>
-        {trip.destination}
-      </AppText>
+    <View style={styles.flex}>
+      <TabLayer active={tab === 'posts' || !onTrip}>
+        <TripPosts
+          header={header}
+          tripId={trip.id}
+          startDate={trip.startDate}
+          days={days}
+          posts={posts}
+          stories={stories}
+          isOwner={isOwner}
+          isCollaborator={!isOwner && onTrip}
+          ownerName={displayName(trip.owner)}
+          target={target}
+          initialDay={initialChipDay}
+          onDayChange={(day) => {
+            addPostDay.current = day;
+          }}
+          onAddPost={addPost}
+          bottomInset={bottomInset}
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+        />
+      </TabLayer>
+      {onTrip && bucketOpened ? (
+        <TabLayer active={tab === 'bucket'}>
+          <TripBucket header={header} bottomInset={bottomInset} refreshing={refreshing} onRefresh={onRefresh} />
+        </TabLayer>
+      ) : null}
+
+      {isOwner ? (
+        <TripFooter
+          tab={tab}
+          canPublish={canPublish}
+          onAddPost={addPost}
+          onPublish={() => router.push({ pathname: '/trips/[id]/publish', params: { id: trip.id } })}
+          onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
+        />
+      ) : null}
+
+      {onTrip ? (
+        <MembersSheet visible={membersOpen} onClose={() => setMembersOpen(false)} trip={trip} isOwner={isOwner} />
+      ) : null}
     </View>
   );
 }
 
-function statusPill(trip: TripResponse, active: boolean, today: string): { label: string; state: PillState } {
-  if (trip.status === 'published') return { label: 'Published', state: 'default' };
-  if (active) {
-    const day = tripDayNumber(trip.startDate, today);
-    return { label: `Day ${day} of ${tripDayCount(trip.startDate, trip.endDate)}`, state: 'selected' };
-  }
-  return { label: 'In progress', state: 'default' };
+// One side of Posts | Bucket. The other side stays mounted underneath, hidden
+// from touch and screen readers (not `display: none`, which can lose its
+// scroll position).
+function TabLayer({ active, children }: { active: boolean; children: ReactNode }) {
+  return (
+    <View
+      style={[StyleSheet.absoluteFill, !active && styles.hidden]}
+      pointerEvents={active ? 'auto' : 'none'}
+      accessibilityElementsHidden={!active}
+      importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}>
+      {children}
+    </View>
+  );
 }
 
-// Today on an active trip, otherwise the first day with posts or stories
-function defaultDay(trip: TripResponse, posts: PostResponse[], stories: StoryResponse[], today: string): string {
-  if (isActiveTrip(trip, today)) return today;
-  const firstDays = [posts[0]?.visitedOn, stories[0]?.storyDate].filter((d): d is string => Boolean(d));
-  return firstDays.sort()[0] ?? trip.startDate;
+// Shaped like the page: title, byline, day chips and a post's photo
+function TripSkeleton() {
+  return (
+    <View style={styles.skeleton}>
+      <Skeleton height={Typography.display.lineHeight} width="70%" />
+      <Skeleton height={Typography.subhead.lineHeight * 2} width="60%" />
+      <View style={styles.skeletonChips}>
+        <Skeleton height={ChipTokens.height} width="18%" />
+        <Skeleton height={ChipTokens.height} width="18%" />
+        <Skeleton height={ChipTokens.height} width="18%" />
+      </View>
+      <Skeleton height={Typography.title.lineHeight} width="50%" />
+      <Skeleton height={TripPageTokens.post.mediaHeight} />
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { gap: Spacing.three, paddingBottom: Spacing.four },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  title: { flex: 1 },
-  muted: { color: Palette.placeholderGray },
-  center: { textAlign: 'center' },
-  cover: { width: '100%', height: 140, borderRadius: Radii.medium },
-  coverEmpty: {
-    backgroundColor: Palette.neutral100,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.one,
-  },
-  empty: { alignSelf: 'center' },
-  days: { gap: Spacing.two },
-  dayHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  actions: { gap: Spacing.two },
-  fullWidth: { width: '100%' },
+  hidden: { opacity: 0 },
+  skeleton: { paddingHorizontal: Spacing.three, gap: Spacing.three },
+  skeletonChips: { flexDirection: 'row', gap: TripPageTokens.chipBar.gap },
 });

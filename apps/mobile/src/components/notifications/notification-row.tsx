@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { NotificationTokens as T } from '@/constants/notification-tokens';
 import { Radii, Spacing, Theme } from '@/constants/theme';
 import { useAnswerInvite, type InviteAnswer } from '@/hooks/use-notifications';
+import { useOpenProfile } from '@/hooks/use-open-profile';
 import { formatTimeAgo } from '@/lib/comment-cache';
 import { INVITE_STATE_TEXT, MEMBERS_SEE_DRAFTS, notificationParts, notificationTripId } from '@/lib/notifications';
 
@@ -32,6 +33,8 @@ const STATE_ICONS: Record<Exclude<TripInviteStatus, 'pending'>, IconName> = {
  */
 export function NotificationRow({ notification, unread, onOpenTrip }: NotificationRowProps) {
   const answer = useAnswerInvite();
+  const openProfile = useOpenProfile();
+  const openActor = () => openProfile(notification.actor.id);
   const { name, verb, trip } = notificationParts(notification);
   // Not until the accept goes through, even though the row already says you joined
   const tripId = answer.isPending ? null : notificationTripId(notification);
@@ -52,12 +55,21 @@ export function NotificationRow({ notification, unread, onOpenTrip }: Notificati
 
   const content = (
     <View style={styles.row}>
-      <Avatar name={name} uri={notification.actor.avatarUrl} size={T.avatarSize} />
+      {/* Their face and name open their profile; the rest of the row opens the trip */}
+      <Pressable onPress={openActor} accessible={false} importantForAccessibility="no-hide-descendants">
+        <Avatar name={name} uri={notification.actor.avatarUrl} size={T.avatarSize} />
+      </Pressable>
       <View style={styles.main}>
         <View style={styles.nameRow}>
-          <AppText variant="headline" numberOfLines={1} style={styles.name}>
-            {name}
-          </AppText>
+          <Pressable
+            accessibilityRole="link"
+            accessibilityHint="Opens their profile"
+            onPress={openActor}
+            style={styles.name}>
+            <AppText variant="headline" numberOfLines={1}>
+              {name}
+            </AppText>
+          </Pressable>
           {unread ? <View accessibilityLabel="Unread" style={styles.dot} /> : null}
         </View>
         <AppText variant="subhead">{`${verb.trim()} ${trip}`}</AppText>
@@ -86,6 +98,11 @@ export function NotificationRow({ notification, unread, onOpenTrip }: Notificati
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${name}${verb}${trip}. Open the trip`}
+      // The row is one VoiceOver stop, so their profile is an action on it
+      accessibilityActions={[{ name: 'openProfile', label: `Open ${name}'s profile` }]}
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === 'openProfile') openActor();
+      }}
       onPress={() => onOpenTrip(tripId)}
       style={({ pressed }) => pressed && styles.pressed}>
       {content}
