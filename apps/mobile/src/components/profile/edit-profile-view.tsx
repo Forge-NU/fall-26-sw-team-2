@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Stack, router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { router, usePreventRemove } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { UserResponse } from 'shared-types';
 
@@ -58,11 +58,17 @@ export function EditProfileView() {
   return <EditProfileForm key={me.data.id} profile={me.data} />;
 }
 
-function EditHeader({ onCancel, save }: { onCancel: () => void; save?: { onPress: () => void; disabled: boolean; loading: boolean } }) {
+type EditHeaderProps = {
+  onCancel: () => void;
+  cancelDisabled?: boolean;
+  save?: { onPress: () => void; disabled: boolean; loading: boolean };
+};
+
+function EditHeader({ onCancel, cancelDisabled, save }: EditHeaderProps) {
   return (
     <ScreenHeader
       title="Edit profile"
-      left={<Button title="Cancel" variant="tertiary" size="small" onPress={onCancel} />}
+      left={<Button title="Cancel" variant="tertiary" size="small" disabled={cancelDisabled} onPress={onCancel} />}
       right={
         <Button
           title="Save"
@@ -89,6 +95,15 @@ function EditProfileForm({ profile }: { profile: UserResponse }) {
   });
   const [preparing, setPreparing] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
+  // A save can finish after the sheet is gone, and leaving then would close
+  // the screen under it
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const firstNameError = nameError(draft.firstName, true);
   const lastNameError = nameError(draft.lastName, false);
@@ -120,6 +135,9 @@ function EditProfileForm({ profile }: { profile: UserResponse }) {
         predicate: ({ queryKey: [first, second] }) => !(first === 'me' && second === 'profile'),
       });
       showToast({ message: 'Profile updated', variant: 'success' });
+      if (!mounted.current) return;
+      // guarded is still true until this re-renders, so let this leave through
+      disablePrevention();
       leave();
     },
     onError: (error) => {
@@ -129,21 +147,21 @@ function EditProfileForm({ profile }: { profile: UserResponse }) {
   });
 
   const busy = save.isPending || preparing;
-  // Unsaved edits can only be dropped through Cancel's alert, so the sheet
-  // can't be swiped away with them (or mid-save)
+  // Every way out (Cancel, the iOS swipe down, Android's back) asks before
+  // dropping unsaved edits, and none of them can leave mid-save
   const guarded = (dirty && !save.isSuccess) || busy;
 
   // PROF-07b
-  function cancel() {
-    if (!dirty || save.isSuccess) return leave();
+  const disablePrevention = usePreventRemove(guarded, ({ repeat }) => {
+    if (busy) return;
     confirmAction({
       title: 'Discard changes?',
       confirmLabel: 'Discard',
       cancelLabel: 'Keep editing',
       destructive: true,
-      onConfirm: leave,
+      onConfirm: repeat,
     });
-  }
+  });
 
   async function applyPicked(pick: () => Promise<PickPhotoResult>) {
     const result = await pick();
@@ -188,11 +206,11 @@ function EditProfileForm({ profile }: { profile: UserResponse }) {
       keyboardInsets
       header={
         <EditHeader
-          onCancel={cancel}
+          onCancel={leave}
+          cancelDisabled={save.isPending}
           save={{ onPress: submit, disabled: !dirty || preparing, loading: save.isPending }}
         />
       }>
-      <Stack.Screen options={{ gestureEnabled: !guarded }} />
       <View style={styles.avatarBlock}>
         <Avatar name={name} uri={avatarUri} size="large" />
         {/* The only way to change the photo: the avatar itself isn't a button */}

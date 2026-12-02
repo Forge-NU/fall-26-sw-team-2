@@ -56,10 +56,18 @@ const LABEL_MAX = 80;
 
 // Short enough for a screen reader to read out on every tile: the place, else
 // the start of the caption (which can be up to 2200 characters), then how many
-// photos when there's more than one
+// photos and videos when there's more than one
 function postTileLabel(post: PostResponse): string {
-  const photos = post.media.length > 1 ? `, ${post.media.length} photos` : '';
-  return `${postTileSubject(post)}${photos}`;
+  if (post.media.length <= 1) return postTileSubject(post);
+  const photos = post.media.filter((media) => media.mediaType === 'image').length;
+  const videos = post.media.length - photos;
+  const parts = [countLabel(photos, 'photo'), countLabel(videos, 'video')].filter(Boolean);
+  return `${postTileSubject(post)}, ${parts.join(' and ')}`;
+}
+
+function countLabel(count: number, noun: string): string {
+  if (count === 0) return '';
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
 }
 
 function postTileSubject(post: PostResponse): string {
