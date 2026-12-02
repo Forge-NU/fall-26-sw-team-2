@@ -139,6 +139,7 @@ const mockTrips: TripResponse[] = [
   status: 'published',
   publishedAt: `${endDate}T18:00:00.000Z`,
   postCount: 3,
+  placeCount: 3,
   coverImageUrl: null,
   coverMediaId: null,
   saveCount: 4 + i,

@@ -1,55 +1,80 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { Stack, router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, View } from 'react-native';
 import type { UserResponse } from 'shared-types';
 
 import { getErrorMessage } from '@/api/client';
 import { getMyProfile, updateMe } from '@/api/profiles';
 import { queryKeys } from '@/api/query-keys';
-import { Icon } from '@/components/icon';
 import { AppText } from '@/components/ui/app-text';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
-import { Palette, Radii, Spacing } from '@/constants/theme';
+import { Screen } from '@/components/ui/screen';
+import { ScreenHeader } from '@/components/ui/screen-header';
+import { Skeleton } from '@/components/ui/skeleton';
+import { AvatarTokens } from '@/constants/avatar-tokens';
+import { ProfileTokens } from '@/constants/profile-tokens';
+import { Spacing } from '@/constants/theme';
 import { usePhotoUpload } from '@/hooks/use-photo-upload';
-import { hasChanges, MAX_NAME_LENGTH, nameChanges, nameError, type ProfileDraft } from '@/lib/edit-profile';
+import { confirmAction } from '@/lib/confirm';
 import { useSetCurrentUser } from '@/lib/current-user';
+import { displayName } from '@/lib/display-name';
+import { hasChanges, MAX_NAME_LENGTH, nameChanges, nameError, type ProfileDraft } from '@/lib/edit-profile';
 import { choosePhoto, takePhoto, type PickedPhoto, type PickPhotoResult } from '@/lib/media/pick-photo';
 import { preparePhoto } from '@/lib/media/prepare-photo';
+import { showProfilePhotoChoices } from '@/lib/profile-photo-actions';
 import { showToast } from '@/lib/toast';
-import { BackBar } from './profile-view';
-import { displayName } from '@/lib/display-name';
 
 class AvatarUploadError extends Error {}
 
-/** Edit your name and avatar. Nothing is saved, or uploaded, until you tap Save. */
+function leave() {
+  if (router.canGoBack()) router.back();
+  else router.navigate('/profile');
+}
+
+/**
+ * Edit profile (PROF-06), a sheet over the profile: your photo and name, with
+ * Cancel and Save. Nothing is saved, or uploaded, until you tap Save.
+ * Delete account is in Settings.
+ */
 export function EditProfileView() {
   const me = useQuery({ queryKey: queryKeys.myProfile, queryFn: ({ signal }) => getMyProfile(signal) });
 
   if (!me.data) {
     return (
-      <SafeAreaView edges={['top']} style={styles.screen}>
-        <BackBar title="Edit profile" />
-        {me.isError ? (
-          <EmptyState
-            icon="cloud-offline-outline"
-            title="Couldn't load your profile"
-            description={getErrorMessage(me.error)}
-            action={{ title: 'Try again', onPress: () => void me.refetch() }}
-            style={styles.centered}
-          />
-        ) : (
-          <ActivityIndicator color={Palette.coral} style={styles.centered} />
-        )}
-      </SafeAreaView>
+      <Screen
+        header={<EditHeader onCancel={leave} />}
+        loading={me.isPending}
+        loadingFallback={<EditProfileSkeleton />}
+        error={me.error}
+        onRetry={() => void me.refetch()}
+        errorWhat="your profile"
+      />
     );
   }
   // Keyed so a profile that changes elsewhere starts a fresh draft
   return <EditProfileForm key={me.data.id} profile={me.data} />;
+}
+
+function EditHeader({ onCancel, save }: { onCancel: () => void; save?: { onPress: () => void; disabled: boolean; loading: boolean } }) {
+  return (
+    <ScreenHeader
+      title="Edit profile"
+      left={<Button title="Cancel" variant="tertiary" size="small" onPress={onCancel} />}
+      right={
+        <Button
+          title="Save"
+          variant="primary"
+          size="small"
+          onPress={save?.onPress ?? leave}
+          disabled={save?.disabled ?? true}
+          loading={save?.loading}
+        />
+      }
+    />
+  );
 }
 
 function EditProfileForm({ profile }: { profile: UserResponse }) {
@@ -104,18 +129,20 @@ function EditProfileForm({ profile }: { profile: UserResponse }) {
   });
 
   const busy = save.isPending || preparing;
+  // Unsaved edits can only be dropped through Cancel's alert, so the sheet
+  // can't be swiped away with them (or mid-save)
+  const guarded = (dirty && !save.isSuccess) || busy;
 
-  function leave() {
-    if (router.canGoBack()) router.back();
-    else router.navigate('/profile');
-  }
-
-  function confirmLeave() {
+  // PROF-07b
+  function cancel() {
     if (!dirty || save.isSuccess) return leave();
-    Alert.alert('Discard changes?', "Your edits won't be saved.", [
-      { text: 'Keep editing', style: 'cancel' },
-      { text: 'Discard', style: 'destructive', onPress: leave },
-    ]);
+    confirmAction({
+      title: 'Discard changes?',
+      confirmLabel: 'Discard',
+      cancelLabel: 'Keep editing',
+      destructive: true,
+      onConfirm: leave,
+    });
   }
 
   async function applyPicked(pick: () => Promise<PickPhotoResult>) {
@@ -136,16 +163,14 @@ function EditProfileForm({ profile }: { profile: UserResponse }) {
     }
   }
 
+  // PROF-07a
   function changePhoto() {
-    const hasPhoto = draft.avatar === undefined ? Boolean(profile.avatarUrl) : draft.avatar !== null;
-    Alert.alert('Profile photo', undefined, [
-      { text: 'Take photo', onPress: () => void applyPicked(() => takePhoto({ square: true })) },
-      { text: 'Choose from library', onPress: () => void applyPicked(() => choosePhoto({ square: true })) },
-      ...(hasPhoto
-        ? [{ text: 'Remove photo', style: 'destructive' as const, onPress: () => setDraft((d) => ({ ...d, avatar: null })) }]
-        : []),
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+    showProfilePhotoChoices({
+      hasPhoto: draft.avatar === undefined ? Boolean(profile.avatarUrl) : draft.avatar !== null,
+      onTake: () => void applyPicked(() => takePhoto({ square: true })),
+      onChoose: () => void applyPicked(() => choosePhoto({ square: true })),
+      onRemove: () => setDraft((d) => ({ ...d, avatar: null })),
+    });
   }
 
   function submit() {
@@ -158,101 +183,84 @@ function EditProfileForm({ profile }: { profile: UserResponse }) {
   const name = displayName({ ...draft, username: profile.username });
 
   return (
-    <SafeAreaView edges={['top']} style={styles.screen}>
-      <BackBar
-        title="Edit profile"
-        onBack={confirmLeave}
-        right={
-          <Button title="Save" size="compact" onPress={submit} loading={save.isPending} disabled={!dirty || preparing} />
-        }
-      />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <View style={styles.avatarBlock}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Change profile photo"
-              disabled={busy}
-              onPress={changePhoto}
-              style={styles.avatarButton}>
-              <Avatar name={name} uri={avatarUri} size="large" />
-              <View style={styles.cameraBadge}>
-                {preparing ? <ActivityIndicator color={Palette.white} size="small" /> : <Icon name="camera" size={Spacing.three} color="white" />}
-              </View>
-            </Pressable>
-            <Pressable accessibilityRole="button" disabled={busy} onPress={changePhoto} hitSlop={Spacing.two}>
-              <AppText variant="label" color="coral">
-                Change photo
-              </AppText>
-            </Pressable>
-            {save.isPending && avatarUpload.state === 'uploading' ? (
-              <AppText variant="caption" color="placeholderGray">
-                Uploading photo · {Math.round(avatarUpload.progress * 100)}%
-              </AppText>
-            ) : null}
-          </View>
+    <Screen
+      scroll
+      keyboardInsets
+      header={
+        <EditHeader
+          onCancel={cancel}
+          save={{ onPress: submit, disabled: !dirty || preparing, loading: save.isPending }}
+        />
+      }>
+      <Stack.Screen options={{ gestureEnabled: !guarded }} />
+      <View style={styles.avatarBlock}>
+        <Avatar name={name} uri={avatarUri} size="large" />
+        {/* The only way to change the photo: the avatar itself isn't a button */}
+        <Button title="Change photo" variant="tertiary" size="small" disabled={busy} loading={preparing} onPress={changePhoto} />
+        {save.isPending && avatarUpload.state === 'uploading' ? (
+          <AppText variant="caption" color="textSecondary">
+            Uploading photo · {Math.round(avatarUpload.progress * 100)}%
+          </AppText>
+        ) : null}
+      </View>
 
-          <View style={styles.card}>
-            <AppText variant="caption" color="placeholderGray">
-              {profile.username ? `@${profile.username}` : ''}
-            </AppText>
-            <Input
-              label="First name"
-              value={draft.firstName}
-              onChangeText={(firstName) => setDraft((d) => ({ ...d, firstName }))}
-              error={showErrors ? firstNameError : undefined}
-              maxLength={MAX_NAME_LENGTH + 10}
-              autoComplete="given-name"
-              textContentType="givenName"
-              returnKeyType="next"
-              editable={!save.isPending}
-            />
-            <Input
-              label="Last name"
-              value={draft.lastName}
-              onChangeText={(lastName) => setDraft((d) => ({ ...d, lastName }))}
-              error={showErrors ? lastNameError : undefined}
-              maxLength={MAX_NAME_LENGTH + 10}
-              autoComplete="family-name"
-              textContentType="familyName"
-              returnKeyType="done"
-              onSubmitEditing={submit}
-              editable={!save.isPending}
-            />
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+      <View style={styles.card}>
+        {profile.username ? (
+          <AppText variant="footnote" color="textSecondary">
+            @{profile.username}
+          </AppText>
+        ) : null}
+        <Input
+          label="First name"
+          value={draft.firstName}
+          onChangeText={(firstName) => setDraft((d) => ({ ...d, firstName }))}
+          error={showErrors ? firstNameError : undefined}
+          maxLength={MAX_NAME_LENGTH + 10}
+          autoComplete="given-name"
+          textContentType="givenName"
+          returnKeyType="next"
+          editable={!save.isPending}
+        />
+        <Input
+          label="Last name"
+          value={draft.lastName}
+          onChangeText={(lastName) => setDraft((d) => ({ ...d, lastName }))}
+          error={showErrors ? lastNameError : undefined}
+          maxLength={MAX_NAME_LENGTH + 10}
+          autoComplete="family-name"
+          textContentType="familyName"
+          returnKeyType="done"
+          onSubmitEditing={submit}
+          editable={!save.isPending}
+        />
+      </View>
+    </Screen>
+  );
+}
 
-    </SafeAreaView>
+function EditProfileSkeleton() {
+  const avatar = AvatarTokens.sizes.large.diameter;
+  return (
+    <>
+      <View style={styles.avatarBlock}>
+        <Skeleton circle width={avatar} height={avatar} />
+        <Skeleton width="30%" />
+      </View>
+      <View style={styles.card}>
+        <Skeleton width="25%" />
+        <Skeleton height={Spacing.fortyEight} />
+        <Skeleton height={Spacing.fortyEight} />
+      </View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Palette.warmWhite },
-  flex: { flex: 1 },
-  centered: { alignSelf: 'center', marginTop: Spacing.six },
-  content: { padding: Spacing.three, gap: Spacing.four },
-  avatarBlock: { alignItems: 'center', gap: Spacing.two },
-  avatarButton: { position: 'relative' },
-  cameraBadge: {
-    position: 'absolute',
-    right: -Spacing.half,
-    bottom: -Spacing.half,
-    width: Spacing.five,
-    height: Spacing.five,
-    borderRadius: Radii.circle,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Palette.coral,
-    borderWidth: 2,
-    borderColor: Palette.warmWhite,
-  },
+  avatarBlock: { alignItems: 'center', gap: Spacing.two, paddingTop: Spacing.two },
   card: {
-    backgroundColor: Palette.white,
-    borderColor: Palette.peach,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: Radii.pill,
+    backgroundColor: ProfileTokens.editCard.background,
+    borderRadius: ProfileTokens.editCard.radius,
     padding: Spacing.three,
-    gap: Spacing.three,
+    gap: Spacing.twelve,
   },
 });

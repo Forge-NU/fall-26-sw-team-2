@@ -1,8 +1,10 @@
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { PostResponse } from 'shared-types';
 
+import { Icon } from '@/components/icon';
 import { Media } from '@/components/ui/media';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ProfileTokens } from '@/constants/profile-tokens';
 import { Spacing } from '@/constants/theme';
 
 export type PostTileProps = {
@@ -13,8 +15,11 @@ export type PostTileProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** One square in a grid of posts: the post's first photo. */
+const T = ProfileTokens.multiPhoto;
+
+/** One square in a grid of posts: the post's first photo, with a badge when it has more. */
 export function PostTile({ post, size, onPress, style }: PostTileProps) {
+  const multiple = post.media.length > 1;
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : 'image'}
@@ -27,6 +32,11 @@ export function PostTile({ post, size, onPress, style }: PostTileProps) {
         url={post.media.find((media) => media.mediaType === 'image')?.url}
         style={styles.media}
       />
+      {multiple && (
+        <View style={styles.badge} pointerEvents="none">
+          <Icon name="multiple-photos" size={T.size} color={T.color} />
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -45,8 +55,14 @@ export function PostGridSkeleton({ size, columns = 2, rows = 3 }: { size: number
 const LABEL_MAX = 80;
 
 // Short enough for a screen reader to read out on every tile: the place, else
-// the start of the caption (which can be up to 2200 characters)
+// the start of the caption (which can be up to 2200 characters), then how many
+// photos when there's more than one
 function postTileLabel(post: PostResponse): string {
+  const photos = post.media.length > 1 ? `, ${post.media.length} photos` : '';
+  return `${postTileSubject(post)}${photos}`;
+}
+
+function postTileSubject(post: PostResponse): string {
   const place = post.location?.name ?? post.customLocationName;
   if (place) return `Post at ${place}`;
   if (!post.caption) return 'Post';
@@ -56,5 +72,6 @@ function postTileLabel(post: PostResponse): string {
 
 const styles = StyleSheet.create({
   media: { flex: 1 },
+  badge: { position: 'absolute', top: T.inset, right: T.inset },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.half },
 });

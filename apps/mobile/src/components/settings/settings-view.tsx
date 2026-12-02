@@ -93,7 +93,7 @@ export function SettingsView() {
       <Stack.Screen options={{ gestureEnabled: !deleting }} />
       <View style={styles.sections}>
         <SettingsSection title="Account">
-          {/* REB-11 (#168) turns this route into the Edit profile sheet; the link stays the same */}
+          {/* Opens Edit profile as a sheet (REB-11 #168) */}
           <SettingsRow
             icon="edit"
             label="Edit profile"

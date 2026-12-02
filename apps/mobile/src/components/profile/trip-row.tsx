@@ -4,46 +4,63 @@ import type { TripResponse } from 'shared-types';
 import { Icon } from '@/components/icon';
 import { AppText } from '@/components/ui/app-text';
 import { Media } from '@/components/ui/media';
-import { Palette, Radii, Spacing } from '@/constants/theme';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ProfileTokens } from '@/constants/profile-tokens';
+import { Radii, Spacing, Theme } from '@/constants/theme';
+import { placesLabel } from '@/lib/post-location';
 import { formatDateRange } from '@/utils/local-date';
 
+const T = ProfileTokens.tripRow;
+
 /**
- * One itinerary on a profile: cover, destination, spot count. Drafts get a coral badge.
- * Pressing it opens the trip page.
+ * One trip on a profile (PROF-01a): photo, title (with a Draft pill), then
+ * "place · dates · N places". Places are counted like the trip page counts
+ * them, not posts. Pressing it opens the trip page.
  */
 export function TripRow({ trip, onPress }: { trip: TripResponse; onPress?: () => void }) {
   const draft = trip.status === 'draft';
+  const dates = formatDateRange(trip.startDate, trip.endDate);
+  const places = placesLabel(trip.placeCount);
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={`${trip.title}, ${trip.destination}, ${trip.postCount} spots${draft ? ', draft' : ''}`}
+      accessibilityLabel={`${trip.title}${draft ? ', draft' : ''}, ${trip.destination}, ${dates}, ${places}`}
       disabled={!onPress}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
       <Media seed={trip.id} url={trip.coverImageUrl ?? undefined} style={styles.cover} />
       <View style={styles.copy}>
         <View style={styles.titleRow}>
-          <AppText variant="label" numberOfLines={1} style={styles.title}>
-            {trip.destination}
+          <AppText variant="headline" numberOfLines={1} style={styles.title}>
+            {trip.title}
           </AppText>
           {draft && (
             <View style={styles.draft}>
-              <AppText variant="caption" color="coral">
+              <AppText variant="caption" color="textSecondary">
                 Draft
               </AppText>
             </View>
           )}
         </View>
-        <AppText variant="caption" color="placeholderGray" numberOfLines={1}>
-          {trip.title !== trip.destination ? `${trip.title} · ` : ''}
-          {formatDateRange(trip.startDate, trip.endDate)}
+        <AppText variant="footnote" color="textSecondary" numberOfLines={1}>
+          {trip.destination} · {dates} · {places}
         </AppText>
       </View>
-      <AppText variant="caption" color="placeholderGray">
-        {trip.postCount} {trip.postCount === 1 ? 'spot' : 'spots'}
-      </AppText>
-      {onPress && <Icon name="chevron-right" color="placeholderGray" />}
+      {onPress && <Icon name="chevron-right" color="neutral500" />}
     </Pressable>
+  );
+}
+
+/** A trip row while the list loads (PROF-08b): a square and two lines */
+export function TripRowSkeleton() {
+  return (
+    <View style={styles.row}>
+      <Skeleton width={T.cover} height={T.cover} style={styles.skeletonCover} />
+      <View style={styles.copy}>
+        <Skeleton width="60%" />
+        <Skeleton width="40%" />
+      </View>
+    </View>
   );
 }
 
@@ -51,22 +68,21 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.three,
-    padding: Spacing.three,
-    backgroundColor: Palette.white,
-    borderColor: Palette.peach,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: Radii.pill,
+    gap: Spacing.twelve,
+    paddingVertical: T.paddingVertical,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Theme.colors.border,
   },
-  pressed: { backgroundColor: Palette.peach },
-  cover: { width: Spacing.five + Spacing.three, height: Spacing.five + Spacing.three, borderRadius: Radii.medium },
+  pressed: { backgroundColor: Theme.colors.card },
+  cover: { width: T.cover, height: T.cover, borderRadius: T.coverRadius },
+  skeletonCover: { borderRadius: T.coverRadius },
   copy: { flex: 1, minWidth: 0, gap: Spacing.half },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   title: { flexShrink: 1 },
   draft: {
     paddingHorizontal: Spacing.two,
     paddingVertical: Spacing.half,
-    borderRadius: Radii.circle,
-    backgroundColor: Palette.peach,
+    borderRadius: Radii.full,
+    backgroundColor: Theme.colors.backgroundElement,
   },
 });

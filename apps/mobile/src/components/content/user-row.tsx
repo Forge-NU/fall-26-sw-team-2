@@ -14,10 +14,10 @@ export type UserRowProps = {
   subtitleIcon?: IconName;
   verified?: boolean;
   onPress?: () => void;
-  action?: Pick<
-    ButtonProps,
-    "title" | "onPress" | "variant" | "loading" | "disabled"
-  >;
+  /** A small button on the right. tinted (the default) for Follow or Invite, secondary for Following or Remove. */
+  action?: Pick<ButtonProps, "title" | "onPress" | "loading" | "disabled"> & {
+    variant?: "tinted" | "secondary";
+  };
 };
 
 export function UserRow({
@@ -79,7 +79,12 @@ export function UserRow({
       )}
       {action && (
         <View style={styles.actionArea}>
-          <Button {...action} size="compact" style={styles.action} />
+          <Button
+            {...action}
+            variant={action.variant ?? "tinted"}
+            size="small"
+            style={styles.action}
+          />
         </View>
       )}
     </View>

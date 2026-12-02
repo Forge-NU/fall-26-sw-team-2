@@ -23,7 +23,7 @@ export function createSearchFixtures(): SearchPreview {
       id: `search-trip-${i}`, owner, title: `${['A weekend in Lisbon', 'Lisbon food walk', 'Lisbon viewpoints'][i % 3]} ${i + 1}`,
       destination: 'Lisbon, Portugal', location: null,
       startDate: `2026-${month}-10`, endDate: `2026-${month}-14`, status: 'published' as const,
-      publishedAt: createdAt, postCount: 1, coverImageUrl: null, coverMediaId: null, saveCount: 0, savedByMe: false,
+      publishedAt: createdAt, postCount: 1, placeCount: 1, coverImageUrl: null, coverMediaId: null, saveCount: 0, savedByMe: false,
       createdAt, updatedAt: createdAt,
     };
   });

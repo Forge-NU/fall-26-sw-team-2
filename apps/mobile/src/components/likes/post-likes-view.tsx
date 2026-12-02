@@ -78,7 +78,7 @@ function LikerRow({ user, isMe }: { user: PostLikerResponse; isMe: boolean }) {
           ? undefined
           : {
               title: user.isFollowing ? 'Following' : 'Follow',
-              variant: user.isFollowing ? 'secondary' : 'coral',
+              variant: user.isFollowing ? 'secondary' : 'tinted',
               onPress: () => toggleFollow(user),
             }
       }

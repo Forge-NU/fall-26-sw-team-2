@@ -289,6 +289,42 @@ describe('TripsService', () => {
       expect(trip.postCount).toBe(3);
     });
 
+    it('counts each place once and skips posts with no location', async () => {
+      prisma.trip.findUnique.mockResolvedValue(
+        makeTrip({ status: 'published', _count: { posts: 5, saves: 0 } }),
+      );
+      // One group per place: a saved place (two posts) and a custom name
+      prisma.post.groupBy.mockResolvedValue([
+        { tripId: TRIP_ID, locationId: LISBON_ID, customLocationName: null },
+        { tripId: TRIP_ID, locationId: null, customLocationName: 'Tram 28' },
+      ]);
+
+      const trip = await service.findOne('user_other', TRIP_ID);
+
+      expect(prisma.post.groupBy).toHaveBeenCalledWith({
+        by: ['tripId', 'locationId', 'customLocationName'],
+        where: {
+          tripId: { in: [TRIP_ID] },
+          OR: [
+            { locationId: { not: null } },
+            { customLocationName: { not: null } },
+          ],
+        },
+      });
+      expect(trip.postCount).toBe(5);
+      expect(trip.placeCount).toBe(2);
+    });
+
+    it('says 0 places for a trip with no located posts', async () => {
+      prisma.trip.findUnique.mockResolvedValue(
+        makeTrip({ status: 'published', _count: { posts: 1, saves: 0 } }),
+      );
+
+      const trip = await service.findOne('user_other', TRIP_ID);
+
+      expect(trip.placeCount).toBe(0);
+    });
+
     it("returns the save count and whether you've saved it", async () => {
       prisma.trip.findUnique.mockResolvedValue(
         makeTrip({

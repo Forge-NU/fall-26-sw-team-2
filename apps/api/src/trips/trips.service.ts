@@ -166,9 +166,7 @@ export class TripsService {
     const visible = trips.filter((trip) =>
       isPublishedOrOwnTrip(viewerId, trip),
     );
-    const items = await Promise.all(
-      visible.map((t) => this.toResponse(viewerId, t)),
-    );
+    const items = await this.toResponses(viewerId, visible);
     return new Map(items.map((item) => [item.id, item]));
   }
 
@@ -378,9 +376,7 @@ export class TripsService {
       USER_TRIPS.cursor(list, trip),
     );
     return {
-      items: await Promise.all(
-        page.items.map((trip) => this.toResponse(viewerId, trip)),
-      ),
+      items: await this.toResponses(viewerId, page.items),
       nextCursor: page.nextCursor,
     };
   }
@@ -419,16 +415,17 @@ export class TripsService {
       USER_TRIPS.cursor(list, trip),
     );
     return {
-      items: await Promise.all(
-        page.items.map(async (trip) => ({
-          ...(await this.toResponse(userId, trip)),
+      items: (await this.toResponses(userId, page.items)).map((response, i) => {
+        const trip = page.items[i];
+        return {
+          ...response,
           // Every trip in the list is one the user is on
           myRole: trip.ownerId === userId ? 'owner' : 'collaborator',
           // The owner isn't a trip_members row
           memberCount: trip._count.members + 1,
           bucketCount: trip._count.bucketItems,
-        })),
-      ),
+        };
+      }),
       nextCursor: page.nextCursor,
     };
   }
@@ -462,9 +459,7 @@ export class TripsService {
       USER_TRIPS.cursor(list, trip),
     );
     return {
-      items: await Promise.all(
-        page.items.map((trip) => this.toResponse(viewerId, trip)),
-      ),
+      items: await this.toResponses(viewerId, page.items),
       nextCursor: page.nextCursor,
     };
   }
@@ -495,8 +490,9 @@ export class TripsService {
       SAVED_TRIPS.cursor(list, save),
     );
     return {
-      items: await Promise.all(
-        page.items.map((save) => this.toResponse(userId, save.trip)),
+      items: await this.toResponses(
+        userId,
+        page.items.map((save) => save.trip),
       ),
       nextCursor: page.nextCursor,
     };
@@ -515,7 +511,7 @@ export class TripsService {
     });
 
     return {
-      items: await Promise.all(trips.map((t) => this.toResponse(ownerId, t))),
+      items: await this.toResponses(ownerId, trips),
     };
   }
 
@@ -523,6 +519,51 @@ export class TripsService {
   private async toResponse(
     viewerId: string,
     trip: TripWithDetails,
+  ): Promise<TripResponse> {
+    const [response] = await this.toResponses(viewerId, [trip]);
+    return response;
+  }
+
+  // Several trips, with one query for all their place counts
+  private async toResponses(
+    viewerId: string,
+    trips: TripWithDetails[],
+  ): Promise<TripResponse[]> {
+    const placeCounts = await this.placeCounts(trips.map((trip) => trip.id));
+    return Promise.all(
+      trips.map((trip) =>
+        this.buildResponse(viewerId, trip, placeCounts.get(trip.id) ?? 0),
+      ),
+    );
+  }
+
+  // Each trip's "places": its posts with a location, each place counted once.
+  // The same rule as the app's countPlaces (lib/post-location.ts), so a trip's
+  // row and its page agree. A post has at most one of locationId and
+  // customLocationName, so each group is one place.
+  private async placeCounts(tripIds: string[]): Promise<Map<string, number>> {
+    const counts = new Map<string, number>();
+    if (tripIds.length === 0) return counts;
+    const groups = await this.prisma.post.groupBy({
+      by: ['tripId', 'locationId', 'customLocationName'],
+      where: {
+        tripId: { in: tripIds },
+        OR: [
+          { locationId: { not: null } },
+          { customLocationName: { not: null } },
+        ],
+      },
+    });
+    for (const group of groups) {
+      counts.set(group.tripId, (counts.get(group.tripId) ?? 0) + 1);
+    }
+    return counts;
+  }
+
+  private async buildResponse(
+    viewerId: string,
+    trip: TripWithDetails,
+    placeCount: number,
   ): Promise<TripResponse> {
     const coverKey = trip.coverMedia?.s3Key ?? trip.posts[0]?.media[0]?.s3Key;
 
@@ -537,6 +578,7 @@ export class TripsService {
       status: trip.status,
       publishedAt: trip.publishedAt?.toISOString() ?? null,
       postCount: trip._count.posts,
+      placeCount,
       coverImageUrl: coverKey ? await this.storage.getReadUrl(coverKey) : null,
       coverMediaId: trip.coverMediaId,
       saveCount: trip._count.saves,
