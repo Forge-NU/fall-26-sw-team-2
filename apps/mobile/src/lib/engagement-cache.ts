@@ -69,6 +69,35 @@ export function removeEverywhere<T>(data: T, target: SaveTarget, id: string): T 
   return walk(data) as T;
 }
 
+/**
+ * Takes a deleted trip out of every list inside `data`, however deep: the trip
+ * itself (profile grid, Saved, search), its feed card ({ trip, ... }), and its
+ * posts, which are deleted with it. Returns `data` itself when nothing matched.
+ */
+export function removeTripEverywhere<T>(data: T, tripId: string): T {
+  const isTrip = (value: unknown) => isRecord(value) && value.id === tripId && marker.trip in value;
+  const goesWithTrip = (value: unknown) =>
+    isTrip(value) ||
+    (isRecord(value) && isTrip(value.trip)) ||
+    (isRecord(value) && value.tripId === tripId && marker.post in value);
+  const walk = (value: unknown): unknown => {
+    if (Array.isArray(value)) {
+      const kept = value.filter((item) => !goesWithTrip(item));
+      const next = kept.map(walk);
+      return kept.length !== value.length || next.some((item, i) => item !== kept[i]) ? next : value;
+    }
+    if (!isRecord(value)) return value;
+    let changed = false;
+    const next: Record<string, unknown> = {};
+    for (const [key, child] of Object.entries(value)) {
+      next[key] = walk(child);
+      if (next[key] !== child) changed = true;
+    }
+    return changed ? next : value;
+  };
+  return walk(data) as T;
+}
+
 /** Whether `data` holds the post or trip anywhere. */
 export function containsTarget(data: unknown, target: SaveTarget, id: string): boolean {
   return updateEverywhere(data, target, id, () => ({})) !== data;

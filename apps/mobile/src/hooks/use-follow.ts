@@ -1,82 +1,25 @@
-import { useMutation, useQueryClient, type InfiniteData, type QueryKey } from '@tanstack/react-query';
-import type {
-  FollowListUser,
-  FollowStatus,
-  PaginatedResponse,
-  SearchPage,
-  SearchPreview,
-  UserResponse,
-} from 'shared-types';
+import { useMutation } from '@tanstack/react-query';
 
 import { followUser, unfollowUser } from '@/api/profiles';
-import { queryKeys } from '@/api/query-keys';
-import { adjustCount, setFollowingInPages, setFollowingInPreview, setFollowingInSearch } from '@/lib/follow-cache';
-
-type FollowPages = InfiniteData<PaginatedResponse<FollowListUser>>;
-
-const isFollowList = (key: QueryKey) => key[0] === 'users' && (key[2] === 'followers' || key[2] === 'following');
+import { cancelFollowQueries, refreshAfterFollow, showFollow } from '@/lib/follow-state';
 
 /**
  * Follows or unfollows `userId` optimistically: the button, the counts on both
- * profiles, every loaded follow list and people search results change at once,
- * and change back (with the mutation's error toast) if the request fails.
+ * profiles, every loaded follow list, people search results and likes lists
+ * change at once (lib/follow-state.ts), and change back (with the mutation's
+ * error toast) if the request fails.
  */
 export function useFollow(userId: string) {
-  const queryClient = useQueryClient();
-
-  // Sets the cache as if `follow` had happened. Undoing a failed request applies the
-  // opposite, rather than restoring a snapshot, so a follow on someone else that
-  // landed in the meantime isn't rolled back with it.
-  const apply = (follow: boolean) => {
-    const delta = follow ? 1 : -1;
-    queryClient.setQueryData<FollowStatus>(queryKeys.followStatus(userId), { isFollowing: follow });
-    queryClient.setQueryData<UserResponse>(queryKeys.profile(userId), (profile) =>
-      adjustCount(profile, 'followerCount', delta),
-    );
-    queryClient.setQueryData<UserResponse>(queryKeys.myProfile, (me) => adjustCount(me, 'followingCount', delta));
-    queryClient.setQueriesData<FollowPages>({ predicate: (query) => isFollowList(query.queryKey) }, (data) =>
-      setFollowingInPages(data, userId, follow),
-    );
-    // People search on the Map tab (SRCH-2)
-    queryClient.setQueriesData<InfiniteData<SearchPage<'people'>>>({ queryKey: queryKeys.searchPeople }, (data) =>
-      setFollowingInSearch(data, userId, follow),
-    );
-    queryClient.setQueriesData<SearchPreview>({ queryKey: queryKeys.searchPreview }, (data) =>
-      setFollowingInPreview(data, userId, follow),
-    );
-  };
-
   const mutation = useMutation({
     mutationFn: (follow: boolean) => (follow ? followUser(userId) : unfollowUser(userId)),
     onMutate: async (follow) => {
-      await Promise.all([
-        ...[queryKeys.followStatus(userId), queryKeys.profile(userId), queryKeys.myProfile].map((queryKey) =>
-          queryClient.cancelQueries({ queryKey, exact: true }),
-        ),
-        queryClient.cancelQueries({ predicate: (query) => isFollowList(query.queryKey) }),
-        // People searches aren't cancelled: one cut off mid-typing wouldn't run again.
-        // A response that started before this follow is corrected by the refetch in onSettled.
-      ]);
-      apply(follow);
+      await cancelFollowQueries(userId);
+      showFollow(userId, follow);
     },
-    onError: (_error, follow) => apply(!follow),
-    onSettled: () => {
-      for (const queryKey of [queryKeys.followStatus(userId), queryKeys.profile(userId), queryKeys.myProfile]) {
-        void queryClient.invalidateQueries({ queryKey, exact: true });
-      }
-      // Refetched next time a list opens, so the row you just tapped doesn't vanish
-      void queryClient.invalidateQueries({
-        predicate: (query) => isFollowList(query.queryKey),
-        refetchType: 'none',
-      });
-      // The search on screen refetches (a follow doesn't remove anyone from it); older ones on next use
-      void queryClient.invalidateQueries({ queryKey: queryKeys.searchPeople });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.searchPreview });
-      // The Friends feed is the trips of who you follow (#27 FEED-2), so it
-      // gains or loses this person's trips. It refetches in the background
-      // while the feed tab is loaded, so it's current when you go back to it.
-      void queryClient.invalidateQueries({ queryKey: queryKeys.feeds });
-    },
+    // Undoing applies the opposite, rather than restoring a snapshot, so a
+    // follow on someone else that landed in the meantime isn't rolled back with it
+    onError: (_error, follow) => showFollow(userId, !follow),
+    onSettled: () => refreshAfterFollow(userId),
   });
 
   return {
