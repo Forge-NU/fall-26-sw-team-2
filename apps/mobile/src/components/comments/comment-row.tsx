@@ -151,7 +151,9 @@ const styles = StyleSheet.create({
     // Room under the thread's last link, like the kit's Thread link
     paddingBottom: Spacing.two,
   },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.twelve, paddingVertical: Spacing.two },
+  // No bottom padding: the 44 point Reply and Delete links already leave room
+  // under the text, so padding here doubled the gap above the next row or link
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.twelve, paddingTop: Spacing.two },
   copy: { flex: 1, minWidth: 0, gap: Spacing.one },
   meta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   name: { flexShrink: 1 },
