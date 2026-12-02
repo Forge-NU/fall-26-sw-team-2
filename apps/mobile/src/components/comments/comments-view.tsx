@@ -53,6 +53,8 @@ export function CommentsView({
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
 
   const deleted = comments.error instanceof ApiError && comments.error.status === 404;
+  const items = uniqueById(comments.items);
+  const empty = items.length === 0;
 
   const toggleReplies = (id: string, open = !expanded.has(id)) =>
     setExpanded((current) => {
@@ -113,40 +115,47 @@ export function CommentsView({
   return (
     <View style={[styles.body, { paddingBottom: Math.max(keyboardInset, insets.bottom) }]}>
       {header}
-      <FlatList
-        data={uniqueById(comments.items)}
-        keyExtractor={(comment) => comment.id}
-        renderItem={({ item }) => (
-          <CommentThread
-            comment={item}
-            expanded={expanded.has(item.id)}
-            onToggleReplies={() => toggleReplies(item.id)}
-            myId={myId}
-            onReply={reply}
-            onDelete={confirmDelete}
-          />
-        )}
-        ListEmptyComponent={
-          // The empty and error states sit in the middle of the sheet; the skeletons stay at the top
-          <View style={!comments.isPending && styles.emptyCentered}>
-            <ListEmpty
-              list={comments}
-              badge
-              icon="chatbubble-outline"
-              title="No comments yet"
-              description="Ask about a place or say what you liked."
-              style={styles.emptyBadge}
+      {/* A real view around the list keeps react-native-screens from finding it. A form sheet
+          resizes the scroll view it finds to the whole sheet, natively, which drew the empty
+          state over the title, off center */}
+      <View collapsable={false} style={styles.list}>
+        <FlatList
+          data={items}
+          keyExtractor={(comment) => comment.id}
+          renderItem={({ item }) => (
+            <CommentThread
+              comment={item}
+              expanded={expanded.has(item.id)}
+              onToggleReplies={() => toggleReplies(item.id)}
+              myId={myId}
+              onReply={reply}
+              onDelete={confirmDelete}
             />
-          </View>
-        }
-        ListFooterComponent={<ListFooter list={comments} />}
-        onEndReached={comments.loadMore}
-        onEndReachedThreshold={0.5}
-        refreshing={comments.isRefetching && !comments.isFetchingNextPage}
-        onRefresh={() => void comments.refetch()}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.content}
-      />
+          )}
+          ListEmptyComponent={
+            // The empty and error states sit in the middle of the sheet; the skeletons stay at the top
+            <View style={!comments.isPending && styles.emptyCentered}>
+              <ListEmpty
+                list={comments}
+                badge
+                icon="chatbubble-outline"
+                title="No comments yet"
+                description="Ask about a place or say what you liked."
+                style={styles.emptyBadge}
+              />
+            </View>
+          }
+          // With no rows there's no next page to load, and the footer's empty cell
+          // plus the list's gap would push the centered empty state up
+          ListFooterComponent={empty ? undefined : <ListFooter list={comments} />}
+          onEndReached={comments.loadMore}
+          onEndReachedThreshold={0.5}
+          refreshing={comments.isRefetching && !comments.isFetchingNextPage}
+          onRefresh={() => void comments.refetch()}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[styles.content, empty && styles.contentEmpty]}
+        />
+      </View>
       <CommentComposer
         ref={input}
         text={text}
@@ -163,9 +172,13 @@ export function CommentsView({
 
 const styles = StyleSheet.create({
   body: { flex: 1 },
+  list: { flex: 1 },
   content: { flexGrow: 1, gap: Spacing.two, paddingHorizontal: Spacing.three, paddingBottom: Spacing.three },
+  // Nothing under the empty state, so it centers in the whole list
+  contentEmpty: { paddingBottom: 0 },
   centered: { alignSelf: 'center', marginTop: Spacing.five },
-  // Fills the list's grown content container, so the badge centers in what's left above the composer
+  // Fills the list's grown content container, so the badge centers between the
+  // title and the composer. That only holds with no footer and no bottom padding (contentEmpty).
   emptyCentered: { flex: 1, justifyContent: 'center' },
   // The badge's own 32pt top and bottom padding would make it taller than the
   // list at half height (about 205pt on a 6.1" iPhone), and a scroll view top-aligns

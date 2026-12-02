@@ -79,7 +79,7 @@ export default function TabLayout() {
                   name="posts/[id]/comments"
                   options={{
                     presentation: "formSheet",
-                    sheetAllowedDetents: [0.5, 1],
+                    sheetAllowedDetents: [...SheetTokens.commentsDetents],
                     sheetInitialDetentIndex: 0,
                     sheetGrabberVisible: true,
                     sheetCornerRadius: SheetTokens.radius,

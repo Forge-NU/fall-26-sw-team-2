@@ -9,6 +9,8 @@ export const SheetTokens = {
   paddingHorizontal: Spacing.three,
   paddingTop: Spacing.two,
   handle: { width: 36, height: 5, color: Palette.neutral300 },
+  // The comments form sheet's heights, as fractions of full: half, then full (POST-03a)
+  commentsDetents: [0.5, 1],
   // BottomSheet grouped: a bg/subtle sheet with white inset groups (MAP-06a)
   grouped: {
     background: Palette.neutral100, // bg/subtle
