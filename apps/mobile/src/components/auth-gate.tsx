@@ -1,5 +1,5 @@
 import { useAuth, useClerk } from '@clerk/expo';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import type { UserResponse } from 'shared-types';
 
@@ -14,6 +14,7 @@ import { Theme } from '@/constants/theme';
 import { setAuthTokenGetter } from '@/lib/auth';
 import { CurrentUserContext, type CurrentUser } from '@/lib/current-user';
 import { queryClient } from '@/lib/query-client';
+import { setSessionUser } from '@/lib/session';
 
 /**
  * Shows its children only once the user is signed in and has a username.
@@ -24,7 +25,11 @@ import { queryClient } from '@/lib/query-client';
 export const AuthGate = getMockMode() === 'all' ? MockAuthGate : ClerkAuthGate;
 
 function MockAuthGate({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<CurrentUser | null>(mockUser);
+  const [user, setUser] = useState<CurrentUser | null>(() => {
+    // Before the first render, so the screens inside see the session
+    setSessionUser(mockUser.id);
+    return mockUser;
+  });
 
   if (!user) {
     return (
@@ -33,7 +38,13 @@ function MockAuthGate({ children }: { children: ReactNode }) {
           icon="log-out-outline"
           title="Signed out"
           description="Mock mode has no real accounts, so this stands in for the sign-in screen."
-          action={{ title: 'Sign in as mock user', onPress: () => setUser(mockUser) }}
+          action={{
+            title: 'Sign in as mock user',
+            onPress: () => {
+              setSessionUser(mockUser.id);
+              setUser(mockUser);
+            },
+          }}
         />
       </View>
     );
@@ -45,6 +56,7 @@ function MockAuthGate({ children }: { children: ReactNode }) {
         signOut: async () => {
           // Like a real sign-out: nothing cached carries over to the next session
           queryClient.clear();
+          setSessionUser(null);
           setUser(null);
         },
         setUser: (updated) => setUser({ ...updated, username: updated.username ?? user.username }),
@@ -68,6 +80,26 @@ function ClerkAuthGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     setAuthTokenGetter(() => getToken());
   }, [getToken]);
+
+  // Whenever the signed-in user changes, however the session ended (Sign out,
+  // expired, or the account deleted on another device), nothing of the last
+  // account carries over (#184): its cached data and profile are dropped, and
+  // the session change hides its drafts and cancels its queued stories. This
+  // runs after the render that shows the spinner or sign-in, so no screen that
+  // used the old data is still mounted, and it's declared before the profile
+  // effect so the clear happens before the new account's profile request.
+  const sessionUserId = isLoaded && isSignedIn ? (userId ?? null) : null;
+  const lastUserId = useRef<string | null>(null);
+  useEffect(() => {
+    if (!isLoaded) return;
+    setSessionUser(sessionUserId);
+    if (sessionUserId === lastUserId.current) return;
+    if (lastUserId.current !== null) {
+      queryClient.clear();
+      setProfileState(null);
+    }
+    lastUserId.current = sessionUserId;
+  }, [isLoaded, sessionUserId]);
 
   useEffect(() => {
     if (!isSignedIn || !userId) return;
