@@ -16,6 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Spacing } from '@/constants/theme';
 import { useCancelInvite, useTripInvites } from '@/hooks/use-trip-invites';
 import { useRemoveMember, useTripMembers } from '@/hooks/use-trip-members';
+import { useOpenProfile } from '@/hooks/use-open-profile';
 import { confirmAction } from '@/lib/confirm';
 import { useCurrentUser } from '@/lib/current-user';
 import { displayName } from '@/lib/display-name';
@@ -42,6 +43,12 @@ export function MembersSheet({ visible, onClose, trip, isOwner }: MembersSheetPr
   const cancel = useCancelInvite(trip.id);
 
   const queryClient = useQueryClient();
+  const openProfile = useOpenProfile();
+  // The sheet closes first, so the profile isn't opened under it
+  const openPerson = (userId: string) => {
+    onClose();
+    openProfile(userId);
+  };
 
   // The sheet stays mounted with the trip page, so its lists would otherwise
   // only load once. Someone may have accepted, declined or left since.
@@ -105,6 +112,7 @@ export function MembersSheet({ visible, onClose, trip, isOwner }: MembersSheetPr
           <UserRow
             key={member.id}
             user={member}
+            onPress={() => openPerson(member.id)}
             subtitle={member.role === 'owner' ? 'Owner' : `Joined ${formatDate(toIsoDate(new Date(member.joinedAt)))}`}
             action={
               isOwner && member.role === 'collaborator'
@@ -125,6 +133,7 @@ export function MembersSheet({ visible, onClose, trip, isOwner }: MembersSheetPr
               <UserRow
                 key={item.id}
                 user={item.invitee}
+                onPress={() => openPerson(item.invitee.id)}
                 subtitle="Invited"
                 action={{ title: 'Cancel', variant: 'secondary', onPress: () => cancel.mutate(item.id) }}
               />

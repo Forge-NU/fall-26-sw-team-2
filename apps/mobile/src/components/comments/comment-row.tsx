@@ -8,6 +8,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { ContentTokens } from '@/constants/content-tokens';
 import { Palette, Spacing } from '@/constants/theme';
 import { useInfiniteList } from '@/hooks/use-infinite-list';
+import { useOpenProfile } from '@/hooks/use-open-profile';
 import { commentKeys, formatTimeAgo } from '@/lib/comment-cache';
 import { uniqueById } from '@/lib/engagement-cache';
 import { displayName } from '@/lib/display-name';
@@ -78,14 +79,27 @@ function CommentRow({ comment, myId, onReply, onDelete }: CommentActions & { com
   const { author, replyTo } = comment;
   const name = displayName(author);
   const mine = author.id === myId;
+  const openProfile = useOpenProfile();
+  const openAuthor = () => openProfile(author.id);
   return (
     <View style={styles.row}>
-      <Avatar name={name} uri={author.avatarUrl} size="small" />
+      {/* The name below is the one VoiceOver stop for their profile */}
+      <Pressable onPress={openAuthor} accessible={false} importantForAccessibility="no-hide-descendants">
+        <Avatar name={name} uri={author.avatarUrl} size="small" />
+      </Pressable>
       <View style={styles.copy}>
         <View style={styles.meta}>
-          <AppText variant="label" numberOfLines={1} style={styles.name}>
-            {author.username}
-          </AppText>
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={`${name}, @${author.username}`}
+            accessibilityHint="Opens their profile"
+            onPress={openAuthor}
+            hitSlop={Spacing.one}
+            style={styles.name}>
+            <AppText variant="label" numberOfLines={1}>
+              {author.username}
+            </AppText>
+          </Pressable>
           <AppText variant="caption" color="placeholderGray">
             {formatTimeAgo(comment.createdAt)}
           </AppText>

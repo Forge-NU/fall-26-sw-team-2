@@ -10,6 +10,7 @@ import { getMyProfile } from '@/api/profiles';
 import { queryKeys } from '@/api/query-keys';
 import { ListEmpty, ListFooter } from '@/components/content/list-states';
 import { UserRow } from '@/components/content/user-row';
+import { useOpenProfile } from '@/hooks/use-open-profile';
 import { AppText } from '@/components/ui/app-text';
 import { EmptyState } from '@/components/ui/empty-state';
 import { IconButton } from '@/components/ui/icon-button';
@@ -66,10 +67,12 @@ export function PostLikesView({ postId }: { postId: string }) {
 }
 
 function LikerRow({ user, isMe }: { user: PostLikerResponse; isMe: boolean }) {
+  const openProfile = useOpenProfile();
   return (
     <UserRow
       user={user}
       subtitle={isMe ? 'You' : undefined}
+      onPress={() => openProfile(user.id)}
       action={
         isMe
           ? undefined

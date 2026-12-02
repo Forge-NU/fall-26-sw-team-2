@@ -14,7 +14,7 @@ import { LoadError } from '@/components/ui/load-error';
 import { YUJI_HEADER_HEIGHT, YujiHeader } from '@/components/yuji-header';
 import { Spacing, Theme } from '@/constants/theme';
 import { useFeed } from '@/hooks/use-feed';
-import { useCurrentUser } from '@/lib/current-user';
+import { useOpenProfile } from '@/hooks/use-open-profile';
 import { shareTrip } from '@/lib/share-trip';
 
 /**
@@ -103,7 +103,7 @@ function Separator() {
 // Memoized so loading another page doesn't re-render the cards already shown
 const FeedCard = memo(function FeedCard({ item }: { item: FeedItem }) {
   const { trip, likeCount, wheelPosts } = item;
-  const currentUser = useCurrentUser();
+  const openProfile = useOpenProfile();
   // The photo opens the trip at the top. A wheel post opens it on that post's
   // day (the trip page's `day`), and at the post itself once #164 adds `post`.
   const openTrip = (post?: FeedWheelPost) =>
@@ -111,10 +111,6 @@ const FeedCard = memo(function FeedCard({ item }: { item: FeedItem }) {
       pathname: '/trips/[id]',
       params: post ? { id: trip.id, day: post.visitedOn, post: post.id } : { id: trip.id },
     });
-  const openOwner = () => {
-    if (trip.owner.id === currentUser.id) router.navigate('/profile');
-    else router.push({ pathname: '/users/[id]', params: { id: trip.owner.id } });
-  };
 
   return (
     <View style={styles.gutter}>
@@ -124,7 +120,7 @@ const FeedCard = memo(function FeedCard({ item }: { item: FeedItem }) {
         wheelPosts={wheelPosts}
         onPress={() => openTrip()}
         onPostPress={openTrip}
-        onUserPress={openOwner}
+        onUserPress={() => openProfile(trip.owner.id)}
         onShare={() => shareTrip(trip)}
       />
     </View>

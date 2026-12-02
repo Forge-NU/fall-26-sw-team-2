@@ -14,6 +14,7 @@ import { ChipTokens } from '@/constants/chip-tokens';
 import { StoryTokens } from '@/constants/story-tokens';
 import { Palette, Radii, Spacing } from '@/constants/theme';
 import { useDeleteStory } from '@/hooks/use-stories';
+import { useOpenProfile } from '@/hooks/use-open-profile';
 import { useCurrentUser } from '@/lib/current-user';
 import { markStorySeen } from '@/lib/story-seen';
 import { flattenGroups, stepStory, storyAfterLeaving, storyAge, storyOwnerName, storyPlaceName } from '@/lib/stories';
@@ -50,6 +51,7 @@ export function StoryViewer({
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const user = useCurrentUser();
+  const openProfile = useOpenProfile();
   const deleteStory = useDeleteStory();
 
   const stories = flattenGroups(groups);
@@ -143,6 +145,12 @@ export function StoryViewer({
     });
   }
 
+  // Closes the viewer first, like the trip link
+  function openOwner(ownerId: string) {
+    onClose();
+    openProfile(ownerId);
+  }
+
   // Opens on the story's day
   function openTrip(tripId: string, day: string) {
     onClose();
@@ -206,15 +214,22 @@ export function StoryViewer({
         </View>
 
         <View style={styles.header} pointerEvents="box-none">
-          <Avatar name={name} uri={story.owner.avatarUrl} size="medium" />
-          <View style={styles.flex}>
-            <AppText variant="label" color="white" numberOfLines={1}>
-              {isOwn ? 'Your story' : name}
-            </AppText>
-            <AppText variant="caption" color="white" style={styles.dim}>
-              {storyAge(story.createdAt)}
-            </AppText>
-          </View>
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={`${isOwn ? 'Your story' : name}, ${storyAge(story.createdAt)}`}
+            accessibilityHint={isOwn ? 'Opens My Profile' : 'Opens their profile'}
+            onPress={() => openOwner(story.owner.id)}
+            style={({ pressed }) => [styles.owner, pressed && styles.pressed]}>
+            <Avatar name={name} uri={story.owner.avatarUrl} size="medium" />
+            <View style={styles.flex}>
+              <AppText variant="label" color="white" numberOfLines={1}>
+                {isOwn ? 'Your story' : name}
+              </AppText>
+              <AppText variant="caption" color="white" style={styles.dim}>
+                {storyAge(story.createdAt)}
+              </AppText>
+            </View>
+          </Pressable>
           {isOwn ? (
             <Pressable
               accessibilityRole="button"
@@ -376,6 +391,8 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     paddingBottom: Spacing.two,
   },
+  // The face and name, which open the owner's profile
+  owner: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   flex: {
     flex: 1,
   },
