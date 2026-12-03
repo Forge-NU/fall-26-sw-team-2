@@ -236,6 +236,12 @@ export function PrimitivesPreview() {
           right={<IconButton icon="share" accessibilityLabel="Share" />}
         />
         <ScreenHeader hideTitle title="Lisbon" left={{ icon: 'chevron-left', label: 'Back', onPress: () => undefined }} />
+        {/* A sheet's header, like Edit profile: text Cancel and Save instead of icons */}
+        <ScreenHeader
+          title="Edit profile"
+          left={<Button title="Cancel" variant="tertiary" size="small" onPress={() => undefined} />}
+          right={<Button title="Save" variant="primary" size="small" disabled onPress={() => undefined} />}
+        />
       </View>
 
       <AppText variant="supporting">Screen + ScreenHeader</AppText>

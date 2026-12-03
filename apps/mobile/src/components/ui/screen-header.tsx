@@ -1,4 +1,4 @@
-import { isValidElement, type ReactNode } from 'react';
+import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { IconName } from '@/components/icon';
@@ -18,8 +18,8 @@ export type HeaderAction = {
 
 export type ScreenHeaderProps = {
   title?: string;
-  /** An icon action (Back, Close), or a node such as a text "Cancel" button on a sheet */
-  left?: HeaderAction | ReactNode;
+  /** An icon action (Back, Close), or an element such as a text "Cancel" button on a sheet */
+  left?: HeaderAction | ReactElement;
   // Usually one or two IconButtons
   right?: ReactNode;
   /**
@@ -50,7 +50,7 @@ export function ScreenHeader({ title, left, right, largeTitle = false, hideTitle
       <View style={styles.side}>
         {isValidElement(left) ? (
           left
-        ) : isHeaderAction(left) ? (
+        ) : left ? (
           <IconButton
             icon={left.icon}
             accessibilityLabel={left.label}
@@ -66,10 +66,6 @@ export function ScreenHeader({ title, left, right, largeTitle = false, hideTitle
       <View style={[styles.side, styles.right]}>{right}</View>
     </View>
   );
-}
-
-function isHeaderAction(left: ScreenHeaderProps['left']): left is HeaderAction {
-  return typeof left === 'object' && left !== null && 'icon' in left && 'onPress' in left;
 }
 
 const styles = StyleSheet.create({

@@ -80,13 +80,12 @@ Import components from `@/components/ui/<file-name>`.
 | `EmptyState` | `title`, optional `description`, `icon` and button `action`. |
 | `Skeleton` | `width`, `height`, `circle`, `animate`. Follows the device's Reduce Motion setting; use `animate={false}` for a static loading placeholder. |
 | `ToastProvider` / `useToast` | Success, error and info notifications. Provider is mounted in `_layout.tsx`. |
-| `ScreenHeader` | `title`, `left` (`{ icon, label, onPress }`) and `right` (usually `IconButton`s). The title stays centered. |
+| `ScreenHeader` | `title`, `left` and `right` (usually `IconButton`s). `left` is an icon action (`{ icon, label, onPress }`, optional `disabled` and `color`), or an element such as a sheet's text Cancel `Button` (Edit profile). The title stays centered. |
 | `IconButton` | `icon` (an `Icon` name), `accessibilityLabel`, `onPress`; optional `count`, `selected`, `variant="surface"`. |
 | `Pill` | `label`, `state`: default, selected or live; `showPin`, `onPress`. Places and status badges. |
 | `Chip` | `label`, `selected`, `leadingIcon`, `onPress`. Flat chip, coral when selected: search categories and day chips. `GlassChip` is the frosted version over the map or a photo, and `MenuButton` is a pull-down trigger like "Most relevant ▾". |
 | `SegmentedControl` | `segments` (`{ key, label, leadingIcon? }`), `value`, `onChange`, `accessibilityLabel`, `shape` (default or pill). Two to five segments, e.g. the trip page's Posts \| Bucket and the search scopes. |
 | `DateField` | `label`, `value` (`YYYY-MM-DD` or null), `onChange`, `error`. Opens a month calendar that works the same on iOS, Android and web. |
-| `ConfirmDialog` | `visible`, `title`, `message`, `confirmLabel`, `onConfirm`, `onCancel`, `loading`. Use it instead of `Alert.alert`, which does nothing on web. |
 | `Toggle` | `value`, `onValueChange`, `accessibilityLabel`. |
 | `StarRating` | `value` (1-5, a place's average, or null), small/medium/large `size`. Shows `count` and, with `showLabel`, "4.3 · 12" after the stars. Pass `onChange` (plus `disabled`, `accessibilityLabel`) to make it an input: tap a star to set it, tap it again to clear. |
 
@@ -97,6 +96,12 @@ import { Input } from '@/components/ui/input';
 <Button title="Save" variant="teal" loading={saving} onPress={save} />
 <Input label="Username" value={username} onChangeText={setUsername} error={error} />
 ```
+
+To ask before an action, call `confirmAction` from `@/lib/confirm` with `title`,
+`confirmLabel` and `onConfirm`, plus optional `message`, `cancelLabel`,
+`destructive` and `onCancel`. It shows the system alert, which doesn't appear
+on web. The rules for its wording are in the
+[UI checklist](../process/ui-checklist.md).
 
 React components call `useToast()` from `@/components/ui/toast-provider`.
 API clients can call `showToast` from `@/lib/toast`:

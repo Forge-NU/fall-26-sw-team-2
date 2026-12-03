@@ -74,7 +74,7 @@ function EditHeader({ onCancel, cancelDisabled, save }: EditHeaderProps) {
           title="Save"
           variant="primary"
           size="small"
-          onPress={save?.onPress ?? leave}
+          onPress={save?.onPress ?? (() => {})}
           disabled={save?.disabled ?? true}
           loading={save?.loading}
         />
