@@ -18,6 +18,7 @@ import { InvitesModule } from './invites/invites.module';
 import { FeedModule } from './feed/feed.module';
 import { MapModule } from './map/map.module';
 import { PlacesModule } from './places/places.module';
+import { BucketModule } from './bucket/bucket.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { PlacesModule } from './places/places.module';
     FeedModule,
     MapModule,
     PlacesModule,
+    BucketModule,
   ],
   controllers: [AppController],
   providers: [AppService],

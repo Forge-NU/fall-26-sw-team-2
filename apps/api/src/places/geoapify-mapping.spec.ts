@@ -1,4 +1,5 @@
 import {
+  areaOf,
   categoryFromGeoapify,
   featureType,
   parseOsmId,
@@ -83,6 +84,7 @@ describe('toProviderPlace', () => {
       city: 'Copenhagen',
       region: 'Capital Region of Denmark',
       countryCode: 'DK',
+      area: null,
       category: 'activities',
     });
   });
@@ -91,6 +93,84 @@ describe('toProviderPlace', () => {
     expect(
       toProviderPlace({ properties: { place_id: 'ab', lat: 1, lon: 2 } }),
     ).toBeNull();
+  });
+});
+
+describe('areaOf', () => {
+  const props = (extra: Partial<GeoapifyFeature['properties']>) => ({
+    place_id: 'ab',
+    lat: 1,
+    lon: 2,
+    city: 'Lisbon',
+    ...extra,
+  });
+
+  it('prefers the most local named area', () => {
+    expect(
+      areaOf(
+        props({ suburb: 'Belém', district: 'Lisbon West' }),
+        'Pastéis de Belém',
+      ),
+    ).toBe('Belém');
+    expect(areaOf(props({ district: ' Alfama ' }), 'Castelo')).toBe('Alfama');
+  });
+
+  it('falls back to the street, as the address writes it', () => {
+    expect(
+      areaOf(
+        props({
+          address_line1: 'Pastéis de Belém',
+          address_line2: 'R. de Belém 84-92, 1300-085 Lisboa, Portugal',
+          street: 'R. de Belém',
+          housenumber: '84-92',
+        }),
+        'Pastéis de Belém',
+      ),
+    ).toBe('R. de Belém 84-92');
+  });
+
+  it("uses the street field when the address doesn't name it", () => {
+    expect(
+      areaOf(
+        props({
+          address_line1: 'Museu',
+          address_line2: 'Avenida X 3, Lisbon',
+          street: 'Rua Augusta',
+          housenumber: '24',
+        }),
+        'Museu',
+      ),
+    ).toBe('Rua Augusta 24');
+    expect(areaOf(props({ street: 'Rua Augusta' }), 'Museu')).toBe(
+      'Rua Augusta',
+    );
+  });
+
+  it('never uses a postcode line when there is no street', () => {
+    expect(
+      areaOf(
+        props({
+          address_line1: 'Jardim',
+          address_line2: '1100-148 Lisboa, Portugal',
+        }),
+        'Jardim',
+      ),
+    ).toBeNull();
+  });
+
+  it('skips anything that only repeats the name or the city', () => {
+    expect(areaOf(props({ suburb: 'lisbon' }), 'Somewhere')).toBeNull();
+    expect(
+      areaOf(
+        props({
+          suburb: 'Belém',
+          address_line1: 'Belém',
+          address_line2: 'Lisbon, Portugal',
+        }),
+        'Belém',
+      ),
+    ).toBeNull();
+    expect(areaOf(props({}), 'Somewhere')).toBeNull();
   });
 });
 

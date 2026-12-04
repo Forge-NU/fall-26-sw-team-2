@@ -107,7 +107,10 @@ test('bucket: a place once, your own notes, and the owner removes anything', asy
     assert.ok(item.addedBy.id);
   }
 
-  await assert.rejects(addToBucket(trip.id, { locationId: MOCK_PLACES.pena.id }), status(409));
+  // Adding a place that's already there returns the item already there
+  const pena = items.find((item) => item.location.id === MOCK_PLACES.pena.id);
+  assert.equal((await addToBucket(trip.id, { locationId: MOCK_PLACES.pena.id, note: 'again' })).id, pena.id);
+  assert.equal((await listBucket(trip.id, null)).items.length, 2);
   await assert.rejects(addToBucket(trip.id, { locationId: 'unknown' }), status(404));
   await assert.rejects(
     addToBucket(trip.id, { locationId: MOCK_PLACES.lello.id, note: 'x'.repeat(281) }),

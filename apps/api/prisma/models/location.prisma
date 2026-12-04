@@ -44,6 +44,10 @@ model Location {
   city            String?
   region          String?
   countryCode     String?  @map("country_code") @db.Char(2)
+  // The neighbourhood or street, without the city (#136 BUCKET-1), for bucket
+  // and saved place rows. Set from the provider when the place is first
+  // resolved. Null for custom pins and places resolved before it existed.
+  area            String?
   category        LocationCategory?
   // Totals of the ratings on posts here in published trips. Derived: only
   // refreshLocationRatings (locations/location-ratings.ts) writes them, by

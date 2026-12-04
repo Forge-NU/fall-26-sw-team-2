@@ -148,6 +148,7 @@ function mockPlace(
       city,
       region: null,
       countryCode: 'PT',
+      area: null,
       category,
       ...fixture,
       rating: everyone.rating,

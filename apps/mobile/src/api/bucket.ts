@@ -1,6 +1,6 @@
 // Trip buckets for #140 BUCKET-2, on #136 BUCKET-1's endpoints (contract in
-// #131 COLLAB-1, docs/architecture/shared-trips.md). Not built yet, so these
-// return mock data. Set `live: true` as BUCKET-1 merges.
+// docs/architecture/shared-trips.md). Live; the mocks below follow the same
+// rules for offline development.
 //
 // Rules (#129 DOC-3): members only. Any member can add a place; you can edit
 // the note on or remove places you added, and the owner can remove any place.
@@ -23,7 +23,7 @@ import { MOCK_PLACES, mockFindPlace, mockIsPlaceSaved } from '@/api/places';
 export const MAX_BUCKET_PLACES = 200;
 export const MAX_BUCKET_NOTE_LENGTH = 280;
 
-export const BUCKET_LIVE = false; // Switch when #136 merges.
+export const BUCKET_LIVE = true; // #136 BUCKET-1
 
 const bucketPath = (tripId: string) => `/api/trips/${encodeURIComponent(tripId)}/bucket`;
 const itemPath = (id: string) => `/api/bucket-items/${encodeURIComponent(id)}`;
@@ -41,7 +41,7 @@ export const listBucket = withMock<
   },
 });
 
-/** 409 if the place is already there or the bucket is full, 400 for a custom location. */
+/** Returns the existing item if the place is already there. 409 if the bucket is full, 400 for a custom location. */
 export const addToBucket = withMock<[tripId: string, body: CreateBucketItemRequest], BucketItemResponse>({
   live: BUCKET_LIVE, // #136 BUCKET-1
   real: (tripId, body) => apiRequest('POST', bucketPath(tripId), body),
@@ -50,7 +50,8 @@ export const addToBucket = withMock<[tripId: string, body: CreateBucketItemReque
     const path = bucketPath(tripId);
     const items = bucketOf(tripId, path);
     const location = mockFindPlace(locationId, path);
-    if (items.some((item) => item.location.id === locationId)) mockError(409, 'This place is already in the bucket', path);
+    const existing = items.find((item) => item.location.id === locationId);
+    if (existing) return copy(existing);
     if (items.length >= MAX_BUCKET_PLACES) mockError(409, `A bucket holds up to ${MAX_BUCKET_PLACES} places`, path);
     const item: BucketItemResponse = {
       id: `bucket-${nextId++}`,

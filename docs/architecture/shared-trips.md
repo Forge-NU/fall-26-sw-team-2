@@ -23,6 +23,7 @@ This is the contract for the whole batch: the tables, who can do what, and every
 | Notifications inbox: list, unread count, read-all | `apps/api/src/notifications/` | This PR (the main part of #132 NOTIF-1) |
 | Invites: send, list, cancel, accept and decline | `apps/api/src/invites/` | Built (accept and decline in #131 COLLAB-1, the rest in #134 COLLAB-3) |
 | Collaborators seeing drafts, `myRole`, members, leaving and the Planning list | `apps/api/src/trips/` | Built in #133 COLLAB-2 |
+| The bucket and saved-in | `apps/api/src/bucket/` | Built in #136 BUCKET-1 |
 | Everything else in [Endpoints](#endpoints) | | Mocked, built in the issue listed |
 
 ## Data Model
@@ -228,31 +229,32 @@ Newest save first (`created_at`, then `location_id`, both descending), using API
 
 ### Buckets (#136 BUCKET-1)
 
+Built in `apps/api/src/bucket/`. Everyone who isn't on the trip gets 404, drafts and published trips alike, like the members list, so a bucket never leaks. Each item's `location` has `savedByMe: true` (it's in a bucket of a trip you're on) and `area`, the neighbourhood or street it's in, for the row's second line.
+
 **`GET /api/trips/:id/bucket`** → 200 paginated `BucketItemResponse`
 Newest first (`created_at`, then `id`). Members only, before and after publishing.
-- 403 you can see the trip but aren't on it
-- 404 no such trip, or one you can't see
+- 404 no such trip, or you're not on it
 
 **`POST /api/trips/:id/bucket`** body `CreateBucketItemRequest` `{ locationId, note? }` → 201 `BucketItemResponse`
-Any member. `locationId` is a place from search from `POST /api/locations/resolve`. Takes a lock on the trip so two adds can't both pass the cap.
-- 400 a custom location, or a note over 280 characters
-- 403 and 404 as for the bucket
+Any member. `locationId` is a place from search from `POST /api/locations/resolve`. The note is trimmed, and an empty one is stored as no note. Adding a place that's already in the bucket returns the existing item with 200, unchanged (its note and who added it stay). Takes a lock on the trip so two adds can't both pass the cap or both insert the same place.
+- 400 `custom_location` for a dropped pin, or a note over 280 characters
+- 404 no such trip, or you're not on it
 - 404 no such location
-- 409 the place is already in the bucket, or the bucket has `MAX_BUCKET_PLACES`
+- 409 `bucket_full`: the bucket has `MAX_BUCKET_PLACES` (a place already in it still returns 200)
 
 **`PATCH /api/bucket-items/:id`** body `UpdateBucketItemRequest` `{ note }` → 200 `BucketItemResponse`
-Only on places you added. `null` clears the note.
-- 400 a note over 280 characters
+Only on places you added, the owner included. `null` or an empty note clears it.
+- 400 no `note` field, or a note over 280 characters
 - 403 you're on the trip but didn't add it
 - 404 no such item, or one on a trip you're not on
 
 **`DELETE /api/bucket-items/:id`** → 204
-Places you added, or any place if you own the trip.
+Places you added, or any place if you own the trip. A no-op 204 if the item is already gone.
 - 403 a collaborator removing someone else's place
-- 404 no such item, or one on a trip you're not on
+- 404 an item on a trip you're not on
 
 **`GET /api/locations/:id/saved-in`** → 200 `PlaceSavedInResponse` `{ savedByMe, trips: [{ id, title, inBucket }] }`
-For the save sheet: whether you saved the place, and each of your Planning trips with whether it's in that trip's bucket.
+For the save sheet: whether you saved the place (`place_saves` only), and every trip on your Planning list, in its order, with whether the place is in that trip's bucket. Not paginated.
 - 404 no such location
 
 ### `TripResponse.myRole`
@@ -268,7 +270,7 @@ Each UI issue edits its own file when it switches to `live: true`:
 | `apps/mobile/src/api/collaboration.ts` | Members, leaving and removing, the Planning list, sending, listing and cancelling invites | Yes (#133 COLLAB-2, #134 COLLAB-3) |
 | `apps/mobile/src/api/notifications.ts` (from #144 NOTIF-2) | The inbox, unread count, read-all, accept and decline | Yes |
 | `apps/mobile/src/api/places.ts` | Saving and unsaving places, saved places | No |
-| `apps/mobile/src/api/bucket.ts` | The bucket, adding, editing and removing places, saved-in | No |
+| `apps/mobile/src/api/bucket.ts` | The bucket, adding, editing and removing places, saved-in | Yes (#136 BUCKET-1) |
 
 The mocks follow the rules above, including the errors, so the UI's error states can be built before the endpoints exist. `scripts/collaboration.test.mjs` checks them.
 

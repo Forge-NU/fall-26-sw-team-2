@@ -37,6 +37,12 @@ export type LocationResponse = {
   city: string | null;
   region: string | null;
   countryCode: string | null;
+  /** The neighbourhood or street the place is in, without the city, e.g.
+   * "Belém" or "R. de Belém 84-92". Shown under the name on bucket and saved
+   * place rows. From the provider when the place is first resolved; null for
+   * custom pins, places resolved before it existed, or when the provider has
+   * none. */
+  area: string | null;
   /** null for places created before categories existed, or sent without one */
   category: LocationCategory | null;
   /** null until a post in a published trip rates the place */
@@ -119,6 +125,8 @@ export type ProviderPlace = {
   city: string | null;
   region: string | null;
   countryCode: string | null;
+  /** See LocationResponse.area */
+  area: string | null;
   category: LocationCategory | null;
 };
 

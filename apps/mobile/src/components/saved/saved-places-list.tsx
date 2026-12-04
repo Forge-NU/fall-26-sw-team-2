@@ -123,10 +123,7 @@ function SavedPlaceRow({ item }: { item: SavedPlaceResponse }) {
               {location.name}
             </AppText>
             <AppText variant="subhead" color="textSecondary" numberOfLines={1}>
-              {[
-                (location as typeof location & { area?: string | null }).area,
-                location.city,
-              ]
+              {[location.area, location.city]
                 .filter(Boolean)
                 .join(', ') ||
                 location.address ||
