@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
@@ -50,6 +51,7 @@ describe('UsersService', () => {
     },
     post: { groupBy: jest.fn() },
     location: { deleteMany: jest.fn() },
+    pendingMediaDeletion: { upsert: jest.fn(), deleteMany: jest.fn() },
     $queryRaw: jest.fn(),
     $executeRaw: jest.fn(),
     // Runs the callback against this same mock, like an interactive transaction.
@@ -460,7 +462,6 @@ describe('UsersService', () => {
       expect(mockPrismaService.user.findUnique).toHaveBeenCalledWith({
         where: { id: 'user_123' },
       });
-      expect(mockStorageService.deleteObjectsStrict).toHaveBeenCalledWith([]);
       expect(mockDeleteClerkUser).toHaveBeenCalledWith('user_123');
       expect(mockPrismaService.user.deleteMany).toHaveBeenCalledWith({
         where: { id: 'user_123' },
@@ -601,70 +602,124 @@ describe('UsersService', () => {
       expect(mockDeleteClerkUser).not.toHaveBeenCalled();
     });
 
-    it("deletes the user's S3 media before Clerk and the database", async () => {
+    it("deletes everything under the user's prefix after Clerk and the database", async () => {
       mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
-      mockPrismaService.postMedia.findMany.mockResolvedValue([
-        { s3Key: 'posts/a.jpg' },
-        { s3Key: 'posts/b.mp4' },
-      ]);
-
-      await service.deleteAccount('user_123');
-
-      expect(mockPrismaService.postMedia.findMany).toHaveBeenCalledWith({
-        where: { post: { trip: { ownerId: 'user_123' } } },
-        select: { s3Key: true },
+      const order: string[] = [];
+      mockPrismaService.pendingMediaDeletion.upsert.mockImplementation(() => {
+        order.push('record');
+        return Promise.resolve({});
       });
-      expect(mockStorageService.deleteObjectsStrict).toHaveBeenCalledWith([
-        'posts/a.jpg',
-        'posts/b.mp4',
-      ]);
-    });
-
-    it("also deletes story photos and anything else under the user's prefix", async () => {
-      mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
-      mockPrismaService.postMedia.findMany.mockResolvedValue([
-        { s3Key: 'users/user_123/posts/a.jpg' },
-      ]);
-      mockPrismaService.story.findMany.mockResolvedValue([
-        { s3Key: 'users/user_123/stories/b.jpg' },
-      ]);
+      mockDeleteClerkUser.mockImplementation(() => {
+        order.push('clerk');
+        return Promise.resolve();
+      });
       mockStorageService.listKeys.mockResolvedValue([
         'users/user_123/posts/a.jpg',
         'users/user_123/stories/b.jpg',
         'users/user_123/avatars/c.jpg',
-        'users/user_123/posts/never-posted.jpg',
       ]);
+      mockStorageService.deleteObjectsStrict.mockImplementation(() => {
+        order.push('s3');
+        return Promise.resolve();
+      });
+      mockPrismaService.pendingMediaDeletion.deleteMany.mockImplementation(
+        () => {
+          order.push('done');
+          return Promise.resolve({ count: 1 });
+        },
+      );
 
       await service.deleteAccount('user_123');
 
-      expect(mockPrismaService.story.findMany).toHaveBeenCalledWith({
-        where: { ownerId: 'user_123' },
-        select: { s3Key: true },
+      // The prefix is recorded inside the transaction, with the rows
+      expect(
+        mockPrismaService.pendingMediaDeletion.upsert,
+      ).toHaveBeenCalledWith({
+        where: { prefix: 'users/user_123/' },
+        create: { prefix: 'users/user_123/' },
+        update: {},
       });
       expect(mockStorageService.listKeys).toHaveBeenCalledWith(
         'users/user_123/',
       );
-      // Each key once, even when it's found both in a row and in the listing
       expect(mockStorageService.deleteObjectsStrict).toHaveBeenCalledWith([
         'users/user_123/posts/a.jpg',
         'users/user_123/stories/b.jpg',
         'users/user_123/avatars/c.jpg',
-        'users/user_123/posts/never-posted.jpg',
       ]);
+      expect(
+        mockPrismaService.pendingMediaDeletion.deleteMany,
+      ).toHaveBeenCalledWith({ where: { prefix: 'users/user_123/' } });
+      expect(order).toEqual(['record', 'clerk', 's3', 'done']);
     });
 
-    it('keeps the account if S3 deletion fails so it can be retried', async () => {
+    it.each([
+      [
+        'Clerk fails',
+        () => mockDeleteClerkUser.mockRejectedValueOnce(new Error('boom')),
+      ],
+      [
+        'the transaction times out',
+        () =>
+          mockPrismaService.user.deleteMany.mockRejectedValueOnce(
+            new Error('boom'),
+          ),
+      ],
+    ])('leaves every photo if %s (#185)', async (_case, fail) => {
       mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
-      mockStorageService.deleteObjectsStrict.mockRejectedValue(
-        new Error('S3 unavailable'),
-      );
+      fail();
 
-      await expect(service.deleteAccount('user_123')).rejects.toThrow(
-        'S3 unavailable',
-      );
+      await expect(service.deleteAccount('user_123')).rejects.toThrow('boom');
 
-      expect(mockDeleteClerkUser).not.toHaveBeenCalled();
-      expect(mockPrismaService.user.deleteMany).not.toHaveBeenCalled();
+      expect(mockStorageService.listKeys).not.toHaveBeenCalled();
+      expect(mockStorageService.deleteObjectsStrict).not.toHaveBeenCalled();
+    });
+
+    it('retries S3, then leaves the prefix for the cleanup job, without failing the delete', async () => {
+      jest.useFakeTimers();
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      try {
+        mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
+        mockStorageService.listKeys.mockResolvedValue([
+          'users/user_123/posts/a.jpg',
+        ]);
+        mockStorageService.deleteObjectsStrict.mockRejectedValue(
+          new Error('S3 unavailable'),
+        );
+
+        const deleting = service.deleteAccount('user_123');
+        await jest.runAllTimersAsync();
+        await expect(deleting).resolves.toBeUndefined();
+
+        expect(mockDeleteClerkUser).toHaveBeenCalledWith('user_123');
+        expect(mockStorageService.deleteObjectsStrict).toHaveBeenCalledTimes(3);
+        expect(
+          mockPrismaService.pendingMediaDeletion.deleteMany,
+        ).not.toHaveBeenCalled();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('finishes on a retry when S3 fails once', async () => {
+      jest.useFakeTimers();
+      try {
+        mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
+        mockStorageService.deleteObjectsStrict.mockRejectedValueOnce(
+          new Error('S3 unavailable'),
+        );
+
+        const deleting = service.deleteAccount('user_123');
+        await jest.runAllTimersAsync();
+        await deleting;
+
+        expect(mockStorageService.deleteObjectsStrict).toHaveBeenCalledTimes(2);
+        expect(
+          mockPrismaService.pendingMediaDeletion.deleteMany,
+        ).toHaveBeenCalledTimes(1);
+      } finally {
+        jest.useRealTimers();
+      }
     });
   });
 

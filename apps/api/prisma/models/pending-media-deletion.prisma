@@ -1,0 +1,12 @@
+// An S3 prefix whose objects still have to be deleted (#185). Account deletion
+// writes one in the same transaction that deletes the user's rows, so a failed
+// delete leaves both the account and its photos. After the commit the API
+// deletes the objects and this row; if S3 fails, the cleanup job
+// (cleanup.main.ts) retries until it's done. No foreign key: the user is
+// already gone.
+model PendingMediaDeletion {
+  prefix    String   @id
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("pending_media_deletions")
+}

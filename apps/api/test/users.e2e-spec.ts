@@ -308,15 +308,28 @@ describe('Users and onboarding (e2e)', () => {
         ],
       });
 
+      storageMock.listKeys.mockResolvedValueOnce([
+        `users/${id}/a.jpg`,
+        `users/${id}/b.mp4`,
+      ]);
+
       await request(app.getHttpServer())
         .delete('/api/me')
         .set(as(id))
         .expect(204);
 
       expect(mockDeleteClerkUser).toHaveBeenCalledWith(id);
-      expect(storageMock.deleteObjectsStrict).toHaveBeenCalledWith(
-        expect.arrayContaining([`users/${id}/a.jpg`, `users/${id}/b.mp4`]),
-      );
+      expect(storageMock.listKeys).toHaveBeenCalledWith(`users/${id}/`);
+      expect(storageMock.deleteObjectsStrict).toHaveBeenCalledWith([
+        `users/${id}/a.jpg`,
+        `users/${id}/b.mp4`,
+      ]);
+      // Finished, so nothing is left for the cleanup job
+      expect(
+        await prisma.pendingMediaDeletion.findUnique({
+          where: { prefix: `users/${id}/` },
+        }),
+      ).toBeNull();
       expect(await prisma.user.findUnique({ where: { id } })).toBeNull();
       expect(
         await prisma.trip.findUnique({ where: { id: trip.id } }),
@@ -337,19 +350,51 @@ describe('Users and onboarding (e2e)', () => {
       ).not.toBeNull();
     });
 
-    it('keeps everything if S3 deletion fails', async () => {
-      const id = await signUp('s3fail');
-      storageMock.deleteObjectsStrict.mockRejectedValueOnce(
-        new Error('S3 down'),
-      );
+    it('keeps the account and every photo if Clerk fails (#185)', async () => {
+      const id = await signUp('clerkfail');
+      mockDeleteClerkUser.mockRejectedValueOnce(new Error('Clerk down'));
 
       await request(app.getHttpServer())
         .delete('/api/me')
         .set(as(id))
         .expect(500);
 
-      expect(mockDeleteClerkUser).not.toHaveBeenCalled();
+      expect(storageMock.deleteObjectsStrict).not.toHaveBeenCalled();
       expect(await prisma.user.findUnique({ where: { id } })).not.toBeNull();
+      // Rolled back with the rows
+      expect(
+        await prisma.pendingMediaDeletion.findUnique({
+          where: { prefix: `users/${id}/` },
+        }),
+      ).toBeNull();
     });
+
+    it('deletes the account and leaves the photos to the cleanup job if S3 keeps failing (#185)', async () => {
+      const id = await signUp('s3fail');
+      storageMock.listKeys.mockResolvedValue([`users/${id}/a.jpg`]);
+      storageMock.deleteObjectsStrict.mockRejectedValue(new Error('S3 down'));
+      try {
+        await request(app.getHttpServer())
+          .delete('/api/me')
+          .set(as(id))
+          .expect(204);
+      } finally {
+        storageMock.listKeys.mockImplementation(() => Promise.resolve([]));
+        storageMock.deleteObjectsStrict.mockImplementation(() =>
+          Promise.resolve(),
+        );
+      }
+
+      expect(mockDeleteClerkUser).toHaveBeenCalledWith(id);
+      expect(await prisma.user.findUnique({ where: { id } })).toBeNull();
+      expect(
+        await prisma.pendingMediaDeletion.findUnique({
+          where: { prefix: `users/${id}/` },
+        }),
+      ).not.toBeNull();
+      await prisma.pendingMediaDeletion.delete({
+        where: { prefix: `users/${id}/` },
+      });
+    }, 15_000);
   });
 });
