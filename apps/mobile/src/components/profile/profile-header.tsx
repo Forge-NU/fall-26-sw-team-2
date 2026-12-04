@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AvatarTokens } from '@/constants/avatar-tokens';
 import { Spacing } from '@/constants/theme';
+import { openTravelerMap } from '@/lib/map/traveler-map';
 import { FollowButton } from './follow-button';
 
 type ProfileHeaderProps = {
@@ -53,11 +54,26 @@ export function ProfileHeader({ profile, isFollowing, isOwn = false }: ProfileHe
           </View>
         </View>
       </View>
-      {isOwn ? (
-        <Button title="Edit profile" variant="secondary" onPress={() => router.push('/profile/edit')} />
-      ) : isFollowing !== null ? (
-        <FollowButton userId={profile.id} handle={title} isFollowing={isFollowing} />
-      ) : null}
+      <View style={styles.actions}>
+        {isOwn ? (
+          <View style={styles.action}>
+            <Button title="Edit profile" variant="secondary" onPress={() => router.push('/profile/edit')} />
+          </View>
+        ) : isFollowing !== null ? (
+          <View style={styles.action}>
+            <FollowButton userId={profile.id} handle={title} isFollowing={isFollowing} />
+          </View>
+        ) : null}
+        {/* Every place they've posted from (MAP-4 #95): the only way into their map */}
+        <View style={styles.action}>
+          <Button
+            title="Map"
+            variant="secondary"
+            accessibilityLabel={isOwn ? 'See your places on the map' : `See ${title}'s places on the map`}
+            onPress={() => openTravelerMap(profile.id)}
+          />
+        </View>
+      </View>
     </View>
   );
 }
@@ -92,6 +108,8 @@ export function ProfileHeaderSkeleton() {
 
 const styles = StyleSheet.create({
   header: { gap: Spacing.three },
+  actions: { flexDirection: 'row', gap: Spacing.two },
+  action: { flex: 1 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   copy: { flex: 1, minWidth: 0, gap: Spacing.half },
   counts: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, marginTop: Spacing.one },

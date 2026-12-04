@@ -645,6 +645,35 @@ describe('TripsService', () => {
       );
     });
 
+    it('counts places for the whole page in one query, per trip', async () => {
+      prisma.user.findUnique.mockResolvedValue({ id: owner.id });
+      prisma.trip.findMany.mockResolvedValue([
+        makeTrip({ id: 'a' }),
+        makeTrip({ id: 'b' }),
+      ]);
+      prisma.post.groupBy.mockResolvedValue([
+        { tripId: 'a', locationId: LISBON_ID, customLocationName: null },
+        { tripId: 'a', locationId: null, customLocationName: 'Tram 28' },
+        { tripId: 'b', locationId: LISBON_ID, customLocationName: null },
+      ]);
+
+      const page = await service.listForUser(owner.id, owner.id, {});
+
+      expect(prisma.post.groupBy).toHaveBeenCalledTimes(1);
+      expect(prisma.post.groupBy).toHaveBeenCalledWith({
+        by: ['tripId', 'locationId', 'customLocationName'],
+        where: {
+          tripId: { in: ['a', 'b'] },
+          OR: [
+            { locationId: { not: null } },
+            { customLocationName: { not: null } },
+          ],
+        },
+      });
+      expect(page.items.map((t) => t.id)).toEqual(['a', 'b']);
+      expect(page.items.map((t) => t.placeCount)).toEqual([2, 1]);
+    });
+
     it('returns a next cursor when there are more trips', async () => {
       prisma.user.findUnique.mockResolvedValue({ id: owner.id });
       prisma.trip.findMany.mockResolvedValue([
