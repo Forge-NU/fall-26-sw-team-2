@@ -2,6 +2,7 @@ import { QueryClientProvider, focusManager } from "@tanstack/react-query";
 import { DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { AppState, Platform } from "react-native";
+import { SheetTokens } from '@/constants/sheet-tokens';
 import { Theme } from '@/constants/theme';
 import { ToastProvider } from "@/components/ui/toast-provider";
 
@@ -75,6 +76,18 @@ export default function TabLayout() {
                 <Stack.Screen name="trips/[id]/edit" options={{ presentation: "modal" }} />
                 <Stack.Screen name="posts/new" options={{ presentation: "modal" }} />
                 <Stack.Screen name="posts/[id]/edit" options={{ presentation: "modal" }} />
+                {/* Comments open over the post at half height and drag to full (POST-03a) */}
+                <Stack.Screen
+                  name="posts/[id]/comments"
+                  options={{
+                    presentation: "formSheet",
+                    sheetAllowedDetents: [...SheetTokens.commentsDetents],
+                    sheetInitialDetentIndex: 0,
+                    sheetGrabberVisible: true,
+                    sheetCornerRadius: SheetTokens.radius,
+                    contentStyle: { backgroundColor: Theme.colors.background },
+                  }}
+                />
                 <Stack.Screen name="notifications" />
                 <Stack.Screen
                   name="stories/[ownerId]"

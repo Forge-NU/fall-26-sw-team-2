@@ -1,12 +1,6 @@
 // STAND-IN for APP-1 (#30): uses React Query directly until its data layer lands.
-import { useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
-import type {
-  CreateTripRequest,
-  PaginatedResponse,
-  PostResponse,
-  TripResponse,
-  UpdateTripRequest,
-} from 'shared-types';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import type { CreateTripRequest, PostResponse, TripResponse, UpdateTripRequest } from 'shared-types';
 
 import { getTripPosts } from '@/api/posts';
 import { listUserTrips } from '@/api/profiles';
@@ -14,6 +8,7 @@ import { queryKeys } from '@/api/query-keys';
 import { createTrip, deleteTrip, getTrip, publishTrip, updateTrip } from '@/api/trips';
 import { useInfiniteList } from '@/hooks/use-infinite-list';
 import { useCurrentUser } from '@/lib/current-user';
+import { forgetDeletedTrip, storeTrip } from '@/lib/trip-cache';
 
 // `enabled: false` for a screen that only sometimes needs the trip, like the
 // post composer when the trip isn't in the loaded pages (#152)
@@ -53,19 +48,7 @@ export function useMyTripPages() {
   });
 }
 
-// Puts the fresh trip in the cache and refreshes every list that shows it
-function useStoreTrip() {
-  const queryClient = useQueryClient();
-  const user = useCurrentUser();
-  return (trip: TripResponse) => {
-    queryClient.setQueryData(queryKeys.trip(trip.id), trip);
-    void queryClient.invalidateQueries({ queryKey: queryKeys.userTrips(user.id) });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.activeTrips });
-  };
-}
-
 export function useCreateTrip() {
-  const storeTrip = useStoreTrip();
   return useMutation({
     // The screen shows the error itself, so skip the global toast
     meta: { toast: false },
@@ -75,7 +58,6 @@ export function useCreateTrip() {
 }
 
 export function useUpdateTrip(id: string) {
-  const storeTrip = useStoreTrip();
   return useMutation({
     meta: { toast: false },
     mutationFn: (body: UpdateTripRequest) => updateTrip(id, body),
@@ -84,7 +66,6 @@ export function useUpdateTrip(id: string) {
 }
 
 export function usePublishTrip(id: string) {
-  const storeTrip = useStoreTrip();
   return useMutation({
     meta: { toast: false },
     mutationFn: () => publishTrip(id),
@@ -92,31 +73,13 @@ export function usePublishTrip(id: string) {
   });
 }
 
-// Drops the trip from cached lists right away, so the profile grid updates
-// without a manual refresh. The trip's own query is left to garbage-collect,
-// since removing it while the trip page is still mounted would refetch a 404.
+// Drops the trip, its feed card and its posts from every cached list right
+// away (#189), so no screen keeps showing it. See forgetDeletedTrip.
 export function useDeleteTrip(id: string) {
-  const queryClient = useQueryClient();
   const user = useCurrentUser();
   return useMutation({
     meta: { toast: false },
     mutationFn: () => deleteTrip(id),
-    onSuccess: () => {
-      queryClient.setQueryData<InfiniteData<PaginatedResponse<TripResponse>, string | null>>(
-        queryKeys.userTripPages(user.id),
-        (data) =>
-          data && {
-            ...data,
-            pages: data.pages.map((page) => ({
-              ...page,
-              items: page.items.filter((trip) => trip.id !== id),
-            })),
-          },
-      );
-      void queryClient.invalidateQueries({ queryKey: queryKeys.userTrips(user.id) });
-      // Its posts go with it
-      void queryClient.invalidateQueries({ queryKey: queryKeys.userPosts(user.id) });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.activeTrips });
-    },
+    onSuccess: () => forgetDeletedTrip(id, user.id),
   });
 }

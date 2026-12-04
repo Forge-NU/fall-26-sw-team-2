@@ -11,11 +11,17 @@ describe('StoriesCleanupService', () => {
 
   const raw = { $queryRaw: jest.fn(), $executeRaw: jest.fn() };
   // The pin sweep runs each batch in a transaction; the raw mocks are its tx
+  const pendingMediaDeletion = { findMany: jest.fn(), deleteMany: jest.fn() };
   const prisma = {
     ...raw,
+    pendingMediaDeletion,
     $transaction: jest.fn((fn: (tx: typeof raw) => unknown) => fn(raw)),
   };
-  const storage = { deleteObjects: jest.fn() };
+  const storage = {
+    deleteObjects: jest.fn(),
+    deleteObjectsStrict: jest.fn(),
+    listKeys: jest.fn(),
+  };
 
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -136,6 +142,53 @@ describe('StoriesCleanupService', () => {
 
       await expect(service.deleteUnusedPins()).resolves.toBe(0);
       expect(prisma.$executeRaw).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('deletePendingMedia (#185)', () => {
+    const pending = (...prefixes: string[]) =>
+      prefixes.map((prefix) => ({ prefix, createdAt: new Date() }));
+
+    it('deletes what account deletion left under each prefix, then its row', async () => {
+      pendingMediaDeletion.findMany.mockResolvedValue(
+        pending('users/a/', 'users/b/'),
+      );
+      storage.listKeys.mockImplementation((prefix: string) =>
+        Promise.resolve([`${prefix}posts/1.jpg`]),
+      );
+
+      await expect(service.deletePendingMedia()).resolves.toBe(2);
+
+      expect(storage.deleteObjectsStrict).toHaveBeenCalledWith([
+        'users/a/posts/1.jpg',
+      ]);
+      expect(storage.deleteObjectsStrict).toHaveBeenCalledWith([
+        'users/b/posts/1.jpg',
+      ]);
+      expect(pendingMediaDeletion.deleteMany).toHaveBeenCalledWith({
+        where: { prefix: 'users/a/' },
+      });
+      expect(pendingMediaDeletion.deleteMany).toHaveBeenCalledWith({
+        where: { prefix: 'users/b/' },
+      });
+    });
+
+    it('keeps a prefix that fails again for the next run, and goes on to the rest', async () => {
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      pendingMediaDeletion.findMany.mockResolvedValue(
+        pending('users/a/', 'users/b/'),
+      );
+      storage.listKeys.mockResolvedValue(['k']);
+      storage.deleteObjectsStrict
+        .mockRejectedValueOnce(new Error('S3 unavailable'))
+        .mockResolvedValueOnce(undefined);
+
+      await expect(service.deletePendingMedia()).resolves.toBe(1);
+
+      expect(pendingMediaDeletion.deleteMany).toHaveBeenCalledTimes(1);
+      expect(pendingMediaDeletion.deleteMany).toHaveBeenCalledWith({
+        where: { prefix: 'users/b/' },
+      });
     });
   });
 });

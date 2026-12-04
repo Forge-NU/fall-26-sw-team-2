@@ -8,6 +8,7 @@ import {
   appendComment,
   commentKeys,
   removeComment,
+  restoreComment,
   type CommentPages,
 } from '@/lib/comment-cache';
 import { adjustCommentCount } from '@/lib/engagement';
@@ -23,6 +24,8 @@ const notFoundMessage = (error: unknown) =>
 /**
  * Posts a comment, or a reply when `parent` is set. The new comment is added
  * to the end of its list once the API returns it, since lists are oldest first.
+ * If that list has more pages to load, it shows when the last one loads
+ * (appendComment).
  */
 export function useCreateComment(postId: string) {
   const queryClient = useQueryClient();
@@ -66,10 +69,6 @@ export function useDeleteComment(postId: string) {
         queryClient.cancelQueries({ queryKey: listKey, exact: true }),
         queryClient.cancelQueries({ queryKey: repliesKey, exact: true }),
       ]);
-      const snapshot = {
-        list: queryClient.getQueryData<CommentPages>(listKey),
-        replies: queryClient.getQueryData<CommentPages>(repliesKey),
-      };
       const removed = 1 + (parentId ? 0 : comment.replyCount);
 
       if (parentId) {
@@ -79,14 +78,21 @@ export function useDeleteComment(postId: string) {
         queryClient.setQueryData<CommentPages>(listKey, (data) => removeComment(data, comment.id));
       }
       adjustCommentCount(postId, -removed);
-      return { snapshot, removed, listKey, repliesKey };
+      return { removed, listKey, repliesKey };
     },
-    onError: (error, _comment, context) => {
+    onError: (error, comment, context) => {
       // Already gone: leave it off the screen
       if (error instanceof ApiError && error.status === 404) return;
       if (context) {
-        queryClient.setQueryData(context.listKey, context.snapshot.list);
-        queryClient.setQueryData(context.repliesKey, context.snapshot.replies);
+        // Undo only this delete, not the whole list (#188): a snapshot would
+        // also bring back a comment deleted in the meantime
+        const parentId = comment.parentCommentId;
+        if (parentId) {
+          queryClient.setQueryData<CommentPages>(context.repliesKey, (data) => restoreComment(data, comment));
+          queryClient.setQueryData<CommentPages>(context.listKey, (data) => adjustReplyCount(data, parentId, 1));
+        } else {
+          queryClient.setQueryData<CommentPages>(context.listKey, (data) => restoreComment(data, comment));
+        }
         adjustCommentCount(postId, context.removed);
       }
       showToast({ message: getErrorMessage(error), variant: 'error' });

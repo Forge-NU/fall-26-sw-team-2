@@ -22,6 +22,11 @@ export function canSendComment(body: string): boolean {
   return length > 0 && length <= COMMENT_MAX_LENGTH;
 }
 
+/** The delete confirm's message: only a top-level comment with replies takes them with it (POST-04b) */
+export function commentDeleteMessage(comment: CommentResponse): string | undefined {
+  return comment.parentCommentId || !comment.replyCount ? undefined : 'Its replies will be deleted too.';
+}
+
 /** What the composer starts with when replying: an @mention only for a reply to someone else's reply. */
 export function replyPrefill(target: CommentResponse, myId: string | undefined): string {
   return target.parentCommentId && target.author.id !== myId ? `@${target.author.username} ` : '';
@@ -40,12 +45,51 @@ export function bodyToSend(text: string, target: CommentResponse | null, myId: s
   return trimmed;
 }
 
-/** Adds a new comment after the last loaded one, since lists are oldest first. */
+const hasComment = (data: CommentPages, commentId: string) =>
+  data.pages.some((page) => page.items.some((item) => item.id === commentId));
+
+/**
+ * Adds a new comment at the end of the list, since lists are oldest first.
+ * Only once the last page is loaded (#188): while more pages are left, the
+ * comment belongs after them, and loading the next one brings it in, so adding
+ * it now would show it mid-list and then again. Returns `data` itself when it
+ * doesn't add it: nothing loaded, more pages left, or already there.
+ */
 export function appendComment(data: CommentPages | undefined, comment: CommentResponse): CommentPages | undefined {
-  if (!data) return data;
+  const last = data ? data.pages.length - 1 : -1;
+  if (!data || last < 0 || data.pages[last].nextCursor || hasComment(data, comment.id)) return data;
   const pages = [...data.pages];
-  const last = pages.length - 1;
   pages[last] = { ...pages[last], items: [...pages[last].items, comment] };
+  return { ...data, pages };
+}
+
+// The API's order: createdAt, then id
+const comesBefore = (a: CommentResponse, b: CommentResponse) =>
+  a.createdAt < b.createdAt || (a.createdAt === b.createdAt && a.id < b.id);
+
+/**
+ * Puts one comment back where it goes among the loaded ones, after a delete
+ * fails. Only that comment, so another delete that went through in the
+ * meantime stays deleted (#188). Returns `data` itself if nothing is loaded or
+ * it's already there.
+ */
+export function restoreComment(data: CommentPages | undefined, comment: CommentResponse): CommentPages | undefined {
+  if (!data || data.pages.length === 0 || hasComment(data, comment.id)) return data;
+  // Before the first loaded comment that comes after it, else at the end
+  let pageIndex = data.pages.length - 1;
+  let itemIndex = data.pages[pageIndex].items.length;
+  for (const [p, page] of data.pages.entries()) {
+    const i = page.items.findIndex((item) => comesBefore(comment, item));
+    if (i >= 0) {
+      pageIndex = p;
+      itemIndex = i;
+      break;
+    }
+  }
+  const pages = [...data.pages];
+  const items = [...pages[pageIndex].items];
+  items.splice(itemIndex, 0, comment);
+  pages[pageIndex] = { ...pages[pageIndex], items };
   return { ...data, pages };
 }
 

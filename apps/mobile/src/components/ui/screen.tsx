@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View, type ScrollViewProps } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View, type ScrollViewProps } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { EmptyState, type EmptyStateProps } from '@/components/ui/empty-state';
@@ -26,6 +26,9 @@ export type ScreenProps = {
   // With `scroll`: on iOS, inset the content above the keyboard, for forms that
   // don't wrap Screen in their own KeyboardAvoidingView (sign in, profile setup)
   keyboardInsets?: boolean;
+  // With `scroll`: pull to refresh runs `onRefresh`, with a spinner while `refreshing`
+  refreshing?: boolean;
+  onRefresh?: () => void;
   // Shows `loadingFallback`, or a few skeleton rows
   loading?: boolean;
   loadingFallback?: ReactNode;
@@ -56,6 +59,8 @@ export function Screen({
   gutters = true,
   flushBottom = false,
   keyboardInsets = false,
+  refreshing = false,
+  onRefresh,
   loading = false,
   loadingFallback,
   error,
@@ -101,6 +106,7 @@ export function Screen({
         contentInsetAdjustmentBehavior={contentInsetAdjustmentBehavior}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets={keyboardInsets}
+        refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined}
         showsVerticalScrollIndicator={false}>
         {children}
       </ScrollView>

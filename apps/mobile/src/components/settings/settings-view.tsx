@@ -8,6 +8,7 @@ import { Screen } from '@/components/ui/screen';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { SettingsRow, SettingsSection } from '@/components/ui/settings-row';
 import { Spacing } from '@/constants/theme';
+import { PrivacyUrl, TermsUrl, appVersionLabel, openInAppBrowser } from '@/lib/app-info';
 import { confirmAction } from '@/lib/confirm';
 import { useSignOut } from '@/lib/current-user';
 import { showToast } from '@/lib/toast';
@@ -15,7 +16,7 @@ import { showToast } from '@/lib/toast';
 // Shared so a Settings screen opened again mid-delete still sees it running
 const DeleteAccountKey = ['me', 'delete'];
 
-/** Settings (PROF-09a): your account, Sign out and Delete account. */
+/** Settings (PROF-09a): your account, About, Sign out and Delete account. */
 export function SettingsView() {
   const signOut = useSignOut();
 
@@ -100,6 +101,25 @@ export function SettingsView() {
             disabled={busy}
             onPress={() => router.push('/profile/edit')}
           />
+        </SettingsSection>
+        <SettingsSection title="About">
+          {TermsUrl ? (
+            <SettingsRow
+              icon="file-text"
+              label="Terms of service"
+              disabled={busy}
+              onPress={() => void openInAppBrowser(TermsUrl!)}
+            />
+          ) : null}
+          {PrivacyUrl ? (
+            <SettingsRow
+              icon="shield-check"
+              label="Privacy policy"
+              disabled={busy}
+              onPress={() => void openInAppBrowser(PrivacyUrl!)}
+            />
+          ) : null}
+          <SettingsRow icon="info" label="Version" value={appVersionLabel()} disabled={busy} />
         </SettingsSection>
         <SettingsSection>
           <SettingsRow

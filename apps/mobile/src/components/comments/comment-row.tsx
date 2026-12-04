@@ -1,4 +1,4 @@
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { CommentResponse } from 'shared-types';
 
 import { listReplies } from '@/api/comments';
@@ -6,7 +6,8 @@ import { getErrorMessage } from '@/api/client';
 import { AppText } from '@/components/ui/app-text';
 import { Avatar } from '@/components/ui/avatar';
 import { ContentTokens } from '@/constants/content-tokens';
-import { Palette, Spacing } from '@/constants/theme';
+import { AvatarTokens } from '@/constants/avatar-tokens';
+import { Spacing, Theme, Typography } from '@/constants/theme';
 import { useInfiniteList } from '@/hooks/use-infinite-list';
 import { useOpenProfile } from '@/hooks/use-open-profile';
 import { commentKeys, formatTimeAgo } from '@/lib/comment-cache';
@@ -28,13 +29,14 @@ type CommentThreadProps = CommentActions & {
 /** A top-level comment, with its replies behind "View replies". */
 export function CommentThread({ comment, expanded, onToggleReplies, ...actions }: CommentThreadProps) {
   return (
-    <View style={styles.thread}>
+    <View>
       <CommentRow comment={comment} {...actions} />
       {comment.replyCount > 0 && (
         <View style={styles.replies}>
           {expanded && <Replies comment={comment} {...actions} />}
           <TextAction
             label={expanded ? 'Hide replies' : `View replies (${comment.replyCount})`}
+            accent
             onPress={onToggleReplies}
           />
         </View>
@@ -49,11 +51,11 @@ function Replies({ comment, ...actions }: CommentActions & { comment: CommentRes
     fetchPage: (cursor, signal) => listReplies(comment.id, cursor, signal),
   });
 
-  if (replies.isPending) return <ActivityIndicator color={Palette.coral} style={styles.loading} />;
+  if (replies.isPending) return <ActivityIndicator color={Theme.colors.iconInactive} style={styles.loading} />;
   if (replies.isError && !replies.items.length) {
     return (
       <View style={styles.repliesError}>
-        <AppText variant="caption" color="placeholderGray">
+        <AppText variant="footnote" color="textSecondary">
           {getErrorMessage(replies.error)}
         </AppText>
         <TextAction label="Try again" onPress={() => void replies.refetch()} />
@@ -63,11 +65,12 @@ function Replies({ comment, ...actions }: CommentActions & { comment: CommentRes
   return (
     <>
       {uniqueById(replies.items).map((reply) => (
-        <CommentRow key={reply.id} comment={reply} {...actions} />
+        <CommentRow key={reply.id} comment={reply} reply {...actions} />
       ))}
       {replies.hasNextPage && (
         <TextAction
           label={replies.isFetchingNextPage ? 'Loading…' : 'View more replies'}
+          accent
           onPress={() => void replies.fetchNextPage()}
         />
       )}
@@ -75,7 +78,14 @@ function Replies({ comment, ...actions }: CommentActions & { comment: CommentRes
   );
 }
 
-function CommentRow({ comment, myId, onReply, onDelete }: CommentActions & { comment: CommentResponse }) {
+/** Username in Label, time in Footnote, text in Subhead (Figma: Comment row). A reply has the small avatar. */
+function CommentRow({
+  comment,
+  reply = false,
+  myId,
+  onReply,
+  onDelete,
+}: CommentActions & { comment: CommentResponse; reply?: boolean }) {
   const { author, replyTo } = comment;
   const name = displayName(author);
   const mine = author.id === myId;
@@ -85,7 +95,7 @@ function CommentRow({ comment, myId, onReply, onDelete }: CommentActions & { com
     <View style={styles.row}>
       {/* The name below is the one VoiceOver stop for their profile */}
       <Pressable onPress={openAuthor} accessible={false} importantForAccessibility="no-hide-descendants">
-        <Avatar name={name} uri={author.avatarUrl} size="small" />
+        <Avatar name={name} uri={author.avatarUrl} size={reply ? 'chip' : 'row'} />
       </Pressable>
       <View style={styles.copy}>
         <View style={styles.meta}>
@@ -100,17 +110,30 @@ function CommentRow({ comment, myId, onReply, onDelete }: CommentActions & { com
               {author.username}
             </AppText>
           </Pressable>
-          <AppText variant="caption" color="placeholderGray">
+          <AppText variant="footnote" color="textSecondary">
             {formatTimeAgo(comment.createdAt)}
           </AppText>
         </View>
-        <AppText>
-          {replyTo && <AppText color="textAccent">@{replyTo.username} </AppText>}
+        {/* The mention reads in the body's color (POST-03b, 03c) */}
+        <AppText variant="subhead">
+          {replyTo && `@${replyTo.username} `}
           {comment.body}
         </AppText>
         <View style={styles.actions}>
-          <TextAction label="Reply" accessibilityLabel={`Reply to @${author.username}`} onPress={() => onReply(comment)} />
-          {mine && <TextAction label="Delete" accessibilityLabel="Delete your comment" onPress={() => onDelete(comment)} />}
+          <TextAction
+            label="Reply"
+            accessibilityLabel={`Reply to @${author.username}`}
+            onPress={() => onReply(comment)}
+            style={styles.rowAction}
+          />
+          {mine && (
+            <TextAction
+              label="Delete"
+              accessibilityLabel="Delete your comment"
+              onPress={() => onDelete(comment)}
+              style={styles.rowAction}
+            />
+          )}
         </View>
       </View>
     </View>
@@ -120,43 +143,61 @@ function CommentRow({ comment, myId, onReply, onDelete }: CommentActions & { com
 function TextAction({
   label,
   accessibilityLabel,
+  accent = false,
   onPress,
+  style,
 }: {
   label: string;
   accessibilityLabel?: string;
+  /** Coral, for the thread's View replies and Hide replies */
+  accent?: boolean;
   onPress: () => void;
+  style?: StyleProp<ViewStyle>;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       onPress={onPress}
-      style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
-      <AppText variant="caption" color="placeholderGray">
+      hitSlop={ACTION_HIT_SLOP}
+      style={({ pressed }) => [styles.action, style, pressed && styles.pressed]}>
+      <AppText variant="footnote" color={accent ? 'textAccent' : 'textSecondary'}>
         {label}
       </AppText>
     </Pressable>
   );
 }
 
+// Each link is 44 points tall itself (`styles.action`): hitSlop can't reach past
+// the parent row, which is only as tall as its children, so on Android slop
+// alone wouldn't make the 44 point minimum. The sideways slop fits in the gaps.
+const ACTION_HIT_SLOP = { left: Spacing.two, right: Spacing.two };
+
+// A link's spare height: its 44 point box minus the footnote line
+const ACTION_SLACK = ContentTokens.actionSize - Typography.footnote.lineHeight;
+
 const styles = StyleSheet.create({
-  thread: { gap: Spacing.two },
   replies: {
-    // Lines replies up under the parent's text, past its avatar
-    paddingLeft: Spacing.five + Spacing.two,
-    gap: Spacing.two,
+    // Lines replies up under the parent's text, past its avatar (52)
+    paddingLeft: AvatarTokens.sizes.row.diameter + Spacing.twelve,
+    // Room under the thread's last link, like the kit's Thread link
+    paddingBottom: Spacing.two,
   },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two },
-  copy: { flex: 1, minWidth: 0, gap: Spacing.half },
+  // No bottom padding: the 44 point Reply and Delete links already leave room
+  // under the text, so padding here doubled the gap above the next row or link
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.twelve, paddingTop: Spacing.two },
+  copy: { flex: 1, minWidth: 0, gap: Spacing.one },
   meta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   name: { flexShrink: 1 },
-  actions: { flexDirection: 'row', gap: Spacing.three },
-  action: {
-    alignSelf: 'flex-start',
-    justifyContent: 'center',
-    minHeight: ContentTokens.actionSize,
-  },
-  pressed: { backgroundColor: Palette.peach },
+  // Reply and Delete keep their 44 point boxes, but the spare height sits above
+  // the text, tucked under the comment body (nothing to tap there), not below it.
+  // So the links sit the column's usual gap under the body, like the body under the
+  // username, and the thread's View or Hide replies link and the next comment sit
+  // close under them, without any tap areas overlapping.
+  actions: { flexDirection: 'row', gap: Spacing.three, marginTop: -(ACTION_SLACK - Spacing.one) },
+  action: { alignSelf: 'flex-start', justifyContent: 'center', minHeight: ContentTokens.actionSize },
+  rowAction: { justifyContent: 'flex-end', paddingBottom: Spacing.one },
+  pressed: { opacity: ContentTokens.pressedOpacity },
   loading: { alignSelf: 'flex-start', paddingVertical: Spacing.two },
   repliesError: { gap: Spacing.one },
 });

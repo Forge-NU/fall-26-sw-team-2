@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { UNUSED_PIN_LIFETIME_HOURS } from '../locations/custom-locations';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
+import { deleteMediaPrefix } from '../users/user-media';
 
 // Matches the S3 DeleteObjects limit, so each batch is one S3 request
 export const CLEANUP_BATCH_SIZE = 1000;
@@ -10,7 +11,8 @@ export const CLEANUP_BATCH_SIZE = 1000;
 // objects. Run on a schedule by cleanup.main.ts (docs/architecture/stories.md).
 // Reads already hide expired stories, so this only frees the space.
 // The same run deletes dropped pins (#94 LOC-2) that nobody attached to a
-// post or story.
+// post or story. It also finishes deleting the photos of deleted accounts
+// when S3 failed at the time (#185).
 @Injectable()
 export class StoriesCleanupService {
   private readonly logger = new Logger(StoriesCleanupService.name);
@@ -49,6 +51,32 @@ export class StoriesCleanupService {
 
     this.logger.log(`Deleted ${deleted} expired stories`);
     return deleted;
+  }
+
+  // Deletes the objects under each prefix that account deletion couldn't
+  // finish (pending_media_deletions). A prefix that fails again is logged and
+  // left for the next run. Returns how many prefixes were finished.
+  async deletePendingMedia(): Promise<number> {
+    const pending = await this.prisma.pendingMediaDeletion.findMany({
+      orderBy: { createdAt: 'asc' },
+    });
+    let finished = 0;
+    for (const { prefix } of pending) {
+      try {
+        await deleteMediaPrefix(this.prisma, this.storage, prefix);
+        finished++;
+      } catch (e) {
+        this.logger.error(
+          `Failed to delete ${prefix}`,
+          e instanceof Error ? e.stack : String(e),
+        );
+      }
+    }
+
+    this.logger.log(
+      `Finished ${finished} of ${pending.length} media deletions`,
+    );
+    return finished;
   }
 
   // Deletes pins older than UNUSED_PIN_LIFETIME_HOURS that no post or story

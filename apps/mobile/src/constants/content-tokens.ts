@@ -7,4 +7,6 @@ export const ContentTokens = {
   photoAspectRatio: 4 / 3,
   actionSize: ButtonTokens.minHeight,
   disabledOpacity: ButtonTokens.disabledOpacity,
+  // Text links and counts while pressed, like RatingTokens.pressedOpacity
+  pressedOpacity: 0.7,
 } as const;
