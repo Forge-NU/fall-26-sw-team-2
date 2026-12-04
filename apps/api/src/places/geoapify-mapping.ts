@@ -37,6 +37,8 @@ export type GeoapifyFeature = {
     address_line1?: string;
     address_line2?: string;
     categories?: string[];
+    street?: string;
+    housenumber?: string;
     suburb?: string;
     quarter?: string;
     neighbourhood?: string;
@@ -179,9 +181,12 @@ function addressOf(
 /**
  * The neighbourhood or street a place is in, without the city, for bucket and
  * saved place rows (#136 BUCKET-1): the most local named area Geoapify gives
- * (suburb, quarter, neighbourhood, district), else the street part of the
- * address ("R. de Belém 84-92" from "R. de Belém 84-92, 1300-085 Lisboa,
- * Portugal"). Null when it would only repeat the name or the city.
+ * (suburb, quarter, neighbourhood, district), else its street. The street
+ * comes from Geoapify's street field, never from the address text alone, so
+ * a postcode line ("1100-148 Lisboa") can't become the area. When the
+ * address's first part names that street it's used as written, with its
+ * house number ("R. de Belém 84-92"). Null when it would only repeat the
+ * name or the city.
  */
 export function areaOf(
   p: GeoapifyFeature['properties'],
@@ -193,10 +198,15 @@ export function areaOf(
     .map((v) => v?.trim())
     .find((v): v is string => !!v && !repeats(v));
   if (named) return named;
-  const street = addressOf(p, p.address_line1 ?? name)
+
+  const street = p.street?.trim();
+  if (!street || repeats(street)) return null;
+  const firstPart = addressOf(p, p.address_line1 ?? name)
     ?.split(',')[0]
     ?.trim();
-  return street && !repeats(street) ? street : null;
+  if (firstPart?.toLowerCase().includes(street.toLowerCase())) return firstPart;
+  const number = p.housenumber?.trim();
+  return number ? `${street} ${number}` : street;
 }
 
 const countryCodeOf = (code: string | undefined) =>

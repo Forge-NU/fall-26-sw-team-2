@@ -84,7 +84,7 @@ describe('toProviderPlace', () => {
       city: 'Copenhagen',
       region: 'Capital Region of Denmark',
       countryCode: 'DK',
-      area: 'Vesterbrogade',
+      area: null,
       category: 'activities',
     });
   });
@@ -115,16 +115,47 @@ describe('areaOf', () => {
     expect(areaOf(props({ district: ' Alfama ' }), 'Castelo')).toBe('Alfama');
   });
 
-  it('falls back to the street part of the address', () => {
+  it('falls back to the street, as the address writes it', () => {
     expect(
       areaOf(
         props({
           address_line1: 'Pastéis de Belém',
           address_line2: 'R. de Belém 84-92, 1300-085 Lisboa, Portugal',
+          street: 'R. de Belém',
+          housenumber: '84-92',
         }),
         'Pastéis de Belém',
       ),
     ).toBe('R. de Belém 84-92');
+  });
+
+  it("uses the street field when the address doesn't name it", () => {
+    expect(
+      areaOf(
+        props({
+          address_line1: 'Museu',
+          address_line2: 'Avenida X 3, Lisbon',
+          street: 'Rua Augusta',
+          housenumber: '24',
+        }),
+        'Museu',
+      ),
+    ).toBe('Rua Augusta 24');
+    expect(areaOf(props({ street: 'Rua Augusta' }), 'Museu')).toBe(
+      'Rua Augusta',
+    );
+  });
+
+  it('never uses a postcode line when there is no street', () => {
+    expect(
+      areaOf(
+        props({
+          address_line1: 'Jardim',
+          address_line2: '1100-148 Lisboa, Portugal',
+        }),
+        'Jardim',
+      ),
+    ).toBeNull();
   });
 
   it('skips anything that only repeats the name or the city', () => {

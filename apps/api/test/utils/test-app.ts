@@ -74,6 +74,8 @@ export function geoapifyFeature({
       name,
       address_line1: name,
       address_line2: 'R. de Belém 84-92, 1300-085 Lisboa, Portugal',
+      street: 'R. de Belém',
+      housenumber: '84-92',
       city: 'Lisbon',
       state: 'Lisbon',
       country_code: 'pt',
