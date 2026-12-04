@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/app-text';
 import { SheetTokens } from '@/constants/sheet-tokens';
 import { Radii, Spacing, Theme } from '@/constants/theme';
+import { ToastProvider } from '@/components/ui/toast-provider';
 import { IconButton } from '@/components/ui/icon-button';
 
 type BottomSheetProps = {
@@ -23,6 +24,8 @@ type BottomSheetProps = {
    * inset groups, a Title-sized heading and a white round close button
    */
   grouped?: boolean;
+  /** Render app toasts above this native modal, rather than behind it. */
+  toastHost?: boolean;
   children: ReactNode;
 };
 
@@ -36,12 +39,13 @@ export function BottomSheet({
   gap = Spacing.three,
   onDismiss,
   grouped = false,
+  toastHost = false,
   children,
 }: BottomSheetProps) {
   const insets = useSafeAreaInsets();
 
-  return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} onDismiss={onDismiss}>
+  const content = (
+    <>
       {/* Lifts the sheet above the keyboard when it has text fields. Android
           needs it too: edge-to-edge (SDK 58) stops the window resizing. */}
       <KeyboardAvoidingView
@@ -87,6 +91,11 @@ export function BottomSheet({
           {children}
         </Animated.View>
       </KeyboardAvoidingView>
+    </>
+  );
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} onDismiss={onDismiss}>
+      {toastHost ? <ToastProvider>{content}</ToastProvider> : content}
     </Modal>
   );
 }

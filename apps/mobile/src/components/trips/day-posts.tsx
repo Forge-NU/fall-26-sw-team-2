@@ -1,6 +1,7 @@
+import { LocationSave } from '@/components/saved/place-save-provider';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
-import type { PostResponse, StoryResponse } from 'shared-types';
+import type { LocationResponse, PostResponse, StoryResponse } from 'shared-types';
 
 import { MediaCarousel, type Photo } from '@/components/content/media-carousel';
 import { Icon } from '@/components/icon';
@@ -94,7 +95,7 @@ function DaySection({ tripId, day, dayNumber, posts, stories, onAnchorLayout }: 
         const placeKey = placeAnchor(day, g);
         return [
           group.name ? (
-            <PlaceHeading key={placeKey} name={group.name} onLayout={report(placeKey)} style={groupStart} />
+            <PlaceHeading key={placeKey} name={group.name} location={group.posts[0].location} onLayout={report(placeKey)} style={groupStart} />
           ) : null,
           ...group.posts.map((post, p) => (
             <TripPost
@@ -112,18 +113,19 @@ function DaySection({ tripId, day, dayNumber, posts, stories, onAnchorLayout }: 
 
 type PlaceHeadingProps = {
   name: string;
+  location: LocationResponse | null;
   onLayout: (event: LayoutChangeEvent) => void;
   style: StyleProp<ViewStyle>;
 };
 
-// The Place save (+/✓) goes after the name once #139 PLACE-2 lands
-function PlaceHeading({ name, onLayout, style }: PlaceHeadingProps) {
+function PlaceHeading({ name, location, onLayout, style }: PlaceHeadingProps) {
   return (
     <View onLayout={onLayout} style={[styles.place, style]} accessibilityRole="header">
       <Icon name="map-pin" size={T.pinSize} color="neutral500" />
       <AppText variant="headline" numberOfLines={1} style={styles.placeName}>
         {name}
       </AppText>
+      {location && <LocationSave place={location} />}
     </View>
   );
 }

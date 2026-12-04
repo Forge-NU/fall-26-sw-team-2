@@ -25,6 +25,7 @@ import type {
   UpdateTripRequest,
 } from 'shared-types';
 
+import { mockLocations } from '@/lib/places/mock-locations';
 import { mockDelay, mockError, mockPage } from '@/api/mock';
 import type { CurrentUser } from '@/lib/current-user';
 import { defaultTripPhoto } from '@/lib/trips';
@@ -72,6 +73,8 @@ function mockTrip(title: string, destination: string, startDate: string, endDate
 
 /** A Mapbox place, for other features' mocks */
 export function mockLocation(name: string, city: string, latitude: number, longitude: number): LocationResponse {
+  const fixture = mockLocations.find(place => place.name === name && place.city === city);
+  if (fixture) return { ...fixture };
   return {
     id: mockId('loc'),
     provider: 'mapbox',
@@ -683,9 +686,15 @@ const mockAreas: typeof mockPlaces = [
 export async function mockSearchPlaces(query: string, types?: readonly string[]): Promise<PlaceSuggestion[]> {
   await mockDelay(250);
   const needle = query.trim().toLowerCase();
+  const seen = new Set<string>();
   return [...mockAreas, ...mockPlaces]
     .filter((place) => !types || types.includes(place.featureType ?? 'poi'))
     .filter((place) => `${place.name} ${place.description ?? ''}`.toLowerCase().includes(needle))
+    .filter((place) => {
+      if (seen.has(place.mapboxId)) return false;
+      seen.add(place.mapboxId);
+      return true;
+    })
     .map(({ mapboxId, name, description, featureType }) => ({ mapboxId, name, description, featureType }));
 }
 
@@ -746,6 +755,12 @@ export async function mockResolveLocation(body: ResolveLocationRequest): Promise
     };
     resolvedLocations.set(pin.id, pin);
     return { kind: 'pin', location: pin };
+  }
+  const fixture = mockLocations.find(place => place.providerPlaceId === body.mapboxId);
+  if (fixture) {
+    const location = { ...fixture };
+    resolvedLocations.set(location.id, location);
+    return { kind: 'mapbox', location };
   }
   const existing = [...resolvedLocations.values()].find((l) => l.providerPlaceId === body.mapboxId);
   if (existing) return { kind: 'mapbox', location: existing };

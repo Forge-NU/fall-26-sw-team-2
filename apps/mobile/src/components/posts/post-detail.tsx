@@ -8,6 +8,7 @@ import { ShareAction } from '@/components/content/share-action';
 import { StatRow } from '@/components/content/stat-row';
 import { UserRow } from '@/components/content/user-row';
 import { Icon } from '@/components/icon';
+import { LocationSave } from '@/components/saved/place-save-provider';
 import { AppText } from '@/components/ui/app-text';
 import { StarRating } from '@/components/ui/star-rating';
 import { ContentTokens } from '@/constants/content-tokens';
@@ -85,7 +86,7 @@ export function PostDetail({ post, onCommentPress, fromTrip = false }: PostDetai
           <AppText variant="subhead" style={styles.placeName}>
             {placeName}
           </AppText>
-          {/* The Place save + after the name comes with the Save a place sheet (#139 PLACE-2) */}
+          {post.location && <LocationSave place={post.location} />}
           {post.rating != null ? (
             <StarRating value={post.rating} size="medium" style={styles.rating} />
           ) : null}

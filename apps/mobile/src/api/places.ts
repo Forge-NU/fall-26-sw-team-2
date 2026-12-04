@@ -1,11 +1,11 @@
 // Saved places for #139 PLACE-2, on #135 PLACE-1's endpoints (contract in
-// #131 COLLAB-1, docs/architecture/shared-trips.md). Not built yet, so these
-// return mock data. Set `live: true` as PLACE-1 merges.
+// #131 COLLAB-1, docs/architecture/shared-trips.md). Live since #200.
 //
 // Place saves are private, so there's no count. Only Mapbox places can be
 // saved; a custom location is a 400.
 import type { LocationResponse, PaginatedResponse, PlaceSaveStatusResponse, SavedPlaceResponse } from 'shared-types';
 
+import { mockLocations } from '@/lib/places/mock-locations';
 import { apiGet, apiRequest } from '@/api/client';
 import { mockDelay, mockError, mockPage, withMock } from '@/api/mock';
 import { mockLocation, mockResolvedLocation } from '@/api/mock-backend';
@@ -14,7 +14,7 @@ const placeSavePath = (locationId: string) => `/api/locations/${encodeURICompone
 
 /** Idempotent. 404 for an unknown place, 400 for a custom location. */
 export const savePlace = withMock<[locationId: string], PlaceSaveStatusResponse>({
-  live: false, // true once #135 PLACE-1 merges
+  live: true, // #135 PLACE-1
   real: (locationId) => apiRequest('POST', placeSavePath(locationId)),
   mock: async (locationId) => {
     await mockDelay();
@@ -26,7 +26,7 @@ export const savePlace = withMock<[locationId: string], PlaceSaveStatusResponse>
 
 /** Idempotent. 404 for an unknown place. */
 export const unsavePlace = withMock<[locationId: string], PlaceSaveStatusResponse>({
-  live: false, // true once #135 PLACE-1 merges
+  live: true, // #135 PLACE-1
   real: (locationId) => apiRequest('DELETE', placeSavePath(locationId)),
   mock: async (locationId) => {
     await mockDelay();
@@ -41,12 +41,12 @@ export const listSavedPlaces = withMock<
   [cursor: string | null, signal?: AbortSignal],
   PaginatedResponse<SavedPlaceResponse>
 >({
-  live: false, // true once #135 PLACE-1 merges
+  live: true, // #135 PLACE-1
   real: (cursor, signal) => apiGet('/api/me/saved/places', { cursor, limit: 20 }, { signal }),
   mock: async (cursor) => {
     await mockDelay();
     const newestFirst = [...saves.values()].sort((a, b) => b.savedAt.localeCompare(a.savedAt));
-    return mockPage(newestFirst, cursor);
+    return mockPage(newestFirst.map(item => ({ ...item, location: { ...item.location, savedByMe: true } })), cursor);
   },
 });
 
@@ -65,6 +65,9 @@ export const MOCK_PLACES = {
   lello: mockLocation('Livraria Lello', 'Porto', 41.146861, -8.614889),
 };
 
+const knownPlaces = new Map<string, LocationResponse>();
+export function mockRememberPlace(place: LocationResponse) { knownPlaces.set(place.id, place); }
+
 const saves = new Map<string, SavedPlaceResponse>([
   [MOCK_PLACES.timeOut.id, { location: MOCK_PLACES.timeOut, savedAt: hoursAgo(3) }],
   [MOCK_PLACES.lello.id, { location: MOCK_PLACES.lello, savedAt: hoursAgo(50) }],
@@ -78,7 +81,9 @@ export function mockIsPlaceSaved(locationId: string): boolean {
 /** A mock place by id, or the API's 404 / 400 */
 export function mockFindPlace(locationId: string, path: string): LocationResponse {
   const location =
+    knownPlaces.get(locationId) ??
     Object.values(MOCK_PLACES).find((place) => place.id === locationId) ??
+    mockLocations.find(place => place.id === locationId) ??
     mockResolvedLocation(locationId) ??
     mockError(404, 'Location not found', path);
   if (location.provider !== 'mapbox') mockError(400, 'Only Mapbox places can be saved', path);

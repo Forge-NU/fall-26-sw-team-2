@@ -1,3 +1,4 @@
+import { LocationSave } from '@/components/saved/place-save-provider';
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { PlaceSuggestion, SearchItems, SearchPerson, SearchPlace, SearchType } from 'shared-types';
@@ -338,8 +339,7 @@ function Person({ person, onPress }: { person: SearchPerson; onPress: () => void
 
 /**
  * Kit Place row: thumbnail, name, then the area ("Lisbon, Portugal"), with
- * "No ratings yet" for a place nobody has rated (05c). The Place save + comes
- * with the Save a place sheet (#139 PLACE-2).
+ * "No ratings yet" for a place nobody has rated (05c), with the shared save button.
  */
 function PlaceRow({ place, onPress }: { place: SearchPlace; onPress: () => void }) {
   const meta = [placeAreaLine(place), place.rating ? null : 'No ratings yet'].filter(Boolean).join(' · ');
@@ -347,6 +347,7 @@ function PlaceRow({ place, onPress }: { place: SearchPlace; onPress: () => void 
     <Row
       name={place.name}
       meta={meta}
+      trailing={<LocationSave place={place} />}
       onPress={onPress}
       accessibilityLabel={[place.name, meta, place.rating ? `rated ${place.rating.average.toFixed(1)}` : null]
         .filter(Boolean)

@@ -12,6 +12,7 @@ import type { ReactNode } from "react";
 
 import { getMockMode } from "@/api/mock";
 import { AnimatedSplashOverlay } from "@/components/animated-icon";
+import { PlaceSaveProvider } from "@/components/saved/place-save-provider";
 import { AuthGate } from "@/components/auth-gate";
 import { queryClient } from "@/lib/query-client";
 
@@ -67,6 +68,7 @@ export default function TabLayout() {
           <ToastProvider>
             <AnimatedSplashOverlay />
             <AuthGate>
+              <PlaceSaveProvider>
               <Stack screenOptions={{ headerShown: false }}>
                 <Stack.Screen name="(tabs)" />
                 <Stack.Screen name="story/new" options={{ presentation: "fullScreenModal" }} />
@@ -96,6 +98,7 @@ export default function TabLayout() {
                   options={{ presentation: "fullScreenModal", animation: "fade" }}
                 />
               </Stack>
+              </PlaceSaveProvider>
             </AuthGate>
           </ToastProvider>
         </ThemeProvider>
