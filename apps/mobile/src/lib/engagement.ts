@@ -7,13 +7,12 @@ import { queryKeys } from '@/api/query-keys';
 import {
   containsTarget,
   engagementKeys,
-  isLikesKey,
   updateEverywhere,
   withLike,
-  withLikerFollowing,
   withSave,
   type SaveTarget,
 } from '@/lib/engagement-cache';
+import { refreshAfterFollow, showFollow } from '@/lib/follow-state';
 import { queryClient } from '@/lib/query-client';
 import { showToast } from '@/lib/toast';
 import { createToggleSync, type ToggleSync } from '@/lib/toggle-sync';
@@ -113,14 +112,6 @@ export function adjustCommentCount(postId: string, delta: number) {
   patch('post', postId, (item: PostResponse) => ({ ...item, commentCount: Math.max(0, item.commentCount + delta) }));
 }
 
-function setFollowing(userId: string, isFollowing: boolean) {
-  for (const query of queryClient.getQueryCache().findAll({ predicate: (q) => isLikesKey(q.queryKey) })) {
-    const data = query.state.data;
-    const next = withLikerFollowing(data, userId, isFollowing);
-    if (next !== data) queryClient.setQueryData(query.queryKey, next);
-  }
-}
-
 /** Follows or unfollows someone from a likes list. */
 export function toggleFollow(user: Pick<PostLikerResponse, 'id' | 'isFollowing'>) {
   const { id } = user;
@@ -131,14 +122,12 @@ export function toggleFollow(user: Pick<PostLikerResponse, 'id' | 'isFollowing'>
         return follow;
       },
       read: (follow) => follow,
-      show: (follow) => setFollowing(id, follow),
-      settle: () => {
-        // Profiles and follow lists (#84) read this user's follow state
-        void queryClient.invalidateQueries({ queryKey: ['users', id] });
-        void queryClient.invalidateQueries({ queryKey: ['me'] });
-      },
+      // The same as a follow from a profile or search (#189): every follow
+      // button and count shows it, not only the likes lists
+      show: (follow) => showFollow(id, follow),
+      settle: () => refreshAfterFollow(id),
       fail: (error, follow) => {
-        setFollowing(id, follow);
+        showFollow(id, follow);
         showToast({ message: getErrorMessage(error), variant: 'error' });
       },
     }),
