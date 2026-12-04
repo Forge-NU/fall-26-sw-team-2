@@ -20,7 +20,7 @@ import type {
 
 import { apiGet, apiRequest } from '@/api/client';
 import { mockDelay, mockError, mockPage, withMock } from '@/api/mock';
-import { maya, me, mockOthersTrip, mockOwnTrips, priya } from '@/api/mock-backend';
+import { leo, maya, me, mockOthersTrip, mockOwnTrips, priya } from '@/api/mock-backend';
 import { mockBucketCount } from '@/api/bucket';
 
 /** The API's limit, from apps/api/src/trips/trip-rules.ts */
@@ -163,8 +163,8 @@ export const cancelTripInvite = withMock<[inviteId: string], TripInviteResponse>
   },
 });
 
-// Mock data: each of the mock user's trips. The first has Maya as a
-// collaborator and a pending invite to Priya. There's also Maya's published
+// Mock data: each of the mock user's trips. The first has Maya and Leo as
+// collaborators and a pending invite to Priya. There's also Maya's published
 // trip with Priya, which the mock user can see but isn't on (404 for its
 // members, 403 for its invites), and a
 // pending invite from Maya to the mock user on it. Other trips are a 404, as
@@ -220,7 +220,10 @@ function seedTrips() {
   const [first] = mockOwnTrips();
   const shared = first && trips.get(first.id);
   if (!shared) return;
-  shared.members.push({ ...maya, role: 'collaborator', joinedAt: ago(2) });
+  shared.members.push(
+    { ...maya, role: 'collaborator', joinedAt: ago(2) },
+    { ...leo, role: 'collaborator', joinedAt: ago(1) },
+  );
   shared.invites.push({
     id: `invite-${nextId++}`,
     tripId: first.id,

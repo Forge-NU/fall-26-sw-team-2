@@ -78,6 +78,21 @@ export function withPersonalSave(
   return { ...data, pages };
 }
 
+/**
+ * Refetches the lists whose places carry `savedByMe`, so each + shows what
+ * the server says. For when a change can't be patched in, such as a place
+ * leaving a bucket while it may still be saved somewhere else.
+ */
+export function invalidatePlaceFlags(client: QueryClient): void {
+  void client.invalidateQueries({ queryKey: placeKeys.saved });
+  void client.invalidateQueries({
+    predicate: (query) =>
+      ['map', 'locations', 'search', 'trips', 'posts'].includes(
+        String(query.queryKey[0]),
+      ),
+  });
+}
+
 export function canRemoveBucket(
   item: BucketItemResponse,
   viewerId: string,
@@ -243,16 +258,10 @@ export function createPlaceSaveActions(
       } finally {
         pending.delete(place.id);
         if (active()) {
-          void client.invalidateQueries({ queryKey: placeKeys.saved });
           void client.invalidateQueries({
             queryKey: placeKeys.sheet(place.id),
           });
-          void client.invalidateQueries({
-            predicate: (query) =>
-              ['map', 'locations', 'search', 'trips', 'posts'].includes(
-                String(query.queryKey[0]),
-              ),
-          });
+          invalidatePlaceFlags(client);
         }
       }
     },

@@ -22,7 +22,7 @@ Saved > Places reads the API through `useInfiniteList`, replacing the old
 in-memory store. It has pagination, pull to refresh, skeletons, an empty
 state and retry for failed loads.
 
-Swipe left to reveal Remove. The Undo toast saves the place again through
+Swipe left to reveal Remove (`components/ui/swipe-row.tsx`, shared with the trip Bucket). The Undo toast saves the place again through
 the same POST endpoint. VoiceOver also exposes Remove from saved on the row.
 Background updates do not start the pull-to-refresh animation.
 

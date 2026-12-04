@@ -117,6 +117,17 @@ test('defaultTab opens an empty trip on the Bucket for people on it, and everyth
   assert.equal(defaultTab({ onTrip: false, postCount: 2, linked: false }), 'posts');
 });
 
+test('defaultTab opens ?tab=bucket on the Bucket for people on the trip only', () => {
+  // A Planning row in Saved, on a trip with posts
+  assert.equal(defaultTab({ onTrip: true, postCount: 3, linked: false, tabParam: 'bucket' }), 'bucket');
+  // Not for anyone else, and a post or day link still wins
+  assert.equal(defaultTab({ onTrip: false, postCount: 0, linked: false, tabParam: 'bucket' }), 'posts');
+  assert.equal(defaultTab({ onTrip: true, postCount: 3, linked: true, tabParam: 'bucket' }), 'posts');
+  // Anything else is ignored
+  assert.equal(defaultTab({ onTrip: true, postCount: 3, linked: false, tabParam: 'posts' }), 'posts');
+  assert.equal(defaultTab({ onTrip: true, postCount: 3, linked: false, tabParam: ['bucket'] }), 'posts');
+});
+
 test('peopleNames lists first names in order, with you as You or you', () => {
   const person = (id, firstName, lastName = '', username = null) => ({ id, firstName, lastName, username });
   const me = person('me', 'Grace');

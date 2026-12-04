@@ -7,6 +7,8 @@ import {
   type SaveState,
 } from '@/lib/places/save-state';
 import type { SaveSheetState } from '@/lib/places/sheet-state';
+import { ApiError } from '@/api/client';
+import { BUCKET_FULL_MESSAGE } from '@/lib/bucket';
 
 let sequence = 0;
 
@@ -107,11 +109,14 @@ export function createBucketSaveAction(
       void client.invalidateQueries({ queryKey: placeKeys.bucket(tripId) });
       void client.invalidateQueries({ queryKey: ['me', 'trips', 'planning'] });
       return null;
-    } catch {
+    } catch (error) {
       if (!active()) return null;
       client.setQueryData(placeKeys.state(place.id), previous);
       patch(previous.saved);
       if (countPatched) adjustCount(adding ? -1 : 1);
+      // A 409 is only bucket_full (MAX_BUCKET_PLACES): adding a place that's
+      // already there returns it with 200. Say so, instead of "try again".
+      if (adding && error instanceof ApiError && error.status === 409) return BUCKET_FULL_MESSAGE;
       return "Couldn't update this trip. Try again.";
     }
   };

@@ -13,6 +13,17 @@ export const TripCardTokens = {
   },
   heroText: Palette.white,
 
+  // A trip you own or joined, in Saved's Planning list (SHARE-10)
+  planningRow: {
+    paddingVertical: 12,
+    gap: 12,
+    thumbSize: 52,
+    thumbRadius: 14, // radius/md
+    textGap: 4,
+    chevronSize: 20,
+    iconSize: 24,
+  },
+
   // The wheel of posts: the middle post biggest, its neighbours smaller,
   // tilted and dimmed, on a gentle arc. Index 0 is the middle, 1 the next
   // ones out, 2 the outer ones; the wheel interpolates between them.

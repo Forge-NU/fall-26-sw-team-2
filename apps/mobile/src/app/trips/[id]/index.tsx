@@ -35,10 +35,12 @@ type Params = {
   day?: string;
   /** A post id: opens on that post, under its day and place (FEED-2, post detail) */
   post?: string;
+  /** 'bucket': opens on the Bucket, for people on the trip (a Planning row in Saved) */
+  tab?: string;
 };
 
 export default function TripScreen() {
-  const { id, day, post } = useLocalSearchParams<Params>();
+  const { id, day, post, tab } = useLocalSearchParams<Params>();
   const trip = useTrip(id);
   const posts = useTripPosts(id);
   // Not part of loading or errors: the page works without its stories
@@ -79,6 +81,7 @@ export default function TripScreen() {
           meId={user.id}
           dayParam={day}
           postParam={post}
+          tabParam={tab}
           refreshing={trip.isRefetching || posts.isRefetching}
           onRefresh={refetch}
         />
@@ -134,11 +137,12 @@ type TripBodyProps = {
   meId: string;
   dayParam?: string | string[];
   postParam?: string | string[];
+  tabParam?: string | string[];
   refreshing: boolean;
   onRefresh: () => void;
 };
 
-function TripBody({ trip, posts, stories, meId, dayParam, postParam, refreshing, onRefresh }: TripBodyProps) {
+function TripBody({ trip, posts, stories, meId, dayParam, postParam, tabParam, refreshing, onRefresh }: TripBodyProps) {
   const isOwner = trip.owner.id === meId;
   // Owner or collaborator (#133 COLLAB-2). Only they get the people line and the Bucket.
   const onTrip = isOwner || trip.myRole != null;
@@ -156,6 +160,7 @@ function TripBody({ trip, posts, stories, meId, dayParam, postParam, refreshing,
       onTrip,
       postCount: posts.length,
       linked: typeof postParam === 'string' || typeof dayParam === 'string',
+      tabParam,
     }),
   );
   // The Bucket mounts the first time it's opened, then both sides stay mounted
@@ -216,7 +221,14 @@ function TripBody({ trip, posts, stories, meId, dayParam, postParam, refreshing,
       </TabLayer>
       {onTrip && bucketOpened ? (
         <TabLayer active={tab === 'bucket'}>
-          <TripBucket header={header} bottomInset={bottomInset} refreshing={refreshing} onRefresh={onRefresh} />
+          <TripBucket
+            header={header}
+            tripId={trip.id}
+            meId={meId}
+            isOwner={isOwner}
+            bottomInset={bottomInset}
+            onRefresh={onRefresh}
+          />
         </TabLayer>
       ) : null}
 
