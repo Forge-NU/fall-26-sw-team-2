@@ -44,13 +44,14 @@ export type SettingsRowProps = {
   chevron?: boolean;
   // Destructive turns the icon and label red, for rows like Delete account
   tone?: 'default' | 'destructive';
-  onPress: () => void;
+  // Leave off for a row you only read, like Version: no button, no chevron
+  onPress?: () => void;
   disabled?: boolean;
   // The row's request is running: dims it, shows a spinner and ignores taps
   busy?: boolean;
 };
 
-// One row of a SettingsSection: icon, label, optional value, then a chevron
+// One row of a SettingsSection: icon, label, optional value, then a chevron if it opens something
 export function SettingsRow({
   icon,
   label,
@@ -63,14 +64,8 @@ export function SettingsRow({
 }: SettingsRowProps) {
   const destructive = tone === 'destructive';
   const inactive = disabled || busy;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={value ? `${label}: ${value}` : label}
-      accessibilityState={{ disabled: inactive, busy }}
-      disabled={inactive}
-      onPress={onPress}
-      style={({ pressed }) => [styles.row, inactive ? styles.disabled : pressed && styles.pressed]}>
+  const content = (
+    <>
       {/* Same as the other list rows; red600 is feedback/error */}
       <Icon name={icon} size={IconSizes.row} color={destructive ? 'red600' : 'neutral700'} />
       <AppText variant="body" color={destructive ? 'error' : 'text'} numberOfLines={1} style={styles.label}>
@@ -83,9 +78,34 @@ export function SettingsRow({
       ) : null}
       {busy ? (
         <ActivityIndicator size="small" color={Theme.colors.iconInactive} />
-      ) : chevron ? (
+      ) : chevron && onPress ? (
         <Icon name="chevron-right" size={IconSizes.accessory} color="neutral500" />
       ) : null}
+    </>
+  );
+
+  if (!onPress) {
+    return (
+      <View
+        accessible
+        accessibilityLabel={value ? `${label}: ${value}` : label}
+        accessibilityState={{ disabled: inactive, busy }}
+        // Dims with the rows around it while something runs
+        style={[styles.row, inactive && styles.disabled]}>
+        {content}
+      </View>
+    );
+  }
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={value ? `${label}: ${value}` : label}
+      accessibilityState={{ disabled: inactive, busy }}
+      disabled={inactive}
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, inactive ? styles.disabled : pressed && styles.pressed]}>
+      {content}
     </Pressable>
   );
 }
