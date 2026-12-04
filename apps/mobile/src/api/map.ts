@@ -13,8 +13,11 @@ import type {
   MapPinsResponse,
 } from 'shared-types';
 
+import { mockLocations } from '@/lib/places/mock-locations';
+import { mockIsPlaceSavedAnywhere } from '@/api/bucket';
+import { mockFindPlace } from '@/api/places';
 import { ApiError, apiGet } from '@/api/client';
-import { mockDelay, mockError, withMock } from '@/api/mock';
+import { mockDelay, withMock } from '@/api/mock';
 import { maya, priya } from '@/api/mock-backend';
 
 // The map (MAP-2 #46, docs/architecture/map.md) and the place sheet (MAP-3 #47)
@@ -57,9 +60,9 @@ export const getLocationDetail = withMock({
   mock: async (id: string, filters: MapFilters) => {
     await mockDelay();
     const place = MOCK_PLACES.find((p) => p.location.id === id);
-    if (!place) mockError(404, 'Location not found', locationPath(id));
+    if (!place) return { ...mockFindPlace(id, locationPath(id)), postCount: 0, savedByMe: mockIsPlaceSavedAnywhere(id) };
     const stats = place.stats[mockAudience(filters)];
-    return { ...place.location, rating: stats.rating, postCount: stats.postCount };
+    return { ...place.location, rating: stats.rating, postCount: stats.postCount, savedByMe: place.location.provider === 'mapbox' && mockIsPlaceSavedAnywhere(place.location.id) };
   },
 });
 
@@ -79,7 +82,7 @@ export const lookupMapboxPlace = withMock({
     const place = MOCK_PLACES.find((p) => p.location.providerPlaceId === mapboxId);
     if (!place) return null;
     const stats = place.stats[mockAudience(filters)];
-    return { ...place.location, rating: stats.rating, postCount: stats.postCount };
+    return { ...place.location, rating: stats.rating, postCount: stats.postCount, savedByMe: place.location.provider === 'mapbox' && mockIsPlaceSavedAnywhere(place.location.id) };
   },
 });
 
@@ -132,6 +135,7 @@ function mockPlace(
   provider: 'mapbox' | 'custom' = 'mapbox',
 ): MockPlace {
   const everyone = stats.everyone ?? NONE;
+  const fixture = provider === 'mapbox' ? mockLocations.find(place => place.id === id) : undefined;
   return {
     location: {
       id,
@@ -145,6 +149,7 @@ function mockPlace(
       region: null,
       countryCode: 'PT',
       category,
+      ...fixture,
       rating: everyone.rating,
     },
     stats: { me: stats.me ?? NONE, friends: stats.friends ?? NONE, everyone },
@@ -224,7 +229,7 @@ function mockPins(bounds: MapBounds, filters: MapFilters): MapPinsResponse {
   };
   const toPin = (p: MockPlace): MapPin => ({
     kind: 'place',
-    location: p.location,
+    location: { ...p.location, savedByMe: p.location.provider === 'mapbox' && mockIsPlaceSavedAnywhere(p.location.id) },
     postCount: p.stats[audience].postCount,
     rating: p.stats[audience].rating,
   });

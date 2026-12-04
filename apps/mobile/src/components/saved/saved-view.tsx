@@ -20,7 +20,7 @@ import { useOpenProfile } from '@/hooks/use-open-profile';
 import { engagementKeys, uniqueById, type SaveTarget } from '@/lib/engagement-cache';
 import { sharePost } from '@/lib/share-post';
 
-// Places are saved on the device from the Maps tab (#81), not through the API
+// Personal saved places use PLACE-1; Trips and Posts keep their existing lists.
 type SavedTab = SaveTarget | 'place';
 
 const SavedTabs: { key: SavedTab; label: string }[] = [

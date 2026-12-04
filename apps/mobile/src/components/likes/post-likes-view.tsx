@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { FlatList, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { FlatList, StyleSheet } from 'react-native';
 import type { PostLikerResponse } from 'shared-types';
 
 import { ApiError } from '@/api/client';
@@ -10,16 +9,16 @@ import { getMyProfile } from '@/api/profiles';
 import { queryKeys } from '@/api/query-keys';
 import { ListEmpty, ListFooter } from '@/components/content/list-states';
 import { UserRow } from '@/components/content/user-row';
-import { useOpenProfile } from '@/hooks/use-open-profile';
-import { AppText } from '@/components/ui/app-text';
 import { EmptyState } from '@/components/ui/empty-state';
-import { IconButton } from '@/components/ui/icon-button';
-import { Palette, Spacing } from '@/constants/theme';
+import { Screen } from '@/components/ui/screen';
+import { ScreenHeader } from '@/components/ui/screen-header';
+import { Spacing } from '@/constants/theme';
 import { useInfiniteList } from '@/hooks/use-infinite-list';
+import { useOpenProfile } from '@/hooks/use-open-profile';
 import { toggleFollow } from '@/lib/engagement';
 import { engagementKeys, uniqueById } from '@/lib/engagement-cache';
 
-/** Who liked a post, newest first, with a follow button on everyone but you. */
+/** Who liked a post, newest first, with a follow button on everyone but you (POST-06). */
 export function PostLikesView({ postId }: { postId: string }) {
   const me = useQuery({ queryKey: queryKeys.myProfile, queryFn: ({ signal }) => getMyProfile(signal) });
   const likers = useInfiniteList<PostLikerResponse>({
@@ -27,24 +26,24 @@ export function PostLikesView({ postId }: { postId: string }) {
     fetchPage: (cursor, signal) => listPostLikes(postId, cursor, signal),
   });
   const deleted = likers.error instanceof ApiError && likers.error.status === 404;
+  const back = () =>
+    router.canGoBack() ? router.back() : router.replace({ pathname: '/posts/[id]', params: { id: postId } });
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
-      <View style={styles.bar}>
-        <IconButton
-          icon="chevron-left"
-          accessibilityLabel="Back"
-          onPress={() => (router.canGoBack() ? router.back() : router.replace({ pathname: '/posts/[id]', params: { id: postId } }))}
+    <Screen
+      header={
+        <ScreenHeader
+          title="Likes"
+          left={{ icon: 'chevron-left', label: 'Back', onPress: back, color: 'neutral500' }}
         />
-        <AppText variant="heading" accessibilityRole="header">
-          Likes
-        </AppText>
-      </View>
+      }>
       {deleted ? (
         <EmptyState
+          variant="badge"
           icon="alert-circle-outline"
           title="Post no longer available"
           description="It may have been deleted."
+          action={{ title: 'Go back', variant: 'primary', onPress: back }}
           style={styles.centered}
         />
       ) : (
@@ -52,8 +51,7 @@ export function PostLikesView({ postId }: { postId: string }) {
           data={uniqueById(likers.items)}
           keyExtractor={(user) => user.id}
           renderItem={({ item }) => <LikerRow user={item} isMe={item.id === me.data?.id} />}
-          ItemSeparatorComponent={Separator}
-          ListEmptyComponent={<ListEmpty list={likers} icon="heart-outline" title="No likes yet" />}
+          ListEmptyComponent={<ListEmpty list={likers} badge icon="heart-outline" title="No likes yet" />}
           ListFooterComponent={<ListFooter list={likers} />}
           onEndReached={likers.loadMore}
           onEndReachedThreshold={0.5}
@@ -62,7 +60,7 @@ export function PostLikesView({ postId }: { postId: string }) {
           contentContainerStyle={styles.content}
         />
       )}
-    </SafeAreaView>
+    </Screen>
   );
 }
 
@@ -86,24 +84,7 @@ function LikerRow({ user, isMe }: { user: PostLikerResponse; isMe: boolean }) {
   );
 }
 
-function Separator() {
-  return <View style={styles.separator} />;
-}
-
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Palette.warmWhite },
-  bar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.one,
-    paddingHorizontal: Spacing.two,
-    paddingVertical: Spacing.one,
-  },
-  content: {
-    flexGrow: 1,
-    paddingHorizontal: Spacing.three,
-    paddingBottom: Spacing.four,
-  },
+  content: { flexGrow: 1, paddingTop: Spacing.two, paddingBottom: Spacing.four },
   centered: { alignSelf: 'center', marginTop: Spacing.five },
-  separator: { height: StyleSheet.hairlineWidth, backgroundColor: Palette.peach, marginVertical: Spacing.two },
 });

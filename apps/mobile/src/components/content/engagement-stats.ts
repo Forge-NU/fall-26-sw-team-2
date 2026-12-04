@@ -4,9 +4,13 @@ import type { Stat } from "./stat-row";
 
 /**
  * Like, comment and save buttons with their counts, for PostCard and post
- * detail. Without `onCommentsPress` the comment count isn't shown.
+ * detail. Without `onCommentsPress` the comment count isn't shown. With
+ * `onLikesPress` the like count opens who liked it and the heart still likes.
  */
-export function postStats(post: PostResponse, { onCommentsPress }: { onCommentsPress?: () => void } = {}): Stat[] {
+export function postStats(
+  post: PostResponse,
+  { onCommentsPress, onLikesPress }: { onCommentsPress?: () => void; onLikesPress?: () => void } = {},
+): Stat[] {
   return [
     {
       key: "likes",
@@ -15,6 +19,7 @@ export function postStats(post: PostResponse, { onCommentsPress }: { onCommentsP
       count: post.likeCount,
       selected: post.likedByMe,
       onPress: () => toggleLike(post),
+      ...(onLikesPress ? { onCountPress: onLikesPress, countLabel: "See who liked this" } : {}),
     },
     ...(onCommentsPress
       ? [

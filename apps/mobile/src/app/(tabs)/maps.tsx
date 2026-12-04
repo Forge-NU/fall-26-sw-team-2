@@ -17,14 +17,15 @@ import { useFirstFocus } from '@/hooks/use-first-focus';
  */
 export default function MapsTab() {
   const opened = useFirstFocus();
-  const { traveler, at } = useLocalSearchParams<{ traveler?: string; at?: string }>();
+  const { traveler, at, placeId } = useLocalSearchParams<{ traveler?: string; at?: string; placeId?: string }>();
+  const savedPlaceRequest = useMemo(() => placeId ? { id: placeId, at: at ?? '' } : null, [placeId, at]);
   const request = useMemo<TravelerRequest | null>(
     () => (traveler ? { userId: traveler, at: at ?? '' } : null),
     [traveler, at],
   );
   return (
     <SafeAreaView edges={{ bottom: true }} style={styles.screen}>
-      {opened ? <ExploreScreen travelerRequest={request} /> : null}
+      {opened ? <ExploreScreen travelerRequest={request} savedPlaceRequest={savedPlaceRequest} /> : null}
     </SafeAreaView>
   );
 }

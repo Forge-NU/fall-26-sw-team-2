@@ -1,3 +1,4 @@
+import { LocationSave } from '@/components/saved/place-save-provider';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { LocationCategory, MapPlacePin } from 'shared-types';
@@ -85,7 +86,7 @@ export function AroundCard({
                     {placeSubtitle(pin.location)}
                   </AppText>
                 </View>
-                {/* The Place save + comes with the Save a place sheet (#139 PLACE-2) */}
+                <LocationSave place={pin.location} />
               </Pressable>
             ))
           )}

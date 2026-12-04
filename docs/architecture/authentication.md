@@ -58,7 +58,7 @@ Requires a valid Clerk token. Looks up a profile by username, case-insensitively
 
 ### `DELETE /api/me`
 
-Requires a valid Clerk token. Removes the user's S3 objects (everything under `users/{userId}/`, plus any post or story keys stored elsewhere), deletes the Clerk user, then deletes the local user row (related database records cascade). If S3 deletion fails, the API keeps the Clerk account and database rows so the request can be retried.
+Requires a valid Clerk token. Deletes the local user row (related database records cascade) and the Clerk user in one transaction, which also records the user's S3 prefix (`users/{userId}/`) in `pending_media_deletions`. If the transaction or Clerk fails, it all rolls back and no photo is touched, so the request can be retried (#185). After it commits, the API deletes everything under the prefix, retrying a few times. If S3 still fails, the request succeeds anyway and the hourly cleanup job finishes the delete (see [Stories: Cleanup job](stories.md#cleanup-job)).
 
 All protected routes return 401 when the bearer token is missing or invalid.
 
@@ -74,7 +74,7 @@ All protected routes return 401 when the bearer token is missing or invalid.
 
 ## Clerk webhook
 
-The API accepts signed Clerk events at `POST /api/webhooks/clerk`. It verifies the Standard Webhooks signature against `CLERK_WEBHOOK_SIGNING_SECRET` using the raw request body. `user.created` and `user.updated` synchronize trusted email and avatar values; `user.deleted` removes the local row and cascaded data and attempts S3 cleanup. Unrelated Clerk events are acknowledged and ignored.
+The API accepts signed Clerk events at `POST /api/webhooks/clerk`. It verifies the Standard Webhooks signature against `CLERK_WEBHOOK_SIGNING_SECRET` using the raw request body. `user.created` and `user.updated` synchronize trusted email and avatar values; `user.deleted` removes the local row and cascaded data, then deletes the user's S3 objects the same way as `DELETE /api/me`. Unrelated Clerk events are acknowledged and ignored.
 
 For local development, start the API and a Cloudflare Quick Tunnel in separate terminals:
 

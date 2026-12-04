@@ -14,7 +14,7 @@ import type {
 } from 'shared-types';
 
 import { newSearchSessionToken, retrievePlace, type MapboxPlace } from '@/api/locations';
-import { lookupMapboxPlace, type MapFilters } from '@/api/map';
+import { getLocationDetail, lookupMapboxPlace, type MapFilters } from '@/api/map';
 import { getMyProfile, getProfile } from '@/api/profiles';
 import { queryKeys } from '@/api/query-keys';
 import { AroundCard, PersonFilterChip, TravelerEmptyCard } from '@/components/explore/map-cards';
@@ -71,9 +71,11 @@ export type TravelerRequest = { userId: string; at: string };
 /** The Maps tab on live data (MAP-3 #47, docs/architecture/map.md) */
 export default function ExploreScreen({
   travelerRequest = null,
+  savedPlaceRequest = null,
 }: {
   /** Memoized by the caller: a new object means a new tap */
   travelerRequest?: TravelerRequest | null;
+  savedPlaceRequest?: { id: string; at: string } | null;
 }) {
   const insets = useSafeAreaInsets();
   const { showToast } = useToast();
@@ -312,6 +314,25 @@ export default function ExploreScreen({
     },
     [filters, openPlace],
   );
+
+  useEffect(() => {
+    if (!savedPlaceRequest || !mapReady) return;
+    let cancelled = false;
+    void getLocationDetail(savedPlaceRequest.id, { audience: 'everyone', category: null })
+      .then(location => {
+        if (cancelled) return;
+        setTraveler(null);
+        setAudience('everyone');
+        setCategory(null);
+        setQuery('');
+        setSearchOpen(false);
+        setSearchFiltersOpen(false);
+        centeredOnUserRef.current = true;
+        openPlace({ kind: 'yuji', location });
+      })
+      .catch(() => { if (!cancelled) showToast({ message: "Couldn't open that place. Try again.", variant: 'error' }); });
+    return () => { cancelled = true; };
+  }, [savedPlaceRequest, mapReady, openPlace, showToast]);
 
   const onPinPress = useCallback(
     (id: string) => {

@@ -23,6 +23,8 @@ import { MOCK_PLACES, mockFindPlace, mockIsPlaceSaved } from '@/api/places';
 export const MAX_BUCKET_PLACES = 200;
 export const MAX_BUCKET_NOTE_LENGTH = 280;
 
+export const BUCKET_LIVE = false; // Switch when #136 merges.
+
 const bucketPath = (tripId: string) => `/api/trips/${encodeURIComponent(tripId)}/bucket`;
 const itemPath = (id: string) => `/api/bucket-items/${encodeURIComponent(id)}`;
 
@@ -31,7 +33,7 @@ export const listBucket = withMock<
   [tripId: string, cursor: string | null, signal?: AbortSignal],
   PaginatedResponse<BucketItemResponse>
 >({
-  live: false, // true once #136 BUCKET-1 merges
+  live: BUCKET_LIVE, // #136 BUCKET-1
   real: (tripId, cursor, signal) => apiGet(bucketPath(tripId), { cursor, limit: 20 }, { signal }),
   mock: async (tripId, cursor) => {
     await mockDelay();
@@ -41,7 +43,7 @@ export const listBucket = withMock<
 
 /** 409 if the place is already there or the bucket is full, 400 for a custom location. */
 export const addToBucket = withMock<[tripId: string, body: CreateBucketItemRequest], BucketItemResponse>({
-  live: false, // true once #136 BUCKET-1 merges
+  live: BUCKET_LIVE, // #136 BUCKET-1
   real: (tripId, body) => apiRequest('POST', bucketPath(tripId), body),
   mock: async (tripId, { locationId, note }) => {
     await mockDelay();
@@ -64,7 +66,7 @@ export const addToBucket = withMock<[tripId: string, body: CreateBucketItemReque
 
 /** Only on places you added. null clears the note. */
 export const updateBucketItem = withMock<[id: string, body: UpdateBucketItemRequest], BucketItemResponse>({
-  live: false, // true once #136 BUCKET-1 merges
+  live: BUCKET_LIVE, // #136 BUCKET-1
   real: (id, body) => apiRequest('PATCH', itemPath(id), body),
   mock: async (id, { note }) => {
     await mockDelay();
@@ -77,7 +79,7 @@ export const updateBucketItem = withMock<[id: string, body: UpdateBucketItemRequ
 
 /** Places you added, or any place if you own the trip. */
 export const removeBucketItem = withMock<[id: string], void>({
-  live: false, // true once #136 BUCKET-1 merges
+  live: BUCKET_LIVE, // #136 BUCKET-1
   real: async (id) => {
     await apiRequest('DELETE', itemPath(id));
   },
@@ -92,7 +94,7 @@ export const removeBucketItem = withMock<[id: string], void>({
 
 /** Whether you saved a place, and which of your Planning trips' buckets it's in, for the save sheet. */
 export const getPlaceSavedIn = withMock<[locationId: string, signal?: AbortSignal], PlaceSavedInResponse>({
-  live: false, // true once #136 BUCKET-1 merges
+  live: BUCKET_LIVE, // #136 BUCKET-1
   real: (locationId, signal) =>
     apiGet(`/api/locations/${encodeURIComponent(locationId)}/saved-in`, undefined, { signal }),
   mock: async (locationId) => {
@@ -146,6 +148,7 @@ function seedBuckets() {
 
 function bucketOf(tripId: string, path: string): BucketItemResponse[] {
   seedBuckets();
+  if (!buckets.has(tripId) && mockOwnTrips().some(trip => trip.id === tripId)) buckets.set(tripId, []);
   return buckets.get(tripId) ?? mockError(404, 'Trip not found', path);
 }
 
@@ -168,4 +171,12 @@ function checkNote(note: string | null, path: string): string | null {
 
 function copy(item: BucketItemResponse): BucketItemResponse {
   return { ...item };
+}
+
+/** Mirrors the API's per-viewer flag for all map mock responses. */
+export function mockIsPlaceSavedAnywhere(locationId: string): boolean {
+  seedBuckets();
+  return mockIsPlaceSaved(locationId) || mockOwnTrips().some(trip =>
+    (buckets.get(trip.id) ?? []).some(item => item.location.id === locationId),
+  );
 }

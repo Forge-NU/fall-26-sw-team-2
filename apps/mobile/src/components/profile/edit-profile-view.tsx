@@ -207,7 +207,7 @@ function EditProfileForm({ profile }: { profile: UserResponse }) {
       header={
         <EditHeader
           onCancel={leave}
-          cancelDisabled={save.isPending}
+          cancelDisabled={busy}
           save={{ onPress: submit, disabled: !dirty || preparing, loading: save.isPending }}
         />
       }>

@@ -1,3 +1,4 @@
+import { ActionRow } from '@/components/ui/action-row';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -184,6 +185,8 @@ export function PrimitivesPreview() {
       <AppText variant="title">App icon</AppText>
       <YujiAppIcon />
 
+      <AppText variant="title">Sheet action</AppText>
+      <ActionRow title="New trip" icon="plus" onPress={() => showToast({ message: 'New trip action' })} />
       <AppText variant="title">Place save</AppText>
       <View style={styles.row}>
         <AppText variant="headline">Time Out Market</AppText>

@@ -176,9 +176,12 @@ const mockPosts: PostResponse[] = [
 const mockSaved = new Set([...mockTrips.map((trip) => `trip:${trip.id}`), ...mockPosts.map((post) => `post:${post.id}`)]);
 const mockLiked = new Set<string>();
 
-/** Keeps a mock post's commentCount in step with the comment mocks. */
+/**
+ * Keeps a mock post's commentCount in step with the comment mocks, for Saved's
+ * posts and the posts on the mock trips, so a refetch of the post keeps the count.
+ */
 export function mockAdjustCommentCount(postId: string, delta: number) {
-  const post = mockPosts.find((p) => p.id === postId);
+  const post = mockPosts.find((p) => p.id === postId) ?? mockFindTripPost(postId);
   if (post) post.commentCount = Math.max(0, post.commentCount + delta);
 }
 

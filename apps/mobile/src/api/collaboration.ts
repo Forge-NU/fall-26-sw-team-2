@@ -243,5 +243,8 @@ export function mockOthersSharedTrip(): { tripId: string; inviteId: string } {
 
 function tripOf(tripId: string, path: string): MockSharedTrip {
   seedTrips();
+  // New trip can be opened from the Save sheet after the mocks were seeded.
+  const own = !trips.has(tripId) && mockOwnTrips().find(trip => trip.id === tripId);
+  if (own) trips.set(tripId, { ownerId: me.id, members: [{ ...me, role: 'owner', joinedAt: own.createdAt }], invites: [] });
   return trips.get(tripId) ?? mockError(404, 'Trip not found', path);
 }

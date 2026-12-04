@@ -16,7 +16,7 @@ Import components from `@/components/content/<file-name>`.
 | `PostCard` | `post`, optional `stats`, `onPress`, `onUserPress`, `onShare` and `onLikesPress`. Redesigned in REB-10 #167 (Figma "Post card"): no border; the author with the place and their rating on one line; square photos; likes and comments on the left, the page dots (`PhotoDots`) in the middle, save and share on the right; then the caption and the date. A tap on the photo or caption calls `onPress`. Share with `sharePost` (`lib/share-post.ts`), the post's version of `shareTrip`. |
 | `MediaCarousel` | `items`: image media. Supports swiping, arrows, page count and empty/failed-image fallbacks. Single photos hide paging controls. `variant="card"` is PostCard's: square, large radius, no badge or arrows, with `onIndexChange` for dots drawn outside it. |
 | `UserRow` | `user`, optional `subtitle`, `verified`, `onPress` and `action`: a small button on the right with `title`, `onPress`, `loading` and `disabled`. Its `variant` is `tinted` (the default, for Follow or Invite) or `secondary` (for Following or Remove). |
-| `StatRow` | `items`: counts with labels, optional icons, selection state and callbacks. |
+| `StatRow` | `items`: counts with labels, optional icons, selection state and callbacks. `onCountPress` (with `countLabel`) makes the count its own button next to the icon, e.g. a like count that opens who liked it while the heart still likes. A count of 0 isn't a target. |
 
 ```tsx
 import { TripCard } from '@/components/content/trip-card';

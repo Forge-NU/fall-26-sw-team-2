@@ -34,6 +34,7 @@ const Icons = {
   edit: { glyph: 'create-outline' },
   ellipsis: { glyph: 'ellipsis-horizontal' },
   eye: { glyph: 'eye-outline' },
+  'file-text': { glyph: 'document-text-outline' },
   heart: { glyph: 'heart-outline' },
   globe: { glyph: 'earth-outline' },
   'heart-filled': { glyph: 'heart' },
@@ -41,6 +42,7 @@ const Icons = {
   image: { glyph: 'image-outline' },
   'log-out': { glyph: 'log-out-outline' },
   images: { glyph: 'images-outline' },
+  info: { glyph: 'information-circle-outline' },
   // A post with more than one photo, on its grid tile
   'multiple-photos': { glyph: 'images' },
   lock: { glyph: 'lock-closed-outline' },
@@ -59,6 +61,7 @@ const Icons = {
   send: { glyph: 'paper-plane-outline' },
   settings: { glyph: 'settings-outline' },
   'share-2': { glyph: 'share-social-outline' },
+  'shield-check': { glyph: 'shield-checkmark-outline' },
   sparkle: { glyph: 'sparkles-outline' },
   star: { glyph: 'star' },
   'star-half': { glyph: 'star-half' },

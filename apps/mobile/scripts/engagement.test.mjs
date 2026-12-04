@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createToggleSync } from '../src/lib/toggle-sync.ts';
-import { containsTarget, removeEverywhere, updateEverywhere, uniqueById, withLike, withLikerFollowing, withSave } from '../src/lib/engagement-cache.ts';
+import { containsTarget, removeEverywhere, removeTripEverywhere, updateEverywhere, uniqueById, withLike, withLikerFollowing, withSave } from '../src/lib/engagement-cache.ts';
 
 // A fake server: each send waits until the test resolves it
 function harness() {
@@ -141,4 +141,35 @@ test('removeEverywhere drops a deleted post from every list and page', () => {
   const other = [b];
   assert.equal(removeEverywhere(other, 'post', 'p1'), other);
   assert.equal(removeEverywhere(undefined, 'post', 'p1'), undefined);
+});
+
+// #189: a deleted trip leaves every list, with its feed card and its posts
+test('removeTripEverywhere drops the trip, its feed card and its posts', () => {
+  const trip = { id: 't1', postCount: 2, title: 'Lisbon' };
+  const other = { id: 't2', postCount: 1, title: 'Porto' };
+  const post = { id: 'p1', tripId: 't1', likeCount: 0 };
+  const otherPost = { id: 'p2', tripId: 't2', likeCount: 3 };
+  const data = {
+    pages: [
+      {
+        items: [{ trip, likeCount: 4, wheelPosts: [] }, { trip: other, likeCount: 0, wheelPosts: [] }],
+        nextCursor: null,
+      },
+    ],
+    savedTrips: [trip, other],
+    savedPosts: [post, otherPost],
+  };
+
+  const next = removeTripEverywhere(data, 't1');
+
+  assert.deepEqual(next.pages[0].items.map((item) => item.trip.id), ['t2']);
+  assert.deepEqual(next.savedTrips, [other]);
+  assert.deepEqual(next.savedPosts, [otherPost]);
+});
+
+test('removeTripEverywhere leaves unrelated data as it is', () => {
+  const data = { items: [{ id: 't2', postCount: 1 }], post: { id: 'p1', tripId: 't1', likeCount: 0 } };
+  // A post on its own (post detail) isn't in a list, so it stays
+  assert.equal(removeTripEverywhere(data, 't1'), data);
+  assert.equal(removeTripEverywhere(undefined, 't1'), undefined);
 });

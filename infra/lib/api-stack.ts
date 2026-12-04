@@ -221,6 +221,14 @@ export class ApiStack extends Stack {
         resources: [mediaBucket.arnForObjects('users/*')],
       }),
     );
+    // Finishing a deleted account's photos lists its users/{id}/ prefix (#185)
+    cleanupTask.addToTaskRolePolicy(
+      new iam.PolicyStatement({
+        actions: ['s3:ListBucket'],
+        resources: [mediaBucket.bucketArn],
+        conditions: { StringLike: { 's3:prefix': ['users/*'] } },
+      }),
+    );
 
     new scheduler.Schedule(this, 'StoriesCleanupSchedule', {
       description: 'Deletes expired stories every hour',
