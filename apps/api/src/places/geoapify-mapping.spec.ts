@@ -1,4 +1,5 @@
 import {
+  areaOf,
   categoryFromGeoapify,
   featureType,
   parseOsmId,
@@ -83,6 +84,7 @@ describe('toProviderPlace', () => {
       city: 'Copenhagen',
       region: 'Capital Region of Denmark',
       countryCode: 'DK',
+      area: 'Vesterbrogade',
       category: 'activities',
     });
   });
@@ -91,6 +93,53 @@ describe('toProviderPlace', () => {
     expect(
       toProviderPlace({ properties: { place_id: 'ab', lat: 1, lon: 2 } }),
     ).toBeNull();
+  });
+});
+
+describe('areaOf', () => {
+  const props = (extra: Partial<GeoapifyFeature['properties']>) => ({
+    place_id: 'ab',
+    lat: 1,
+    lon: 2,
+    city: 'Lisbon',
+    ...extra,
+  });
+
+  it('prefers the most local named area', () => {
+    expect(
+      areaOf(
+        props({ suburb: 'Belém', district: 'Lisbon West' }),
+        'Pastéis de Belém',
+      ),
+    ).toBe('Belém');
+    expect(areaOf(props({ district: ' Alfama ' }), 'Castelo')).toBe('Alfama');
+  });
+
+  it('falls back to the street part of the address', () => {
+    expect(
+      areaOf(
+        props({
+          address_line1: 'Pastéis de Belém',
+          address_line2: 'R. de Belém 84-92, 1300-085 Lisboa, Portugal',
+        }),
+        'Pastéis de Belém',
+      ),
+    ).toBe('R. de Belém 84-92');
+  });
+
+  it('skips anything that only repeats the name or the city', () => {
+    expect(areaOf(props({ suburb: 'lisbon' }), 'Somewhere')).toBeNull();
+    expect(
+      areaOf(
+        props({
+          suburb: 'Belém',
+          address_line1: 'Belém',
+          address_line2: 'Lisbon, Portugal',
+        }),
+        'Belém',
+      ),
+    ).toBeNull();
+    expect(areaOf(props({}), 'Somewhere')).toBeNull();
   });
 });
 

@@ -42,6 +42,7 @@ describe('LocationsService', () => {
     city: 'Lisbon',
     region: 'Lisbon',
     countryCode: 'PT',
+    area: 'Belém',
     category: 'food',
   };
 
@@ -56,6 +57,7 @@ describe('LocationsService', () => {
     city: 'Lisbon',
     region: 'Lisbon',
     countryCode: 'PT',
+    area: 'Belém',
     category: 'food' as const,
     ratingCount: 3,
     ratingSum: 13,
@@ -74,6 +76,7 @@ describe('LocationsService', () => {
     city: 'Lisbon',
     region: 'Lisbon',
     countryCode: 'PT',
+    area: 'Belém',
     category: 'food',
     rating: { average: 4.3, count: 3 },
   };
@@ -118,6 +121,7 @@ describe('LocationsService', () => {
           city: 'Lisbon',
           region: 'Lisbon',
           countryCode: 'PT',
+          area: 'Belém',
           category: 'food',
         },
         update: {},
@@ -244,6 +248,7 @@ describe('LocationsService', () => {
       city: null,
       region: null,
       countryCode: null,
+      area: null,
       category: null,
       ratingCount: 0,
       ratingSum: 0,
@@ -287,6 +292,7 @@ describe('LocationsService', () => {
           city: null,
           region: null,
           countryCode: null,
+          area: null,
           category: null,
           rating: null,
           savedByMe: false,

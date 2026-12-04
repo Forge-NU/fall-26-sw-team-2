@@ -9,7 +9,7 @@ function place(
 ): LocationResponse {
   return {
     id, provider: 'geoapify', providerPlaceId, name, city, latitude, longitude,
-    address: null, region: null, countryCode: 'PT', category, rating,
+    address: null, region: null, countryCode: 'PT', area: null, category, rating,
   };
 }
 

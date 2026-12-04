@@ -37,6 +37,10 @@ export type GeoapifyFeature = {
     address_line1?: string;
     address_line2?: string;
     categories?: string[];
+    suburb?: string;
+    quarter?: string;
+    neighbourhood?: string;
+    district?: string;
     city?: string;
     state?: string;
     country_code?: string;
@@ -172,6 +176,29 @@ function addressOf(
   return p.formatted ?? null;
 }
 
+/**
+ * The neighbourhood or street a place is in, without the city, for bucket and
+ * saved place rows (#136 BUCKET-1): the most local named area Geoapify gives
+ * (suburb, quarter, neighbourhood, district), else the street part of the
+ * address ("R. de Belém 84-92" from "R. de Belém 84-92, 1300-085 Lisboa,
+ * Portugal"). Null when it would only repeat the name or the city.
+ */
+export function areaOf(
+  p: GeoapifyFeature['properties'],
+  name: string,
+): string | null {
+  const repeats = (value: string) =>
+    [name, p.city].some((v) => v?.trim().toLowerCase() === value.toLowerCase());
+  const named = [p.suburb, p.quarter, p.neighbourhood, p.district]
+    .map((v) => v?.trim())
+    .find((v): v is string => !!v && !repeats(v));
+  if (named) return named;
+  const street = addressOf(p, p.address_line1 ?? name)
+    ?.split(',')[0]
+    ?.trim();
+  return street && !repeats(street) ? street : null;
+}
+
 const countryCodeOf = (code: string | undefined) =>
   code && /^[a-z]{2}$/i.test(code) ? code.toUpperCase() : null;
 
@@ -192,6 +219,7 @@ export function toProviderPlace(
     city: p.city ?? null,
     region: p.state ?? null,
     countryCode: countryCodeOf(p.country_code),
+    area: areaOf(p, name),
     category: categoryFromGeoapify(p.categories),
   };
 }

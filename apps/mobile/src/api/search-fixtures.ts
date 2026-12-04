@@ -12,7 +12,7 @@ export function createSearchFixtures(): SearchPreview {
     id: `search-place-${i}`, name: `${['Lisbon viewpoint', 'Lisbon café', 'Lisbon gardens'][i % 3]} ${i + 1}`,
     latitude: 38.707 + (i % 6) * 0.035, longitude: -9.136 + (i % 4) * 0.03,
     provider: 'geoapify' as const, providerPlaceId: `mock-osm-${i}`, address: null,
-    city: 'Lisbon', region: 'Lisbon', countryCode: 'PT', postCount: 1,
+    city: 'Lisbon', region: 'Lisbon', countryCode: 'PT', area: null, postCount: 1,
     category: (['sightseeing', 'food', 'activities'] as const)[i % 3],
     rating: i % 5 === 0 ? null : { average: [3, 3.5, 4, 4.5, 5][i % 5], count: 1 },
   }));
@@ -34,7 +34,7 @@ export function createSearchFixtures(): SearchPreview {
       id: places[i].id, provider: 'geoapify' as const, providerPlaceId: `mock-osm-${i}`,
       name: places[i].name, address: null, latitude: places[i].latitude, longitude: places[i].longitude,
       rating: places[i].rating, category: places[i].category,
-      city: 'Lisbon', region: 'Lisbon', countryCode: 'PT',
+      city: 'Lisbon', region: 'Lisbon', countryCode: 'PT', area: null,
     },
     rating: null, customLocationName: null, media: [],
     likeCount: 0, saveCount: 0, commentCount: 0, likedByMe: false, savedByMe: false, canInteract: true,

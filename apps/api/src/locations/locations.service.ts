@@ -83,6 +83,7 @@ export class LocationsService {
           city: place.city,
           region: place.region,
           countryCode: place.countryCode,
+          area: place.area,
           category: req.category ?? place.category,
         },
         update: {},
@@ -163,6 +164,7 @@ export function toLocation(
     city: row.city,
     region: row.region,
     countryCode: row.countryCode,
+    area: row.area,
     category: row.category,
     rating: toLocationRating(row),
     ...(row.saves && row.bucketItems
