@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { AppText } from "@/components/ui/app-text";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -34,10 +34,12 @@ type ListEmptyProps = {
   badge?: boolean;
   /** Finishes the error's "Couldn't load …", e.g. "your saved posts" */
   errorWhat?: string;
+  /** Goes on the empty and error states (not the skeletons), e.g. to trim the badge's padding in a sheet */
+  style?: StyleProp<ViewStyle>;
 };
 
 /** What a list shows with no rows: skeletons, the first-load error, or empty. */
-export function ListEmpty({ list, title, description, icon, cards, badge, errorWhat }: ListEmptyProps) {
+export function ListEmpty({ list, title, description, icon, cards, badge, errorWhat, style }: ListEmptyProps) {
   const variant = badge ? "badge" : "plain";
   if (list?.isPending) {
     return (
@@ -61,7 +63,7 @@ export function ListEmpty({ list, title, description, icon, cards, badge, errorW
         what={errorWhat}
         variant={variant}
         onRetry={() => void list.refetch()}
-        style={badge ? styles.badge : styles.centered}
+        style={[badge ? styles.badge : styles.centered, style]}
       />
     );
   }
@@ -71,7 +73,7 @@ export function ListEmpty({ list, title, description, icon, cards, badge, errorW
       title={title}
       description={description}
       variant={variant}
-      style={badge ? styles.badge : styles.centered}
+      style={[badge ? styles.badge : styles.centered, style]}
     />
   );
 }

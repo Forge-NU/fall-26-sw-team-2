@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { useRef, useState, type ReactElement, type RefObject } from 'react';
-import { Alert, FlatList, Platform, StyleSheet, View, type TextInputInstance } from 'react-native';
+import { router } from 'expo-router';
+import { useRef, useState, type ReactElement } from 'react';
+import { FlatList, StyleSheet, View, type TextInputInstance } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { CommentResponse } from 'shared-types';
 
 import { ApiError } from '@/api/client';
@@ -12,7 +14,9 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Spacing } from '@/constants/theme';
 import { useCreateComment, useDeleteComment } from '@/hooks/use-comments';
 import { useInfiniteList } from '@/hooks/use-infinite-list';
-import { commentKeys, replyPrefill } from '@/lib/comment-cache';
+import { useKeyboardInset } from '@/hooks/use-keyboard-inset';
+import { commentDeleteMessage, commentKeys, replyPrefill } from '@/lib/comment-cache';
+import { confirmAction } from '@/lib/confirm';
 import { uniqueById } from '@/lib/engagement-cache';
 import { CommentComposer } from './comment-composer';
 import { CommentThread } from './comment-row';
@@ -20,22 +24,17 @@ import { CommentThread } from './comment-row';
 /**
  * A post's comments, oldest first, Instagram-style: replies sit one level
  * under each comment behind "View replies", and the composer stays at the bottom.
- * Post detail (#43) puts the post above them as `header`, and wraps this in a
- * KeyboardAvoidingView so the composer clears the keyboard.
+ * It fills its container down to the bottom of the screen, and keeps the
+ * composer above the keyboard, or above the home indicator when it's down.
+ * Post detail opens it in the comments sheet (`app/posts/[id]/comments.tsx`).
  */
 export function CommentsView({
   postId,
   header,
-  inputRef,
-  onRefresh,
 }: {
   postId: string;
-  /** Scrolls with the comments, above them */
+  /** Stays put above the comments, e.g. the sheet's title */
   header?: ReactElement;
-  /** The composer's input, so the screen can focus it */
-  inputRef?: RefObject<TextInputInstance | null>;
-  /** Runs with pull to refresh, e.g. to reload the header's post */
-  onRefresh?: () => void;
 }) {
   const me = useQuery({ queryKey: queryKeys.myProfile, queryFn: ({ signal }) => getMyProfile(signal) });
   const myId = me.data?.id;
@@ -43,16 +42,19 @@ export function CommentsView({
     queryKey: commentKeys.list(postId),
     fetchPage: (cursor, signal) => listComments(postId, cursor, signal),
   });
+  const keyboardInset = useKeyboardInset();
+  const insets = useSafeAreaInsets();
   const create = useCreateComment(postId);
   const remove = useDeleteComment(postId);
 
-  const ownInput = useRef<TextInputInstance>(null);
-  const input = inputRef ?? ownInput;
+  const input = useRef<TextInputInstance>(null);
   const [text, setText] = useState('');
   const [replyingTo, setReplyingTo] = useState<CommentResponse | null>(null);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
 
   const deleted = comments.error instanceof ApiError && comments.error.status === 404;
+  const items = uniqueById(comments.items);
+  const empty = items.length === 0;
 
   const toggleReplies = (id: string, open = !expanded.has(id)) =>
     setExpanded((current) => {
@@ -86,64 +88,74 @@ export function CommentsView({
     );
 
   const confirmDelete = (comment: CommentResponse) => {
-    const message = comment.parentCommentId || !comment.replyCount ? undefined : 'Its replies will be deleted too.';
-    if (Platform.OS === 'web') {
-      // Alert has no buttons on web
-      if (globalThis.confirm(['Delete this comment?', message].filter(Boolean).join('\n'))) remove.mutate(comment);
-      return;
-    }
-    Alert.alert('Delete this comment?', message, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => remove.mutate(comment) },
-    ]);
+    confirmAction({
+      title: 'Delete this comment?',
+      message: commentDeleteMessage(comment),
+      confirmLabel: 'Delete',
+      destructive: true,
+      onConfirm: () => remove.mutate(comment),
+    });
   };
 
   if (deleted) {
     return (
-      <EmptyState
-        icon="alert-circle-outline"
-        title="Post no longer available"
-        description="It may have been deleted."
-        style={styles.centered}
-      />
+      <View style={[styles.body, { paddingBottom: insets.bottom }]}>
+        {header}
+        <EmptyState
+          icon="alert-circle-outline"
+          title="Post no longer available"
+          description="It may have been deleted."
+          action={{ title: 'Close', variant: 'primary', onPress: () => router.back() }}
+          style={styles.centered}
+        />
+      </View>
     );
   }
 
   return (
-    <View style={styles.body}>
-      <FlatList
-        data={uniqueById(comments.items)}
-        keyExtractor={(comment) => comment.id}
-        renderItem={({ item }) => (
-          <CommentThread
-            comment={item}
-            expanded={expanded.has(item.id)}
-            onToggleReplies={() => toggleReplies(item.id)}
-            myId={myId}
-            onReply={reply}
-            onDelete={confirmDelete}
-          />
-        )}
-        ListHeaderComponent={header}
-        ListEmptyComponent={
-          <ListEmpty
-            list={comments}
-            icon="chatbubble-outline"
-            title="No comments yet"
-            description="Ask about a place or say what you liked."
-          />
-        }
-        ListFooterComponent={<ListFooter list={comments} />}
-        onEndReached={comments.loadMore}
-        onEndReachedThreshold={0.5}
-        refreshing={comments.isRefetching && !comments.isFetchingNextPage}
-        onRefresh={() => {
-          void comments.refetch();
-          onRefresh?.();
-        }}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.content}
-      />
+    <View style={[styles.body, { paddingBottom: Math.max(keyboardInset, insets.bottom) }]}>
+      {header}
+      {/* A real view around the list keeps react-native-screens from finding it. A form sheet
+          resizes the scroll view it finds to the whole sheet, natively, which drew the empty
+          state over the title, off center */}
+      <View collapsable={false} style={styles.list}>
+        <FlatList
+          data={items}
+          keyExtractor={(comment) => comment.id}
+          renderItem={({ item }) => (
+            <CommentThread
+              comment={item}
+              expanded={expanded.has(item.id)}
+              onToggleReplies={() => toggleReplies(item.id)}
+              myId={myId}
+              onReply={reply}
+              onDelete={confirmDelete}
+            />
+          )}
+          ListEmptyComponent={
+            // The empty and error states sit in the middle of the sheet; the skeletons stay at the top
+            <View style={!comments.isPending && styles.emptyCentered}>
+              <ListEmpty
+                list={comments}
+                badge
+                icon="chatbubble-outline"
+                title="No comments yet"
+                description="Ask about a place or say what you liked."
+                style={styles.emptyBadge}
+              />
+            </View>
+          }
+          // With no rows there's no next page to load, and the footer's empty cell
+          // plus the list's gap would push the centered empty state up
+          ListFooterComponent={empty ? undefined : <ListFooter list={comments} />}
+          onEndReached={comments.loadMore}
+          onEndReachedThreshold={0.5}
+          refreshing={comments.isRefetching && !comments.isFetchingNextPage}
+          onRefresh={() => void comments.refetch()}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[styles.content, empty && styles.contentEmpty]}
+        />
+      </View>
       <CommentComposer
         ref={input}
         text={text}
@@ -160,6 +172,16 @@ export function CommentsView({
 
 const styles = StyleSheet.create({
   body: { flex: 1 },
-  content: { flexGrow: 1, gap: Spacing.three, paddingBottom: Spacing.three },
+  list: { flex: 1 },
+  content: { flexGrow: 1, gap: Spacing.two, paddingHorizontal: Spacing.three, paddingBottom: Spacing.three },
+  // Nothing under the empty state, so it centers in the whole list
+  contentEmpty: { paddingBottom: 0 },
   centered: { alignSelf: 'center', marginTop: Spacing.five },
+  // Fills the list's grown content container, so the badge centers between the
+  // title and the composer. That only holds with no footer and no bottom padding (contentEmpty).
+  emptyCentered: { flex: 1, justifyContent: 'center' },
+  // The badge's own 32pt top and bottom padding would make it taller than the
+  // list at half height (about 205pt on a 6.1" iPhone), and a scroll view top-aligns
+  // content that overflows it. Centering already spaces it, so drop the padding.
+  emptyBadge: { paddingVertical: 0 },
 });

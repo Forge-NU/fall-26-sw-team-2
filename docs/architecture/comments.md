@@ -142,11 +142,12 @@ Errors: `403` if it isn't your comment (even on your own post), and `404 Comment
 Built in #52:
 
 - `api/comments.ts`: the endpoints above, with mocks for `EXPO_PUBLIC_API_MOCKS=all`.
-- `components/comments/comments-view.tsx`: the comment list and composer. It sits under the post on post detail (`app/posts/[id]/index.tsx`, POST-3 #43), which passes the post in as `header` and wraps it in a `KeyboardAvoidingView`. The comment button on `PostCard` (`postStats(post, { onCommentsPress })`) opens post detail; there's no standalone comments screen.
+- `components/comments/comments-view.tsx`: the comment list and composer. It fills its container, keeps `header` fixed above the list, and lifts the composer above the keyboard itself.
+- Comments open in a sheet over post detail: the route `app/posts/[id]/comments.tsx`, presented as an expo-router `formSheet` with detents `[0.5, 1]` (POST-03a to 03d). It opens at half height with the post still showing above it, drags up to full, and closes when dragged down. Post detail's comment bubble opens it. The comment button on `PostCard` (`postStats(post, { onCommentsPress })`) opens post detail.
 - Replies load behind "View replies (N)". Tapping Reply on a reply prefills `@username ` in the composer. The app takes the mention back off the body before sending, because the API stores it as `replyTo` and the app shows it in front of the text. Replying to a top-level comment, or to your own reply, has no prefill.
 - The composer's Post button is off when the body is empty or over 500 characters, counted by code point the way Postgres counts. A counter shows from 450.
-- Delete is only on your own comments. It asks first, and warns when replies will go too. The comment disappears straight away and comes back if the request fails. A 404 counts as already deleted.
-- New comments are added to the end of the list once the API returns them. The post's `commentCount` updates everywhere it's on screen.
+- Delete is only on your own comments. It asks first with `confirmAction`, and warns when replies will go too (`commentDeleteMessage`). The comment disappears straight away and comes back if the request fails. A 404 counts as already deleted.
+- New comments are added to the end of the list once the API returns them. The post's `commentCount` updates everywhere it's on screen, including the bubble on post detail under the sheet.
 - A 404 `Post not found` shows "Post no longer available".
 
 ## Seed data

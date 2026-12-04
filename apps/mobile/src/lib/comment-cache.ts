@@ -22,6 +22,11 @@ export function canSendComment(body: string): boolean {
   return length > 0 && length <= COMMENT_MAX_LENGTH;
 }
 
+/** The delete confirm's message: only a top-level comment with replies takes them with it (POST-04b) */
+export function commentDeleteMessage(comment: CommentResponse): string | undefined {
+  return comment.parentCommentId || !comment.replyCount ? undefined : 'Its replies will be deleted too.';
+}
+
 /** What the composer starts with when replying: an @mention only for a reply to someone else's reply. */
 export function replyPrefill(target: CommentResponse, myId: string | undefined): string {
   return target.parentCommentId && target.author.id !== myId ? `@${target.author.username} ` : '';
