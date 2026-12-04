@@ -18,8 +18,8 @@ import { todayLocalIso } from '../src/utils/local-date.ts';
 
 const place = (overrides = {}) => ({
   id: 'loc-1',
-  provider: 'mapbox',
-  providerPlaceId: 'mapbox.1',
+  provider: 'geoapify',
+  providerPlaceId: 'n1',
   name: 'Pena Palace',
   address: null,
   latitude: 38.787586,
@@ -31,15 +31,15 @@ const place = (overrides = {}) => ({
   ...overrides,
 });
 
-const mapbox = { kind: 'mapbox', location: place() };
+const searchPlace = { kind: 'place', location: place() };
 const pin = {
   kind: 'pin',
   location: place({ id: 'pin-1', provider: 'custom', providerPlaceId: 'gen', name: 'Secret beach', city: null, region: null, countryCode: null }),
 };
 const custom = { kind: 'custom', name: "Tia Rosa's kitchen" };
 
-test('a pin goes on a post or story by locationId, like a Mapbox place', () => {
-  assert.deepEqual(toLocationFields(mapbox), { locationId: 'loc-1' });
+test('a pin goes on a post or story by locationId, like a place from search', () => {
+  assert.deepEqual(toLocationFields(searchPlace), { locationId: 'loc-1' });
   assert.deepEqual(toLocationFields(pin), { locationId: 'pin-1' });
   assert.deepEqual(toLocationFields(custom), { customLocationName: "Tia Rosa's kitchen" });
 });
@@ -49,8 +49,8 @@ test('the picker field shows the pin name and says it is a dropped pin', () => {
   assert.equal(locationName(custom), "Tia Rosa's kitchen");
   assert.equal(locationSubtitle(pin), 'Dropped pin');
   assert.equal(locationSubtitle(custom), 'Custom location');
-  assert.equal(locationSubtitle(mapbox), 'Sintra, PT');
-  assert.equal(locationSubtitle({ kind: 'mapbox', location: place({ city: null, countryCode: null }) }), null);
+  assert.equal(locationSubtitle(searchPlace), 'Sintra, PT');
+  assert.equal(locationSubtitle({ kind: 'place', location: place({ city: null, countryCode: null }) }), null);
 });
 
 test('names over 100 code points are too long for a pin or a custom name', () => {
@@ -62,7 +62,7 @@ test('names over 100 code points are too long for a pin or a custom name', () =>
 
 test('only a pin that was cleaned up gets dropped again on retry', () => {
   assert.equal(isExpiredPinError(pin, 400, 'Location not found'), true);
-  assert.equal(isExpiredPinError(mapbox, 400, 'Location not found'), false);
+  assert.equal(isExpiredPinError(searchPlace, 400, 'Location not found'), false);
   assert.equal(isExpiredPinError(pin, 400, 'This pin is already on another post or story.'), false);
   assert.equal(isExpiredPinError(pin, 500, 'Location not found'), false);
 });
@@ -201,8 +201,14 @@ test('mock: a pin name follows the custom name rule', async () => {
 });
 
 test('mock: a destination geocodes to the mock place named in it', async () => {
-  assert.deepEqual(await mockGeocodePlace('Lisbon, Portugal'), { latitude: 38.722252, longitude: -9.139337 });
-  assert.equal(await mockGeocodePlace('Kyoto, Japan'), null);
+  assert.deepEqual(await mockGeocodePlace('Pastéis de Belém, Lisbon'), {
+    latitude: 38.697464,
+    longitude: -9.203213,
+    featureType: 'poi',
+    countryCode: 'PT',
+  });
+  assert.deepEqual(await mockGeocodePlace('Portugal'), { latitude: 39.5, longitude: -8, featureType: 'country', countryCode: 'PT' });
+  assert.equal(await mockGeocodePlace('Reykjavik, Iceland'), null);
 });
 
 test('findPostWithLocation finds the post an earlier try made with the pin, on any page', async () => {

@@ -20,6 +20,7 @@ export const DEFAULT_CORS_ORIGIN_PATTERN = '^https://yuji(--[a-z0-9-]+)?\\.expo\
 export const SECRET_NAMES = {
   database: 'yuji/staging/database',
   clerk: 'yuji/staging/clerk',
+  geoapify: 'yuji/staging/geoapify',
 } as const;
 
 // Keys of the Clerk secret, as the API reads them from the environment.
@@ -28,3 +29,6 @@ export const CLERK_SECRET_KEYS = [
   'CLERK_PUBLISHABLE_KEY',
   'CLERK_WEBHOOK_SIGNING_SECRET',
 ] as const;
+
+// Keys of the Geoapify secret (#217 LOC-4: place search runs on the API).
+export const GEOAPIFY_SECRET_KEYS = ['GEOAPIFY_API_KEY'] as const;

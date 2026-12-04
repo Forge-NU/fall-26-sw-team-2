@@ -2,15 +2,18 @@ import { useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import type { LocationResponse, PlaceSuggestion } from 'shared-types';
 
-import { newSearchSessionToken, resolveLocation, retrievePlace } from '@/api/locations';
+import { resolveLocation } from '@/api/locations';
 import { Icon } from '@/components/icon';
+import { PlaceAttribution } from '@/components/location/place-attribution';
 import { AppText } from '@/components/ui/app-text';
 import { SearchField } from '@/components/ui/search-field';
 import { useToast } from '@/components/ui/toast-provider';
 import { Spacing, Theme } from '@/constants/theme';
 import { IconSizes } from '@/constants/icon-tokens';
 import { MIN_PLACE_QUERY, usePlaceSearch } from '@/hooks/use-place-search';
-import { TRIP_PLACE_TYPES } from '@/lib/trip-form';
+
+// What New trip's place search shows: cities, regions and countries (#163)
+const AREA_SEARCH = { scope: 'area' } as const;
 
 export type PickedTripPlace = { location: LocationResponse; suggestion: PlaceSuggestion };
 
@@ -26,18 +29,16 @@ export type PlaceSearchListProps = {
 export function PlaceSearchList({ onPick, autoFocus = true }: PlaceSearchListProps) {
   const { showToast } = useToast();
   const [query, setQuery] = useState('');
-  // One Mapbox search session per list, ended by the retrieve on pick
-  const [sessionToken] = useState(newSearchSessionToken);
   const [resolvingId, setResolvingId] = useState<string | null>(null);
-  const { suggestions, searching, error } = usePlaceSearch(query, sessionToken, TRIP_PLACE_TYPES);
+  const { suggestions, searching, error } = usePlaceSearch(query, AREA_SEARCH);
   const typed = query.trim();
 
   const pick = async (suggestion: PlaceSuggestion) => {
     if (resolvingId) return;
-    setResolvingId(suggestion.mapboxId);
+    setResolvingId(suggestion.placeId);
     try {
-      const resolved = await resolveLocation(await retrievePlace(suggestion.mapboxId, sessionToken));
-      if (resolved.kind !== 'mapbox') throw new Error('Not a place');
+      const resolved = await resolveLocation({ kind: 'place', placeId: suggestion.placeId });
+      if (resolved.kind !== 'place') throw new Error('Not a place');
       onPick({ location: resolved.location, suggestion });
     } catch {
       showToast({ message: "Couldn't pick that place. Try again.", variant: 'error' });
@@ -65,7 +66,7 @@ export function PlaceSearchList({ onPick, autoFocus = true }: PlaceSearchListPro
       <FlatList
         data={suggestions}
         keyboardShouldPersistTaps="handled"
-        keyExtractor={(item) => item.mapboxId}
+        keyExtractor={(item) => item.placeId}
         ItemSeparatorComponent={Separator}
         ListFooterComponent={
           searching ? (
@@ -74,6 +75,8 @@ export function PlaceSearchList({ onPick, autoFocus = true }: PlaceSearchListPro
             <AppText variant="subhead" color="textSecondary" style={styles.status}>
               {status}
             </AppText>
+          ) : suggestions.length > 0 ? (
+            <PlaceAttribution />
           ) : undefined
         }
         renderItem={({ item }) => (
@@ -94,7 +97,7 @@ export function PlaceSearchList({ onPick, autoFocus = true }: PlaceSearchListPro
                 </AppText>
               ) : null}
             </View>
-            {resolvingId === item.mapboxId ? <ActivityIndicator color={Theme.colors.primary} /> : null}
+            {resolvingId === item.placeId ? <ActivityIndicator color={Theme.colors.primary} /> : null}
           </Pressable>
         )}
       />

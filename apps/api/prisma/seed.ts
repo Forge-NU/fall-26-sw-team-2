@@ -49,12 +49,13 @@ const follows = [
   { followerId: 'user_seed_alex', followingId: 'user_seed_priya' },
 ];
 
-// Real places with approximate coordinates. The provider place IDs are
-// placeholders until #37 (LOC-1) seeds real Mapbox IDs.
+// Real places with approximate coordinates. The provider place IDs are their
+// OpenStreetMap IDs as Geoapify returns them (LOC-4 #217), so resolving one
+// of these places from search reuses the seeded row.
 const locations = [
   {
     id: '00000000-0000-4000-a000-000000000001',
-    providerPlaceId: 'seed.belem-tower',
+    providerPlaceId: 'w24341353',
     category: 'sightseeing' as const,
     name: 'Belém Tower',
     address: 'Av. Brasília, 1400-038 Lisboa',
@@ -66,7 +67,7 @@ const locations = [
   },
   {
     id: '00000000-0000-4000-a000-000000000002',
-    providerPlaceId: 'seed.pasteis-de-belem',
+    providerPlaceId: 'n398922337',
     category: 'food' as const,
     name: 'Pastéis de Belém',
     address: 'R. de Belém 84-92, 1300-085 Lisboa',
@@ -78,7 +79,7 @@ const locations = [
   },
   {
     id: '00000000-0000-4000-a000-000000000003',
-    providerPlaceId: 'seed.miradouro-santa-luzia',
+    providerPlaceId: 'n1938597108',
     category: 'sightseeing' as const,
     name: 'Miradouro de Santa Luzia',
     address: 'Largo Santa Luzia, 1100-487 Lisboa',
@@ -90,7 +91,7 @@ const locations = [
   },
   {
     id: '00000000-0000-4000-a000-000000000004',
-    providerPlaceId: 'seed.lx-factory',
+    providerPlaceId: 'w221960606',
     category: 'activities' as const,
     name: 'LX Factory',
     address: 'R. Rodrigues de Faria 103, 1300-501 Lisboa',
@@ -102,7 +103,7 @@ const locations = [
   },
   {
     id: '00000000-0000-4000-a000-000000000005',
-    providerPlaceId: 'seed.pena-palace',
+    providerPlaceId: 'w612095421',
     category: 'sightseeing' as const,
     name: 'Pena Palace',
     address: 'Estrada da Pena, 2710-609 Sintra',
@@ -114,7 +115,7 @@ const locations = [
   },
   {
     id: '00000000-0000-4000-a000-000000000006',
-    providerPlaceId: 'seed.nyhavn',
+    providerPlaceId: 'r6476337',
     category: 'sightseeing' as const,
     name: 'Nyhavn',
     address: 'Nyhavn, 1051 København',
@@ -126,7 +127,7 @@ const locations = [
   },
   {
     id: '00000000-0000-4000-a000-000000000007',
-    providerPlaceId: 'seed.tivoli-gardens',
+    providerPlaceId: 'w314752241',
     category: 'activities' as const,
     name: 'Tivoli Gardens',
     address: 'Vesterbrogade 3, 1630 København',
@@ -138,7 +139,7 @@ const locations = [
   },
   {
     id: '00000000-0000-4000-a000-000000000008',
-    providerPlaceId: 'seed.torvehallerne',
+    providerPlaceId: 'w77037963',
     category: 'food' as const,
     name: 'Torvehallerne',
     address: 'Frederiksborggade 21, 1360 København',
@@ -153,7 +154,7 @@ const locations = [
   // shows a difference
   {
     id: '00000000-0000-4000-a000-000000000010',
-    providerPlaceId: 'seed.porto-ribeira',
+    providerPlaceId: 'n4846604323',
     category: 'sightseeing' as const,
     name: 'Cais da Ribeira',
     address: 'Cais da Ribeira, 4050-510 Porto',
@@ -165,7 +166,7 @@ const locations = [
   },
   {
     id: '00000000-0000-4000-a000-000000000011',
-    providerPlaceId: 'seed.porto-livraria-lello',
+    providerPlaceId: 'w229270821',
     category: 'sightseeing' as const,
     name: 'Livraria Lello',
     address: 'R. das Carmelitas 144, 4050-161 Porto',
@@ -177,7 +178,7 @@ const locations = [
   },
   {
     id: '00000000-0000-4000-a000-000000000012',
-    providerPlaceId: 'seed.porto-cafe-santiago',
+    providerPlaceId: 'n4606966389',
     category: 'food' as const,
     name: 'Café Santiago',
     address: 'R. de Passos Manuel 226, 4000-382 Porto',
@@ -189,7 +190,7 @@ const locations = [
   },
   {
     id: '00000000-0000-4000-a000-000000000013',
-    providerPlaceId: 'seed.porto-the-yeatman',
+    providerPlaceId: 'w456661946',
     category: 'hotels' as const,
     name: 'The Yeatman',
     address: 'R. do Choupelo, 4400-088 Vila Nova de Gaia',
@@ -201,7 +202,7 @@ const locations = [
   },
   {
     id: '00000000-0000-4000-a000-000000000014',
-    providerPlaceId: 'seed.tokyo-senso-ji',
+    providerPlaceId: 'w173154847',
     category: 'sightseeing' as const,
     name: 'Sensō-ji',
     address: '2 Chome-3-1 Asakusa, Taito City, Tokyo',
@@ -213,7 +214,7 @@ const locations = [
   },
   {
     id: '00000000-0000-4000-a000-000000000015',
-    providerPlaceId: 'seed.tokyo-tsukiji-outer-market',
+    providerPlaceId: 'w606978548',
     category: 'food' as const,
     name: 'Tsukiji Outer Market',
     address: '4 Chome-16-2 Tsukiji, Chuo City, Tokyo',
@@ -225,7 +226,7 @@ const locations = [
   },
   {
     id: '00000000-0000-4000-a000-000000000016',
-    providerPlaceId: 'seed.tokyo-teamlab-planets',
+    providerPlaceId: 'n6291685287',
     category: 'activities' as const,
     name: 'teamLab Planets',
     address: '6 Chome-1-16 Toyosu, Koto City, Tokyo',
@@ -237,7 +238,7 @@ const locations = [
   },
   {
     id: '00000000-0000-4000-a000-000000000017',
-    providerPlaceId: 'seed.tokyo-park-hyatt',
+    providerPlaceId: 'n2327217291',
     category: 'hotels' as const,
     name: 'Park Hyatt Tokyo',
     address: '3 Chome-7-1-2 Nishishinjuku, Shinjuku City, Tokyo',
@@ -249,7 +250,7 @@ const locations = [
   },
 ];
 
-// A pin Maya dropped (#94 LOC-2): a beach Mapbox doesn't list, so it's a
+// A pin Maya dropped (#94 LOC-2): a beach search doesn't list, so it's a
 // custom locations row that only her post uses. It shows on the map and in
 // radius search, and her rating is its rating.
 const pins = [
@@ -901,7 +902,7 @@ async function main() {
   }
 
   for (const { id, ...location } of locations) {
-    const data = { ...location, provider: 'mapbox' };
+    const data = { ...location, provider: 'geoapify' };
     await prisma.location.upsert({
       where: { id },
       update: data,

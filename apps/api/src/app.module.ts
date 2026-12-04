@@ -17,6 +17,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { InvitesModule } from './invites/invites.module';
 import { FeedModule } from './feed/feed.module';
 import { MapModule } from './map/map.module';
+import { PlacesModule } from './places/places.module';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { MapModule } from './map/map.module';
     InvitesModule,
     FeedModule,
     MapModule,
+    PlacesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

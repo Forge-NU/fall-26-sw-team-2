@@ -18,6 +18,7 @@ import { Construct } from 'constructs';
 import {
   API_CONTAINER_PORT,
   CLERK_SECRET_KEYS,
+  GEOAPIFY_SECRET_KEYS,
   DEFAULT_CORS_ORIGIN_PATTERN,
   HEALTH_CHECK_PATH,
 } from './config';
@@ -30,6 +31,7 @@ export interface ApiStackProps extends StackProps {
   readonly mediaBucket: s3.IBucket;
   readonly databaseSecret: secretsmanager.ISecret;
   readonly clerkSecret: secretsmanager.ISecret;
+  readonly geoapifySecret: secretsmanager.ISecret;
   readonly corsOriginPattern?: string;
 }
 
@@ -39,7 +41,7 @@ export interface ApiStackProps extends StackProps {
 export class ApiStack extends Stack {
   constructor(scope: Construct, id: string, props: ApiStackProps) {
     super(scope, id, props);
-    const { vpc, database, mediaBucket, databaseSecret, clerkSecret } = props;
+    const { vpc, database, mediaBucket, databaseSecret, clerkSecret, geoapifySecret } = props;
 
     const cluster = new ecs.Cluster(this, 'Cluster', { vpc });
 
@@ -79,6 +81,10 @@ export class ApiStack extends Stack {
     const clerkEnv = Object.fromEntries(
       CLERK_SECRET_KEYS.map((key) => [key, ecs.Secret.fromSecretsManager(clerkSecret, key)]),
     );
+    // Only the API service searches places; the cleanup task doesn't need it
+    const geoapifyEnv = Object.fromEntries(
+      GEOAPIFY_SECRET_KEYS.map((key) => [key, ecs.Secret.fromSecretsManager(geoapifySecret, key)]),
+    );
     const sharedEnvironment = {
       NODE_ENV: 'production',
       AWS_REGION: this.region,
@@ -108,7 +114,7 @@ export class ApiStack extends Stack {
         PORT: String(API_CONTAINER_PORT),
         CORS_ORIGIN_PATTERN: props.corsOriginPattern ?? DEFAULT_CORS_ORIGIN_PATTERN,
       },
-      secrets: { ...databaseEnv, ...clerkEnv },
+      secrets: { ...databaseEnv, ...clerkEnv, ...geoapifyEnv },
       portMappings: [{ containerPort: API_CONTAINER_PORT }],
     });
     // Uploads, reads and account deletion (docs/architecture/media-uploads.md).

@@ -71,7 +71,7 @@ test('storyAfterLeaving goes on to the next story still there', () => {
   assert.equal(storyAfterLeaving([story('x', 'me')], [], 'x', true), null);
 });
 
-test('storyPlaceName prefers the Mapbox place, then the typed-in name', () => {
+test('storyPlaceName prefers the place from search, then the typed-in name', () => {
   assert.equal(storyPlaceName({ location: { name: 'Pena Palace' }, customLocationName: null }), 'Pena Palace');
   assert.equal(storyPlaceName({ location: null, customLocationName: 'Tram 28' }), 'Tram 28');
   assert.equal(storyPlaceName({ location: null, customLocationName: null }), null);

@@ -54,7 +54,7 @@ export class MapPinsQueryDto
 }
 
 export class LocationLookupQueryDto extends LocationFilterQueryDto {
-  @IsString() @MaxLength(256) mapboxId!: string;
+  @IsString() @MaxLength(256) placeId!: string;
 }
 
 // A location's posts and trips: the filters, plus ?cursor=&limit=

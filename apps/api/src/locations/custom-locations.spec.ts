@@ -19,9 +19,9 @@ function makeTx() {
 }
 
 describe('assertCanAttachLocation', () => {
-  it('lets anyone use a Mapbox place, without locking it', async () => {
+  it('lets anyone use a place from search, without locking it', async () => {
     const { tx, client } = makeTx();
-    tx.location.findUnique.mockResolvedValue({ provider: 'mapbox' });
+    tx.location.findUnique.mockResolvedValue({ provider: 'geoapify' });
 
     await expect(
       assertCanAttachLocation(client, 'user_a', 'loc_1'),

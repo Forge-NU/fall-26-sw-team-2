@@ -9,18 +9,23 @@ import { Prisma } from '../generated/prisma/client';
 
 export const CUSTOM_PROVIDER = 'custom';
 
+// Places from search (LOC-4 #217). Rows from before that have provider
+// 'mapbox' until the staging cleanup; code that asks "is this a shared place?"
+// checks provider !== CUSTOM_PROVIDER so those keep working meanwhile.
+export const PLACE_PROVIDER = 'geoapify';
+
 // How long a pin nobody attached is kept, so a composer left open (or a post
 // draft waiting on uploads) can still use it. The cleanup job deletes older ones.
 export const UNUSED_PIN_LIFETIME_HOURS = 24;
 
-// Checks that `userId` can put `locationId` on a post or story. A Mapbox place
+// Checks that `userId` can put `locationId` on a post or story. A place from search
 // is shared, so anyone can. A pin only by the user who dropped it, and only
 // while no other post or story uses it. `using` is the post or story being
 // edited, which can keep its own pin.
 //
 // Call it inside the transaction that writes the post or story. A pin is
 // locked FOR UPDATE, so two requests attaching the same pin run one at a time
-// and the second sees the first's post. Mapbox places aren't locked, since
+// and the second sees the first's post. Places from search aren't locked, since
 // popular places would serialize every post there.
 export async function assertCanAttachLocation(
   tx: Prisma.TransactionClient,

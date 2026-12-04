@@ -14,7 +14,7 @@ export type FeedWheelPost = {
   id: string;
   /** The post's first photo */
   photoUrl: string;
-  /** The post's place (a Mapbox place, dropped pin or custom name), or null */
+  /** The post's place (a place from search, dropped pin or custom name), or null */
   placeName: string | null;
   visitedOn: string; // YYYY-MM-DD
 };

@@ -33,7 +33,7 @@ export function withPlaceSaved(
     return next.some((item, i) => item !== data[i]) ? next : data;
   }
   const row = data as Record<string, unknown>;
-  if (row.id === id && row.provider === 'mapbox')
+  if (row.id === id && row.provider !== 'custom')
     return { ...row, savedByMe: saved };
   let changed = false;
   const next = Object.fromEntries(
@@ -113,7 +113,7 @@ export function createPlaceSaveActions(
       offerUndo = false,
     ): Promise<boolean> {
       if (
-        place.provider !== 'mapbox' ||
+        place.provider === 'custom' ||
         pending.has(place.id) ||
         client.getQueryData<SaveState>(placeKeys.state(place.id))?.pending
       )
@@ -215,7 +215,7 @@ export function createPlaceSaveActions(
           const findFlag = (data: unknown): boolean | undefined => {
             if (!data || typeof data !== 'object') return undefined;
             const row = data as Record<string, unknown>;
-            if (row.id === place.id && row.provider === 'mapbox')
+            if (row.id === place.id && row.provider !== 'custom')
               return row.savedByMe as boolean | undefined;
             for (const value of Object.values(row)) {
               const result = findFlag(value);

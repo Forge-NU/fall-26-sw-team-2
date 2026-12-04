@@ -103,7 +103,7 @@ test('bucket: a place once, your own notes, and the owner removes anything', asy
   const { items } = await listBucket(trip.id, null);
   assert.equal(items.length, 2);
   for (const item of items) {
-    assert.equal(item.location.provider, 'mapbox');
+    assert.equal(item.location.provider, 'geoapify');
     assert.ok(item.addedBy.id);
   }
 

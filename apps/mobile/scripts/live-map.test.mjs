@@ -5,7 +5,6 @@ const {
   aroundSubtitle,
   aroundTitle,
   audienceLabel,
-  categoryFromMapbox,
   fitRegion,
   mostCommonCity,
   pinsExtent,
@@ -22,7 +21,7 @@ const { decodeComposerPlace, encodeComposerPlace, previewLocation } = await impo
 
 const place = (city, postCount = 1, extra = {}) => ({
   kind: 'place',
-  location: { id: `${city}-${Math.random()}`, provider: 'mapbox', city, category: null, address: null, ...extra },
+  location: { id: `${city}-${Math.random()}`, provider: 'geoapify', city, category: null, address: null, ...extra },
   postCount,
   rating: null,
 });
@@ -145,27 +144,18 @@ test('the rating line says friend ratings only for Friends', () => {
 
 test('a place subtitle: dropped pin, category and city, or the address', () => {
   assert.equal(placeSubtitle({ provider: 'custom', category: 'food', city: 'Lisbon', address: null }), 'Dropped pin');
-  assert.equal(placeSubtitle({ provider: 'mapbox', category: 'food', city: 'Lisbon', address: 'Rua 1' }), 'Food · Lisbon');
-  assert.equal(placeSubtitle({ provider: 'mapbox', category: null, city: 'Lisbon', address: 'Rua 1' }), 'Rua 1');
-});
-
-test("Mapbox's POI categories map to the app's four", () => {
-  assert.equal(categoryFromMapbox(['cafe', 'coffee', 'food_and_drink']), 'food');
-  assert.equal(categoryFromMapbox(['lodging']), 'hotels');
-  assert.equal(categoryFromMapbox(['sports', 'stadium']), 'activities');
-  assert.equal(categoryFromMapbox(['museum']), 'sightseeing');
-  assert.equal(categoryFromMapbox(['office']), null);
-  assert.equal(categoryFromMapbox(undefined), null);
+  assert.equal(placeSubtitle({ provider: 'geoapify', category: 'food', city: 'Lisbon', address: 'Rua 1' }), 'Food · Lisbon');
+  assert.equal(placeSubtitle({ provider: 'geoapify', category: null, city: 'Lisbon', address: 'Rua 1' }), 'Rua 1');
 });
 
 test('Log a visit hands the composer a place, and only ours', () => {
-  const newPlace = { kind: 'mapbox', mapboxId: 'dXJu', name: 'Oceanário', latitude: 38.76, longitude: -9.09, city: 'Lisbon' };
+  const newPlace = { kind: 'place', placeId: 'n123', name: 'Oceanário', latitude: 38.76, longitude: -9.09, address: null, city: 'Lisbon', region: null, countryCode: 'PT', category: null };
   const decoded = decodeComposerPlace(encodeComposerPlace({ kind: 'new', place: newPlace }));
   assert.deepEqual(decoded, { kind: 'new', place: newPlace });
 
   // Shown in the field before it's stored: no id yet
   const preview = previewLocation(newPlace);
-  assert.equal(preview.kind, 'mapbox');
+  assert.equal(preview.kind, 'place');
   assert.equal(preview.location.id, '');
   assert.equal(preview.location.name, 'Oceanário');
 

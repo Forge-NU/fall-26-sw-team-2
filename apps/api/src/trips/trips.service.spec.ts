@@ -128,7 +128,7 @@ describe('TripsService', () => {
     });
 
     it('saves the picked place', async () => {
-      prisma.location.findUnique.mockResolvedValue({ provider: 'mapbox' });
+      prisma.location.findUnique.mockResolvedValue({ provider: 'geoapify' });
       prisma.trip.create.mockResolvedValue(makeTrip());
 
       await service.create(owner.id, {
@@ -248,7 +248,7 @@ describe('TripsService', () => {
           locationId: LISBON_ID,
           location: {
             id: LISBON_ID,
-            provider: 'mapbox',
+            provider: 'geoapify',
             providerPlaceId: 'dXJuOm1ieHBsYzpMaXNib24',
             name: 'Lisbon',
             address: null,

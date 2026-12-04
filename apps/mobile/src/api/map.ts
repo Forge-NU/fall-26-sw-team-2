@@ -62,27 +62,27 @@ export const getLocationDetail = withMock({
     const place = MOCK_PLACES.find((p) => p.location.id === id);
     if (!place) return { ...mockFindPlace(id, locationPath(id)), postCount: 0, savedByMe: mockIsPlaceSavedAnywhere(id) };
     const stats = place.stats[mockAudience(filters)];
-    return { ...place.location, rating: stats.rating, postCount: stats.postCount, savedByMe: place.location.provider === 'mapbox' && mockIsPlaceSavedAnywhere(place.location.id) };
+    return { ...place.location, rating: stats.rating, postCount: stats.postCount, savedByMe: place.location.provider !== 'custom' && mockIsPlaceSavedAnywhere(place.location.id) };
   },
 });
 
-/** A Mapbox place someone has already put on Yuji, or null for a new one */
-export const lookupMapboxPlace = withMock({
+/** A place from search someone has already put on Yuji, or null for a new one */
+export const lookupPlace = withMock({
   live: true,
-  real: async (mapboxId: string, filters: MapFilters): Promise<LocationDetailResponse | null> => {
+  real: async (placeId: string, filters: MapFilters): Promise<LocationDetailResponse | null> => {
     try {
-      return await apiGet<LocationDetailResponse>('/api/locations/lookup', { mapboxId, ...filterQuery(filters) });
+      return await apiGet<LocationDetailResponse>('/api/locations/lookup', { placeId, ...filterQuery(filters) });
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) return null;
       throw error;
     }
   },
-  mock: async (mapboxId: string, filters: MapFilters): Promise<LocationDetailResponse | null> => {
+  mock: async (placeId: string, filters: MapFilters): Promise<LocationDetailResponse | null> => {
     await mockDelay();
-    const place = MOCK_PLACES.find((p) => p.location.providerPlaceId === mapboxId);
+    const place = MOCK_PLACES.find((p) => p.location.providerPlaceId === placeId);
     if (!place) return null;
     const stats = place.stats[mockAudience(filters)];
-    return { ...place.location, rating: stats.rating, postCount: stats.postCount, savedByMe: place.location.provider === 'mapbox' && mockIsPlaceSavedAnywhere(place.location.id) };
+    return { ...place.location, rating: stats.rating, postCount: stats.postCount, savedByMe: place.location.provider !== 'custom' && mockIsPlaceSavedAnywhere(place.location.id) };
   },
 });
 
@@ -132,15 +132,15 @@ function mockPlace(
   latitude: number,
   longitude: number,
   stats: Partial<Record<MapAudience, MockStats>>,
-  provider: 'mapbox' | 'custom' = 'mapbox',
+  provider: 'geoapify' | 'custom' = 'geoapify',
 ): MockPlace {
   const everyone = stats.everyone ?? NONE;
-  const fixture = provider === 'mapbox' ? mockLocations.find(place => place.id === id) : undefined;
+  const fixture = provider !== 'custom' ? mockLocations.find(place => place.id === id) : undefined;
   return {
     location: {
       id,
       provider,
-      providerPlaceId: `mock-mapbox-${id}`,
+      providerPlaceId: `mock-osm-${id}`,
       name,
       address: null,
       latitude,
@@ -229,7 +229,7 @@ function mockPins(bounds: MapBounds, filters: MapFilters): MapPinsResponse {
   };
   const toPin = (p: MockPlace): MapPin => ({
     kind: 'place',
-    location: { ...p.location, savedByMe: p.location.provider === 'mapbox' && mockIsPlaceSavedAnywhere(p.location.id) },
+    location: { ...p.location, savedByMe: p.location.provider !== 'custom' && mockIsPlaceSavedAnywhere(p.location.id) },
     postCount: p.stats[audience].postCount,
     rating: p.stats[audience].rating,
   });

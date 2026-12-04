@@ -1,5 +1,5 @@
 // A place in a user's Saved tab (#131 COLLAB-1, #135 PLACE-1). Private, like
-// trip and post saves. Only Mapbox places can be saved: PLACE-1's endpoints
+// trip and post saves. Only places from search can be saved: PLACE-1's endpoints
 // reject custom locations (#129 DOC-3).
 model PlaceSave {
   userId     String   @map("user_id")

@@ -18,8 +18,8 @@ VALUES
 
 INSERT INTO locations (id, provider, provider_place_id, name, latitude, longitude, updated_at)
 VALUES
-  ('c0000000-0000-4000-8000-0000000000a1', 'mapbox', 'collab_constraint_place_1', 'Time Out Market', 38.707, -9.146, NOW()),
-  ('c0000000-0000-4000-8000-0000000000a2', 'mapbox', 'collab_constraint_place_2', 'Livraria Lello', 41.147, -8.615, NOW());
+  ('c0000000-0000-4000-8000-0000000000a1', 'geoapify', 'collab_constraint_place_1', 'Time Out Market', 38.707, -9.146, NOW()),
+  ('c0000000-0000-4000-8000-0000000000a2', 'geoapify', 'collab_constraint_place_2', 'Livraria Lello', 41.147, -8.615, NOW());
 
 DO $$
 DECLARE

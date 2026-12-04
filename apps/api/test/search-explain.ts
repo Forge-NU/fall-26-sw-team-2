@@ -28,7 +28,7 @@ async function main() {
     await client.query(`INSERT INTO "User" (id, email, username, first_name, last_name, updated_at)
       SELECT 'search_fixture_' || n, 'fixture' || n || '@example.com', 'fixture_' || n, 'Fixture', n::text, now() FROM generate_series(1, 10000) n ON CONFLICT DO NOTHING`);
     await client.query(`INSERT INTO locations (id, provider, provider_place_id, name, city, region, latitude, longitude, updated_at)
-      SELECT ('10000000-0000-4000-a000-' || lpad(n::text,12,'0'))::uuid, 'mapbox', 'search_fixture_' || n, 'Fixture ' || n, 'Fixture City', 'Fixture Region', 55, 12, now() FROM generate_series(1, 10000) n ON CONFLICT DO NOTHING`);
+      SELECT ('10000000-0000-4000-a000-' || lpad(n::text,12,'0'))::uuid, 'geoapify', 'search_fixture_' || n, 'Fixture ' || n, 'Fixture City', 'Fixture Region', 55, 12, now() FROM generate_series(1, 10000) n ON CONFLICT DO NOTHING`);
     await client.query(`INSERT INTO trips (id, owner_id, title, destination, description, start_date, end_date, status, published_at, updated_at)
       SELECT ('10000000-0000-4000-b000-' || lpad(n::text,12,'0'))::uuid, 'user_seed_maya', 'Fixture ' || n, 'Fixture City', 'Fixture description', '2020-01-01', '2020-01-02', 'published', now(), now() FROM generate_series(1, 10000) n ON CONFLICT DO NOTHING`);
     await client.query(`INSERT INTO posts (id, trip_id, location_id, caption, visited_on, updated_at)

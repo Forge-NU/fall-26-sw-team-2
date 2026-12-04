@@ -1,11 +1,12 @@
-import { LocationSave, MapboxLocationSave } from '@/components/saved/place-save-provider';
+import { LocationSave, NewPlaceSave } from '@/components/saved/place-save-provider';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { LocationDetailResponse, LocationPeopleSort, LocationRating, LocationResponse } from 'shared-types';
 
-import type { MapboxPlace } from '@/api/locations';
+import type { ProviderPlace } from '@/api/locations';
+import { PlaceAttribution } from '@/components/location/place-attribution';
 import { getLocationDetail, getLocationPeople, getLocationPhotos, mapScope, type MapFilters } from '@/api/map';
 import { queryKeys } from '@/api/query-keys';
 import { Icon } from '@/components/icon';
@@ -26,9 +27,9 @@ import { personStats, placeSubtitle, ratingLine, savesLabel } from '@/lib/map/li
 
 /**
  * What the sheet shows: a place on Yuji (from its pin, a search result or a
- * lookup), or a Mapbox place nobody has posted at or saved yet
+ * lookup), or a place from search nobody has posted at or saved yet
  */
-export type SheetPlace = { kind: 'yuji'; location: LocationResponse } | { kind: 'new'; place: MapboxPlace };
+export type SheetPlace = { kind: 'yuji'; location: LocationResponse } | { kind: 'new'; place: ProviderPlace };
 
 type BodyProps = {
   place: SheetPlace;
@@ -44,11 +45,12 @@ export function PlaceSheetBody({ place, filters, onClose, onShowEveryone }: Body
     const { name, address, city } = place.place;
     return (
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <TitleRow title={name} subtitle={[address, city].find(Boolean) ?? ''} onClose={onClose} mapboxPlace={place.place} />
+        <TitleRow title={name} subtitle={[address, city].find(Boolean) ?? ''} onClose={onClose} newPlace={place.place} />
         <View style={styles.newPlace}>
           <NoRatings />
           <NoPosts />
         </View>
+        <PlaceAttribution />
       </ScrollView>
     );
   }
@@ -212,7 +214,7 @@ function PlaceContent({ location, filters }: { location: LocationDetailResponse;
   );
 }
 
-function TitleRow({ title, subtitle, onClose, location, mapboxPlace }: { title: string; subtitle: string | null; onClose: () => void; location?: LocationResponse; mapboxPlace?: MapboxPlace }) {
+function TitleRow({ title, subtitle, onClose, location, newPlace }: { title: string; subtitle: string | null; onClose: () => void; location?: LocationResponse; newPlace?: ProviderPlace }) {
   return (
     <View style={styles.titleRow}>
       <View style={styles.titleText}>
@@ -220,7 +222,7 @@ function TitleRow({ title, subtitle, onClose, location, mapboxPlace }: { title: 
         <AppText variant="title" accessibilityRole="header" style={styles.name}>
           {title}
         </AppText>
-        {location ? <LocationSave place={location} /> : mapboxPlace ? <MapboxLocationSave place={mapboxPlace} /> : null}
+        {location ? <LocationSave place={location} /> : newPlace ? <NewPlaceSave place={newPlace} /> : null}
         </View>
         {subtitle === null ? (
           <Skeleton width="60%" />

@@ -33,7 +33,7 @@ type FeedType = 'friends' | 'local';
 type FeedWheelPost = {
   id: string;
   photoUrl: string;          // the post's first photo
-  placeName: string | null;  // Mapbox place, dropped pin or custom name
+  placeName: string | null;  // place from search, dropped pin or custom name
   visitedOn: string;         // YYYY-MM-DD
 };
 

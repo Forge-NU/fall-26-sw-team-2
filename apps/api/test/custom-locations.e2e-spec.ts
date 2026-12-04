@@ -31,7 +31,7 @@ describe('Custom pins (e2e)', () => {
   let owner: User;
   let other: User;
   let published: Trip;
-  let mapboxPlace: Location;
+  let searchPlace: Location;
   // A word no other test data uses, so search only finds these rows
   const token = `pintest${randomUUID().slice(0, 8)}`;
   // Somewhere in the South Pacific, far from the seeded and test places
@@ -42,9 +42,9 @@ describe('Custom pins (e2e)', () => {
     owner = await createTestUser(prisma, 'pinner');
     other = await createTestUser(prisma, 'other_pinner');
     published = await createTrip(owner, 'published');
-    mapboxPlace = await prisma.location.create({
+    searchPlace = await prisma.location.create({
       data: {
-        provider: 'mapbox',
+        provider: 'geoapify',
         providerPlaceId: `test.pins.${owner.id}`,
         name: `${token} harbour`,
         ...spot,
@@ -57,7 +57,7 @@ describe('Custom pins (e2e)', () => {
       where: { id: { in: [owner.id, other.id] } },
     });
     await prisma.location.deleteMany({
-      where: { OR: [{ id: mapboxPlace.id }, { name: { contains: token } }] },
+      where: { OR: [{ id: searchPlace.id }, { name: { contains: token } }] },
     });
     await app.close();
   });
@@ -186,7 +186,7 @@ describe('Custom pins (e2e)', () => {
       [{ name: 'a'.repeat(101) }],
       [{ latitude: undefined }],
       [{ latitude: 91 }],
-      [{ mapboxId: 'dXJuOm1ieHBvaTo' }],
+      [{ placeId: 'n398922337' }],
       [{ city: 'Lisbon' }],
     ])('rejects an invalid pin (%p)', async (change) => {
       await request(server())
@@ -307,9 +307,9 @@ describe('Custom pins (e2e)', () => {
       await expect(exists(pin.id)).resolves.toBe(false);
     });
 
-    it('never deletes a Mapbox place with its post', async () => {
+    it('never deletes a place from search with its post', async () => {
       const post = await createPost(owner, published, {
-        locationId: mapboxPlace.id,
+        locationId: searchPlace.id,
       });
 
       await request(server())
@@ -317,11 +317,11 @@ describe('Custom pins (e2e)', () => {
         .set(as(owner))
         .expect(204);
 
-      await expect(exists(mapboxPlace.id)).resolves.toBe(true);
+      await expect(exists(searchPlace.id)).resolves.toBe(true);
     });
 
     it.each([
-      ['a Mapbox place', () => ({ locationId: mapboxPlace.id })],
+      ['a place from search', () => ({ locationId: searchPlace.id })],
       ['a custom name', () => ({ customLocationName: `${token} renamed` })],
       // #143 POST-4
       ['no location', () => ({ locationId: null, customLocationName: null })],
@@ -443,7 +443,7 @@ describe('Custom pins (e2e)', () => {
       await expect(exists(old.id)).resolves.toBe(false);
       await expect(exists(fresh.id)).resolves.toBe(true);
       await expect(exists(oldButUsed.id)).resolves.toBe(true);
-      await expect(exists(mapboxPlace.id)).resolves.toBe(true);
+      await expect(exists(searchPlace.id)).resolves.toBe(true);
     });
 
     it("can't be attached once the cleanup job deleted them", async () => {
@@ -589,9 +589,9 @@ describe('Custom pins (e2e)', () => {
       const ids = await search({ type: 'places' });
 
       expect(ids).not.toContain(pinPost.location?.id);
-      // The Mapbox place with the same word shows up once a published post uses it
-      await createPost(owner, pinTrip, { locationId: mapboxPlace.id });
-      expect(await search({ type: 'places' })).toContain(mapboxPlace.id);
+      // The place from search with the same word shows up once a published post uses it
+      await createPost(owner, pinTrip, { locationId: searchPlace.id });
+      expect(await search({ type: 'places' })).toContain(searchPlace.id);
     });
   });
 });

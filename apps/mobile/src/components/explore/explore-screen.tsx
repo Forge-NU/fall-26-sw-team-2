@@ -13,8 +13,9 @@ import type {
   SearchPlace,
 } from 'shared-types';
 
-import { newSearchSessionToken, retrievePlace, type MapboxPlace } from '@/api/locations';
-import { getLocationDetail, lookupMapboxPlace, type MapFilters } from '@/api/map';
+import { getPlaceDetails, type ProviderPlace } from '@/api/locations';
+import { PlaceAttribution } from '@/components/location/place-attribution';
+import { getLocationDetail, lookupPlace, type MapFilters } from '@/api/map';
 import { getMyProfile, getProfile } from '@/api/profiles';
 import { queryKeys } from '@/api/query-keys';
 import { AroundCard, PersonFilterChip, TravelerEmptyCard } from '@/components/explore/map-cards';
@@ -41,8 +42,9 @@ import {
   DEFAULT_AUDIENCE,
   deltaForFeature,
   fitRegion,
-  MAPBOX_CATEGORY,
   regionForBounds,
+  regionToBounds,
+  roundBounds,
   travelerChipLabel,
   travelerEmptyCopy,
   WORLD_REGION,
@@ -59,7 +61,10 @@ const PLACE_DELTA = 0.014;
 // restoring it, not the user tapping the field
 const SEARCH_REFOCUS_WINDOW_MS = 800;
 
-const placeKey = (place: SheetPlace) => (place.kind === 'yuji' ? place.location.id : `mapbox-${place.place.mapboxId}`);
+const placeKey = (place: SheetPlace) => (place.kind === 'yuji' ? place.location.id : newPlaceKey(place.place));
+const newPlaceKey = (place: Pick<ProviderPlace, 'placeId'>) => `new-${place.placeId}`;
+// Cities and countries listed under the points of interest in search
+const MAX_AREA_RESULTS = 3;
 
 /**
  * A profile's Map button (MAP-4 #95): show only this person's places. `at`
@@ -129,9 +134,7 @@ export default function ExploreScreen({
   // The Filters sheet, and whether it opens on the calendar (Trips' Dates button)
   const [searchFiltersOpen, setSearchFiltersOpen] = useState(false);
   const [filtersOnDates, setFiltersOnDates] = useState(false);
-  // Real-world places from Mapbox, shown under the app's own results. A Mapbox
-  // session is the /suggest calls plus one /retrieve, so start a new one after each pick.
-  const [searchSession, setSearchSession] = useState(newSearchSessionToken);
+  // Real-world places from search (LOC-4), shown under the app's own results
   const [openingWorldId, setOpeningWorldId] = useState<string | null>(null);
 
   // A new Map button tap: filter to that person and start over on their
@@ -185,14 +188,17 @@ export default function ExploreScreen({
   // when a map pin is tapped mid-search; it resets once it's closed.
   const searchActive = isSearchOpen(searchOpen, query);
   const search = useSearch({ query, active: searchActive });
-  // With a category chip on, Mapbox's places are that category's points of interest
-  const searchCategory = search.filters.category;
-  const world = usePlaceSearch(
-    query,
-    searchSession,
-    searchCategory ? ['poi'] : undefined,
-    searchCategory ? MAPBOX_CATEGORY[searchCategory] : undefined,
-  );
+  // Points of interest in the map's viewport (LOC-4), only the chip's
+  // category when one is on. Without a chip, cities and countries too, so a
+  // search can move the map somewhere else.
+  const searchCategory = search.filters.category ?? undefined;
+  const searchBox = useMemo(() => ({ kind: 'box' as const, bounds: roundBounds(regionToBounds(region)) }), [region]);
+  const worldPois = usePlaceSearch(query, { category: searchCategory, area: searchBox });
+  const worldAreas = usePlaceSearch(searchCategory ? '' : query, { scope: 'area' });
+  const world = {
+    suggestions: [...worldPois.suggestions, ...worldAreas.suggestions.slice(0, MAX_AREA_RESULTS)],
+    searching: worldPois.searching || worldAreas.searching,
+  };
   // Leaving the screen only closes the menus; the search itself stays
   useFocusEffect(
     useCallback(
@@ -304,12 +310,12 @@ export default function ExploreScreen({
     [flyTo],
   );
 
-  // A Mapbox place may already be on Yuji (posted at, saved or in a bucket):
+  // A place from search may already be on Yuji (posted at, saved or in a bucket):
   // then it's that place's sheet. Otherwise it's a new place, and nothing is
   // stored until someone posts there or saves it.
-  const openMapboxPlace = useCallback(
-    async (place: MapboxPlace) => {
-      const found = await lookupMapboxPlace(place.mapboxId, filters);
+  const openNewPlace = useCallback(
+    async (place: ProviderPlace) => {
+      const found = await lookupPlace(place.placeId, filters);
       openPlace(found ? { kind: 'yuji', location: found } : { kind: 'new', place });
     },
     [filters, openPlace],
@@ -345,15 +351,15 @@ export default function ExploreScreen({
         openPlace({ kind: 'yuji', location: pin.location });
         return;
       }
-      const mapbox = map.newPlaces.find((p) => `mapbox-${p.mapboxId}` === id);
-      if (mapbox && !opening) {
+      const place = map.newPlaces.find((p) => newPlaceKey(p) === id);
+      if (place && !opening) {
         setOpening(true);
-        openMapboxPlace(mapbox)
+        openNewPlace(place)
           .catch(() => showToast({ message: 'Couldn’t open that place. Try again.', variant: 'error' }))
           .finally(() => setOpening(false));
       }
     },
-    [map.pins, map.newPlaces, openPlace, openMapboxPlace, opening, showToast],
+    [map.pins, map.newPlaces, openPlace, openNewPlace, opening, showToast],
   );
 
   const openSearchPlace = (place: SearchPlace) => {
@@ -363,22 +369,20 @@ export default function ExploreScreen({
 
   const openWorldPlace = async (suggestion: PlaceSuggestion) => {
     if (openingWorldId) return;
-    setOpeningWorldId(suggestion.mapboxId);
+    setOpeningWorldId(suggestion.placeId);
     try {
-      const found = await retrievePlace(suggestion.mapboxId, searchSession);
-      if (found.kind !== 'mapbox') return;
+      const found = await getPlaceDetails(suggestion.placeId);
       closeSearch();
       // A city or country just moves the map; a point of interest opens its sheet
       if (suggestion.featureType && suggestion.featureType !== 'poi') {
         flyTo(found, deltaForFeature(suggestion.featureType));
         return;
       }
-      await openMapboxPlace(found);
+      await openNewPlace(found);
     } catch {
       showToast({ message: 'Couldn’t open that place. Try again.', variant: 'error' });
     } finally {
       setOpeningWorldId(null);
-      setSearchSession(newSearchSessionToken());
     }
   };
 
@@ -437,7 +441,7 @@ export default function ExploreScreen({
 
   const selectedKey = selected ? placeKey(selected) : null;
   const logVisit =
-    selected && (selected.kind === 'new' || selected.location.provider === 'mapbox')
+    selected && (selected.kind === 'new' || selected.location.provider !== 'custom')
       ? () =>
           router.push({
             pathname: '/posts/new',
@@ -445,7 +449,7 @@ export default function ExploreScreen({
               place: encodeComposerPlace(
                 selected.kind === 'new'
                   ? { kind: 'new', place: selected.place }
-                  : { kind: 'picked', location: { kind: 'mapbox', location: selected.location } },
+                  : { kind: 'picked', location: { kind: 'place', location: selected.location } },
               ),
             },
           })
@@ -518,7 +522,7 @@ export default function ExploreScreen({
           );
         })}
         {map.newPlaces.map((place) => {
-          const id = `mapbox-${place.mapboxId}`;
+          const id = newPlaceKey(place);
           return (
             <MapPin
               key={`${id}-${selectedKey === id ? 'on' : 'off'}`}
@@ -533,7 +537,7 @@ export default function ExploreScreen({
         {/* A place opened from search that has no pin in view */}
         {selected &&
         !map.pins.some((p) => p.kind === 'place' && p.location.id === selectedKey) &&
-        !map.newPlaces.some((p) => `mapbox-${p.mapboxId}` === selectedKey) ? (
+        !map.newPlaces.some((p) => newPlaceKey(p) === selectedKey) ? (
           <MapPin
             key={`search-${selectedKey}`}
             id={selectedKey ?? ''}
@@ -547,6 +551,8 @@ export default function ExploreScreen({
 
       {mode === 'idle' && !(travelerId && travelerPins.empty) && (
         <View style={styles.idleStack} pointerEvents="box-none">
+          {/* Credit for the category chip's places from search (LOC-4) */}
+          {map.newPlaces.length > 0 ? <PlaceAttribution style={styles.mapAttribution} /> : null}
           <AroundCard
             title={aroundTitle(map.pins)}
             subtitle={aroundSubtitle(
@@ -676,4 +682,5 @@ export default function ExploreScreen({
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.light.backgroundElement },
   idleStack: { position: 'absolute', left: Spacing.three, right: Spacing.three, bottom: Spacing.three },
+  mapAttribution: { alignSelf: 'center', paddingHorizontal: Spacing.two, borderRadius: Spacing.two, backgroundColor: Colors.light.background, opacity: 0.9 },
 });

@@ -1,7 +1,13 @@
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import type { ResolveLocationRequest } from 'shared-types';
-import { LocationsService, locationSaveInclude } from './locations.service';
+import { NotFoundException } from '@nestjs/common';
+import type { ProviderPlace, ResolveLocationRequest } from 'shared-types';
+import type { PlacesService } from '../places/places.service';
+import {
+  LocationsService,
+  locationSaveInclude,
+  toLocation,
+} from './locations.service';
 
 describe('LocationsService', () => {
   let service: LocationsService;
@@ -9,16 +15,26 @@ describe('LocationsService', () => {
   const mockPrismaService = {
     location: {
       upsert: jest.fn(),
+      findUnique: jest.fn(),
       findUniqueOrThrow: jest.fn(),
       create: jest.fn(),
     },
   };
 
+  const mockPlacesService = { details: jest.fn() };
+
   const userId = 'user_dropper';
 
-  const mapboxDto: ResolveLocationRequest = {
-    kind: 'mapbox',
-    mapboxId: 'dXJuOm1ieHBvaTpwYXN0ZWlz',
+  // Autocomplete's place_id for Pastéis de Belém; details returns the OSM ID
+  const placeDto: ResolveLocationRequest = {
+    kind: 'place',
+    placeId: '51a1b2c3d4e5f60718',
+  };
+  const osmId = 'n398922337';
+
+  const providerPlace: ProviderPlace = {
+    kind: 'place',
+    placeId: osmId,
     name: 'Pastéis de Belém',
     latitude: 38.697464,
     longitude: -9.203213,
@@ -26,12 +42,13 @@ describe('LocationsService', () => {
     city: 'Lisbon',
     region: 'Lisbon',
     countryCode: 'PT',
+    category: 'food',
   };
 
   const mockRow = {
     id: '00000000-0000-4000-a000-000000000002',
-    provider: 'mapbox',
-    providerPlaceId: 'dXJuOm1ieHBvaTpwYXN0ZWlz',
+    provider: 'geoapify',
+    providerPlaceId: osmId,
     name: 'Pastéis de Belém',
     address: 'R. de Belém 84-92, 1300-085 Lisboa',
     latitude: new Prisma.Decimal('38.697464'),
@@ -39,7 +56,7 @@ describe('LocationsService', () => {
     city: 'Lisbon',
     region: 'Lisbon',
     countryCode: 'PT',
-    category: null,
+    category: 'food' as const,
     ratingCount: 3,
     ratingSum: 13,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
@@ -48,8 +65,8 @@ describe('LocationsService', () => {
 
   const expectedLocation = {
     id: '00000000-0000-4000-a000-000000000002',
-    provider: 'mapbox',
-    providerPlaceId: 'dXJuOm1ieHBvaTpwYXN0ZWlz',
+    provider: 'geoapify',
+    providerPlaceId: osmId,
     name: 'Pastéis de Belém',
     address: 'R. de Belém 84-92, 1300-085 Lisboa',
     latitude: 38.697464,
@@ -57,39 +74,43 @@ describe('LocationsService', () => {
     city: 'Lisbon',
     region: 'Lisbon',
     countryCode: 'PT',
-    category: null,
+    category: 'food',
     rating: { average: 4.3, count: 3 },
   };
 
-  const where = {
-    provider_providerPlaceId: {
-      provider: 'mapbox',
-      providerPlaceId: 'dXJuOm1ieHBvaTpwYXN0ZWlz',
-    },
-  };
+  const keyFor = (providerPlaceId: string) => ({
+    provider_providerPlaceId: { provider: 'geoapify', providerPlaceId },
+  });
+  const where = keyFor(osmId);
 
   beforeEach(() => {
     jest.clearAllMocks();
+    mockPrismaService.location.findUnique.mockResolvedValue(null);
+    mockPlacesService.details.mockResolvedValue(providerPlace);
 
     service = new LocationsService(
       mockPrismaService as unknown as PrismaService,
+      mockPlacesService as unknown as PlacesService,
     );
   });
 
-  describe('resolve a Mapbox place', () => {
-    it('creates the row if needed and never overwrites an existing one', async () => {
+  describe('resolve a place from search', () => {
+    it("stores what Geoapify returns under the place's stable ID", async () => {
       mockPrismaService.location.upsert.mockResolvedValue(mockRow);
 
-      await expect(service.resolve(userId, mapboxDto)).resolves.toEqual({
-        kind: 'mapbox',
+      await expect(service.resolve(userId, placeDto)).resolves.toEqual({
+        kind: 'place',
         location: expectedLocation,
       });
 
+      expect(mockPlacesService.details).toHaveBeenCalledWith(
+        '51a1b2c3d4e5f60718',
+      );
       expect(mockPrismaService.location.upsert).toHaveBeenCalledWith({
         where,
         create: {
-          provider: 'mapbox',
-          providerPlaceId: 'dXJuOm1ieHBvaTpwYXN0ZWlz',
+          provider: 'geoapify',
+          providerPlaceId: osmId,
           name: 'Pastéis de Belém',
           latitude: 38.697464,
           longitude: -9.203213,
@@ -97,45 +118,52 @@ describe('LocationsService', () => {
           city: 'Lisbon',
           region: 'Lisbon',
           countryCode: 'PT',
-          category: null,
+          category: 'food',
         },
         update: {},
         include: locationSaveInclude(userId),
       });
     });
 
-    it('stores the category when it creates the row', async () => {
+    it('returns a place already on Yuji without calling Geoapify', async () => {
+      mockPrismaService.location.findUnique.mockResolvedValue(mockRow);
+
+      await expect(
+        service.resolve(userId, { kind: 'place', placeId: osmId }),
+      ).resolves.toEqual({ kind: 'place', location: expectedLocation });
+
+      expect(mockPrismaService.location.findUnique).toHaveBeenCalledWith({
+        where,
+        include: locationSaveInclude(userId),
+      });
+      expect(mockPlacesService.details).not.toHaveBeenCalled();
+      expect(mockPrismaService.location.upsert).not.toHaveBeenCalled();
+    });
+
+    it("prefers the app's category over Geoapify's when it creates the row", async () => {
       mockPrismaService.location.upsert.mockResolvedValue({
         ...mockRow,
-        category: 'food',
+        category: 'sightseeing',
       });
       const result = await service.resolve(userId, {
-        ...mapboxDto,
-        category: 'food',
+        ...placeDto,
+        category: 'sightseeing',
       });
       const [[args]] = mockPrismaService.location.upsert.mock.calls as [
         [{ create: { category: unknown }; update: unknown }],
       ];
-      expect(args.create.category).toBe('food');
+      expect(args.create.category).toBe('sightseeing');
       // First write wins: an existing place's category never changes
       expect(args.update).toEqual({});
-      expect(result).toMatchObject({ location: { category: 'food' } });
+      expect(result).toMatchObject({ location: { category: 'sightseeing' } });
     });
 
-    it('reuses one row when the same place is selected twice', async () => {
-      mockPrismaService.location.upsert.mockResolvedValue(mockRow);
+    it('propagates a place Geoapify does not know', async () => {
+      const error = new NotFoundException('Place not found');
+      mockPlacesService.details.mockRejectedValue(error);
 
-      const first = await service.resolve(userId, mapboxDto);
-      const second = await service.resolve(userId, {
-        ...mapboxDto,
-        name: 'Pasteis de Belem (different spelling)',
-      });
-
-      expect(first).toEqual(second);
-      expect(mockPrismaService.location.upsert).toHaveBeenCalledTimes(2);
-      for (const [args] of mockPrismaService.location.upsert.mock.calls) {
-        expect(args).toMatchObject({ where, update: {} });
-      }
+      await expect(service.resolve(userId, placeDto)).rejects.toThrow(error);
+      expect(mockPrismaService.location.upsert).not.toHaveBeenCalled();
     });
 
     it('returns the existing row when a concurrent resolve wins the race', async () => {
@@ -147,8 +175,8 @@ describe('LocationsService', () => {
       );
       mockPrismaService.location.findUniqueOrThrow.mockResolvedValue(mockRow);
 
-      await expect(service.resolve(userId, mapboxDto)).resolves.toEqual({
-        kind: 'mapbox',
+      await expect(service.resolve(userId, placeDto)).resolves.toEqual({
+        kind: 'place',
         location: expectedLocation,
       });
 
@@ -161,15 +189,27 @@ describe('LocationsService', () => {
       const error = new Error('Database unavailable');
       mockPrismaService.location.upsert.mockRejectedValue(error);
 
-      await expect(service.resolve(userId, mapboxDto)).rejects.toThrow(error);
+      await expect(service.resolve(userId, placeDto)).rejects.toThrow(error);
       expect(
         mockPrismaService.location.findUniqueOrThrow,
       ).not.toHaveBeenCalled();
     });
+
+    it('counts a legacy Mapbox row as saveable', () => {
+      expect(
+        toLocation({
+          ...mockRow,
+          provider: 'geoapify',
+          createdBy: null,
+          saves: [{}],
+          bucketItems: [],
+        }).savedByMe,
+      ).toBe(true);
+    });
   });
 
   describe('resolve a custom location', () => {
-    it('returns the name without a Mapbox ID or a database write', async () => {
+    it('returns the name without a place ID or a database write', async () => {
       await expect(
         service.resolve(userId, {
           kind: 'custom',

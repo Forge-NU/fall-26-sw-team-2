@@ -12,30 +12,67 @@ async function errorsFor(body: Record<string, unknown>) {
   return { dto, fields: errors.map((e) => e.property) };
 }
 
-const mapbox = {
-  kind: 'mapbox',
-  mapboxId: 'dXJuOm1ieHBvaTpwYXN0ZWlz',
-  name: 'Pastéis de Belém',
-  latitude: 38.697464,
-  longitude: -9.203213,
-};
+const place = { kind: 'place', placeId: 'n398922337' };
 
 describe('ResolveLocationDto', () => {
-  it('accepts a Mapbox place with only the required fields', async () => {
-    await expect(errorsFor(mapbox)).resolves.toMatchObject({ fields: [] });
+  it.each([
+    'n398922337',
+    'w314752241',
+    'r6476337',
+    '5146f35bcf6b23294059c80caf7f32d64b40f00102f901f1bcc21200000000c0',
+  ])('accepts a place with placeId %p', async (placeId) => {
+    await expect(errorsFor({ ...place, placeId })).resolves.toMatchObject({
+      fields: [],
+    });
   });
 
-  it('accepts a Mapbox place with every field and uppercases countryCode', async () => {
-    const { dto, fields } = await errorsFor({
-      ...mapbox,
-      address: 'R. de Belém 84-92, 1300-085 Lisboa',
-      city: 'Lisbon',
-      region: 'Lisbon',
-      countryCode: 'pt',
-    });
-
+  it('accepts a place with a category', async () => {
+    const { fields } = await errorsFor({ ...place, category: 'food' });
     expect(fields).toEqual([]);
-    expect(dto.countryCode).toBe('PT');
+  });
+
+  it.each([
+    '',
+    'x123',
+    'n12a',
+    'dXJuOm1ieHBvaTpwYXN0ZWlz',
+    'abc',
+    'a'.repeat(257),
+    '../../v1/geocode',
+  ])('rejects placeId %p', async (placeId) => {
+    const { fields } = await errorsFor({ ...place, placeId });
+    expect(fields).toContain('placeId');
+  });
+
+  it('rejects a place without placeId', async () => {
+    const { fields } = await errorsFor({ kind: 'place' });
+    expect(fields).toContain('placeId');
+  });
+
+  // LOC-4: the API looks these up; the app can't set them
+  it.each([
+    ['name', 'Pastéis de Belém'],
+    ['latitude', 38.69],
+    ['longitude', -9.2],
+  ])('rejects %s sent with a place', async (field, value) => {
+    const { fields } = await errorsFor({ ...place, [field]: value });
+    expect(fields).toContain('kind');
+  });
+
+  it.each(['address', 'city', 'countryCode', 'mapboxId'])(
+    'rejects %s, which no kind takes',
+    async (field) => {
+      const { fields } = await errorsFor({ ...place, [field]: 'x' });
+      expect(fields).toContain(field);
+    },
+  );
+
+  it('rejects the old Mapbox kind', async () => {
+    const { fields } = await errorsFor({
+      kind: 'mapbox',
+      placeId: 'n398922337',
+    });
+    expect(fields).toContain('kind');
   });
 
   it('accepts a custom location and trims its name', async () => {
@@ -51,33 +88,6 @@ describe('ResolveLocationDto', () => {
   it('rejects an unknown kind', async () => {
     const { fields } = await errorsFor({ kind: 'google', name: 'x' });
     expect(fields).toContain('kind');
-  });
-
-  it.each(['mapboxId', 'latitude', 'longitude'])(
-    'rejects a Mapbox place without %s',
-    async (field) => {
-      const body: Record<string, unknown> = { ...mapbox };
-      delete body[field];
-
-      const { fields } = await errorsFor(body);
-      expect(fields).toContain(field);
-    },
-  );
-
-  it.each([
-    ['latitude', 90.1],
-    ['latitude', -90.1],
-    ['longitude', 180.1],
-    ['longitude', -180.1],
-    ['latitude', '38.69'],
-  ])('rejects %s = %p', async (field, value) => {
-    const { fields } = await errorsFor({ ...mapbox, [field]: value });
-    expect(fields).toContain(field);
-  });
-
-  it('rejects a countryCode that is not two letters', async () => {
-    const { fields } = await errorsFor({ ...mapbox, countryCode: 'PRT' });
-    expect(fields).toContain('countryCode');
   });
 
   it.each(['', '   '])('rejects an empty name (%p)', async (name) => {
@@ -110,49 +120,7 @@ describe('ResolveLocationDto', () => {
     expect(emoji.fields).toEqual([]);
   });
 
-  it('allows a Mapbox name over 100 characters', async () => {
-    const { fields } = await errorsFor({ ...mapbox, name: 'a'.repeat(101) });
-    expect(fields).toEqual([]);
-  });
-
-  it.each([
-    ['name', 257],
-    ['mapboxId', 257],
-    ['address', 513],
-    ['city', 257],
-    ['region', 257],
-  ])('rejects %s over its length cap', async (field, length) => {
-    const { fields } = await errorsFor({
-      ...mapbox,
-      [field]: 'a'.repeat(length),
-    });
-    expect(fields).toContain(field);
-  });
-
-  it('trims address, city and region and turns blank ones into null', async () => {
-    const { dto, fields } = await errorsFor({
-      ...mapbox,
-      address: '',
-      city: '  Lisbon  ',
-      region: '   ',
-    });
-
-    expect(fields).toEqual([]);
-    expect(dto.address).toBeNull();
-    expect(dto.city).toBe('Lisbon');
-    expect(dto.region).toBeNull();
-  });
-
-  it('rejects a blank Mapbox field sent with a custom location', async () => {
-    const { fields } = await errorsFor({
-      kind: 'custom',
-      name: "Tia Rosa's kitchen",
-      address: '',
-    });
-    expect(fields).toContain('kind');
-  });
-
-  it('rejects Mapbox fields sent with a custom location', async () => {
+  it('rejects a point sent with a custom location', async () => {
     const { fields } = await errorsFor({
       kind: 'custom',
       name: "Tia Rosa's kitchen",
@@ -162,7 +130,7 @@ describe('ResolveLocationDto', () => {
   });
 
   it('rejects unknown fields', async () => {
-    const { fields } = await errorsFor({ ...mapbox, rating: 5 });
+    const { fields } = await errorsFor({ ...place, rating: 5 });
     expect(fields).toContain('rating');
   });
 
@@ -219,14 +187,8 @@ describe('ResolveLocationDto', () => {
       expect(hearts.fields).toContain('name');
     });
 
-    it.each([
-      ['mapboxId', 'dXJuOm1ieHBvaTpwYXN0ZWlz'],
-      ['address', 'R. de Belém'],
-      ['city', 'Lisbon'],
-      ['region', ''],
-      ['countryCode', 'PT'],
-    ])('rejects %s sent with a pin', async (field, value) => {
-      const { fields } = await errorsFor({ ...pin, [field]: value });
+    it('rejects a placeId sent with a pin', async () => {
+      const { fields } = await errorsFor({ ...pin, placeId: 'n398922337' });
       expect(fields).toContain('kind');
     });
   });

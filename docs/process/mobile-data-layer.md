@@ -158,9 +158,8 @@ stories), so a trip you create shows up in the story composer. The user
 endpoints in `src/api/users.ts` have no mocks, so the dev API examples tab still
 needs the API.
 
-Place search calls Mapbox, not our API, so it doesn't use `withMock`. It returns
-mock places when `EXPO_PUBLIC_MAPBOX_TOKEN` isn't set or the mode is `all`, even
-with `none`.
+Place search (`src/api/locations.ts`) calls our API's `/api/places/*` (#217
+LOC-4), live like the rest, so it returns mock places only with `all`.
 
 ## Where sign-in plugs in (ACCT-1, #29)
 

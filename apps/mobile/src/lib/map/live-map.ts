@@ -1,5 +1,6 @@
 // The live map's rules (MAP-3 #47) that don't need React, so node --test can
-// import them: viewports, the Around card's wording and Mapbox categories.
+// import them: viewports and the Around card's wording. Search's categories are mapped
+// on the API (apps/api/src/places/geoapify-mapping.ts).
 // The API side is in docs/architecture/map.md.
 import type {
   LocationCategory,
@@ -114,7 +115,7 @@ export function regionForBounds(bounds: MapBounds, padding = 1.4): MapRegion {
   };
 }
 
-/** How far to zoom for a real-world place, by its Mapbox feature type */
+/** How far to zoom for a real-world place, by its feature type */
 export function deltaForFeature(type: string | undefined): number {
   switch (type) {
     case 'country':
@@ -298,33 +299,4 @@ export function placeSubtitle(place: {
   if (place.provider === 'custom') return 'Dropped pin';
   if (place.category) return [categoryLabel(place.category), place.city].filter(Boolean).join(' · ');
   return place.address ?? place.city ?? '';
-}
-
-// Mapbox Search Box /category ids for places not yet on Yuji, all checked
-// against GET /list/category (2026-11-28)
-export const MAPBOX_CATEGORY: Record<LocationCategory, string> = {
-  food: 'restaurant',
-  hotels: 'lodging',
-  sightseeing: 'tourist_attraction',
-  activities: 'entertainment',
-};
-
-// Mapbox poi_category_ids that map to the app's four, for the category a new
-// place gets when it's first posted or saved (map.md "Categories")
-const POI_CATEGORIES: Record<LocationCategory, string[]> = {
-  food: ['food_and_drink', 'food', 'restaurant', 'cafe', 'coffee', 'coffee_shop', 'bakery', 'bar', 'pub', 'fast_food', 'ice_cream'],
-  hotels: ['lodging', 'hotel', 'motel', 'hostel', 'bed_and_breakfast', 'guest_house', 'resort'],
-  sightseeing: ['tourist_attraction', 'landmark', 'monument', 'museum', 'art_gallery', 'historic_site', 'castle', 'church', 'viewpoint', 'park', 'garden'],
-  activities: ['entertainment', 'sports', 'stadium', 'amusement_park', 'theme_park', 'zoo', 'aquarium', 'nightlife', 'theater', 'cinema', 'beach', 'outdoors'],
-};
-
-/** The app category for a Mapbox POI's poi_category_ids, or null if none match */
-export function categoryFromMapbox(poiCategoryIds: string[] | undefined): LocationCategory | null {
-  if (!poiCategoryIds?.length) return null;
-  for (const id of poiCategoryIds) {
-    for (const option of CATEGORY_OPTIONS) {
-      if (POI_CATEGORIES[option.value].includes(id)) return option.value;
-    }
-  }
-  return null;
 }

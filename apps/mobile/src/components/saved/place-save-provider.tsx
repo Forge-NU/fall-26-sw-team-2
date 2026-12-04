@@ -1,5 +1,5 @@
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
-import { resolveLocation, type MapboxPlace } from '@/api/locations';
+import { placeResolveRequest, resolveLocation, type ProviderPlace } from '@/api/locations';
 import { getMockMode } from '@/api/mock';
 import { mockRememberPlace } from '@/api/places';
 import { showToast } from '@/lib/toast';
@@ -44,7 +44,7 @@ export function LocationSave({ place }: { place: LocationResponse }) {
     queryKey: placeKeys.state(place.id),
     queryFn: skipToken,
   });
-  if (place.provider !== 'mapbox') return null;
+  if (place.provider === 'custom') return null;
   return (
     <PlaceSave
       saved={state.data?.saved ?? place.savedByMe ?? false}
@@ -54,12 +54,12 @@ export function LocationSave({ place }: { place: LocationResponse }) {
   );
 }
 
-/** Resolve a Mapbox selection only when tapped, before saving its real ID. */
-export function MapboxLocationSave({ place }: { place: MapboxPlace }) {
+/** Resolve a place from search only when tapped, before saving its real ID. */
+export function NewPlaceSave({ place }: { place: ProviderPlace }) {
   const open = useContext(SavePlaceContext);
   const [pending, setPending] = useState(false);
   const client = useQueryClient();
-  const resolvedKey = ['resolved-save-place', place.mapboxId];
+  const resolvedKey = ['resolved-save-place', place.placeId];
   const resolved = useQuery<LocationResponse>({
     queryKey: resolvedKey,
     queryFn: skipToken,
@@ -73,9 +73,9 @@ export function MapboxLocationSave({ place }: { place: MapboxPlace }) {
       onPress={() => {
         if (pending) return;
         setPending(true);
-        void resolveLocation(place)
+        void resolveLocation(placeResolveRequest(place))
           .then((result) => {
-            if (result.kind === 'mapbox') {
+            if (result.kind === 'place') {
               client.setQueryData(resolvedKey, result.location);
               open(result.location);
             }

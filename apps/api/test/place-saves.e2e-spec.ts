@@ -37,7 +37,7 @@ describe('Saved places HTTP + PostgreSQL', () => {
       [0, 1, 2, 3].map((i) =>
         prisma.location.create({
           data: {
-            provider: 'mapbox',
+            provider: 'geoapify',
             providerPlaceId: randomUUID(),
             name: `Saved place ${i}`,
             latitude: 38.7,

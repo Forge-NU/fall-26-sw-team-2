@@ -69,7 +69,7 @@ const post: PostResponse = {
   // A place from search, so the post can carry a rating (RATE-1)
   location: {
     id: "preview-belem-tower",
-    provider: "mapbox",
+    provider: "geoapify",
     providerPlaceId: "preview-belem-tower",
     name: "Belém Tower",
     address: "Av. Brasília, 1400-038 Lisboa",

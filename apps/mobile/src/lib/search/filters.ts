@@ -14,7 +14,7 @@ export type SearchFilters = {
   to: string | null;
   minRating: MinRating | null;
   sort: SearchSort;
-  /** The category chips: Yuji places by their stored category, Mapbox places by POI category */
+  /** The category chips: Yuji places by their stored category, places from search by their mapped category */
   category: LocationCategory | null;
 };
 

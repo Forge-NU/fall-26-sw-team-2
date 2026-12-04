@@ -1,7 +1,7 @@
 // Saved places for #139 PLACE-2, on #135 PLACE-1's endpoints (contract in
 // #131 COLLAB-1, docs/architecture/shared-trips.md). Live since #200.
 //
-// Place saves are private, so there's no count. Only Mapbox places can be
+// Place saves are private, so there's no count. Only places from search can be
 // saved; a custom location is a 400.
 import type { LocationResponse, PaginatedResponse, PlaceSaveStatusResponse, SavedPlaceResponse } from 'shared-types';
 
@@ -86,6 +86,6 @@ export function mockFindPlace(locationId: string, path: string): LocationRespons
     mockLocations.find(place => place.id === locationId) ??
     mockResolvedLocation(locationId) ??
     mockError(404, 'Location not found', path);
-  if (location.provider !== 'mapbox') mockError(400, 'Only Mapbox places can be saved', path);
+  if (location.provider === 'custom') mockError(400, 'Only places from search can be saved', path);
   return location;
 }

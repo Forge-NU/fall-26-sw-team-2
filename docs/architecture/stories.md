@@ -34,7 +34,7 @@ Model: `apps/api/prisma/models/story.prisma`. Migration: `20261017050559_add_sto
 | `id` | UUID | No | `uuid()` | Primary key |
 | `owner_id` | String | No | | FK → `User.id`, cascade |
 | `trip_id` | UUID | Yes | | FK → `trips.id`, cascade. Only an active trip, checked by the API |
-| `location_id` | UUID | Yes | | FK → `locations.id`, restrict. A Mapbox place or a dropped pin |
+| `location_id` | UUID | Yes | | FK → `locations.id`, restrict. A place from search or a dropped pin |
 | `custom_location_name` | VARCHAR(100) | Yes | | A name with no pin, as on posts |
 | `s3_key` | String | No | | Unique. Under `users/{ownerId}/stories/` |
 | `text` | VARCHAR(200) | Yes | | |
@@ -67,7 +67,7 @@ Columns are `timestamp without time zone` in UTC, the same as the rest of the sc
 |---|---|
 | `stories.owner_id` → `User` | Cascade |
 | `stories.trip_id` → `trips` | Cascade (stories on a deleted trip are deleted, not unlinked) |
-| `stories.location_id` → `locations` | Restrict. Mapbox places are shared and never deleted. A dropped pin goes with its story (the trigger above). |
+| `stories.location_id` → `locations` | Restrict. places from search are shared and never deleted. A dropped pin goes with its story (the trigger above). |
 
 Cascades remove rows, not S3 objects. Every delete that removes stories has to delete their objects too:
 - `DELETE /api/stories/:id` and the cleanup job do this.

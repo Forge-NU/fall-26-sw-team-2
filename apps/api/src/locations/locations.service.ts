@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { PlacesService } from '../places/places.service';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '../generated/prisma/client';
@@ -9,14 +10,15 @@ import type {
   ResolveLocationRequest,
   ResolveLocationResponse,
 } from 'shared-types';
-import { CUSTOM_PROVIDER } from './custom-locations';
+import { CUSTOM_PROVIDER, PLACE_PROVIDER } from './custom-locations';
 import { toLocationRating } from './location-ratings';
-
-const PROVIDER = 'mapbox';
 
 @Injectable()
 export class LocationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly places: PlacesService,
+  ) {}
 
   async resolve(
     userId: string,
@@ -49,30 +51,39 @@ export class LocationsService {
       };
     }
 
-    const where = {
-      provider_providerPlaceId: {
-        provider: PROVIDER,
-        providerPlaceId: req.mapboxId,
-      },
-    };
+    return { kind: 'place', location: await this.resolvePlace(userId, req) };
+  }
 
+  // The app sends only the place's ID: name, point and address come from
+  // Geoapify, so a client can't put made-up data on a shared row
+  // (docs/architecture/locations.md). A place already on Yuji under that ID
+  // is returned without calling Geoapify.
+  private async resolvePlace(
+    userId: string,
+    req: Extract<ResolveLocationRequest, { kind: 'place' }>,
+  ): Promise<LocationResponse> {
+    const existing = await this.findPlace(userId, req.placeId);
+    if (existing) return toLocation(existing);
+
+    // Autocomplete's place_id isn't the stable ID; details returns that one
+    const place = await this.places.details(req.placeId);
     let row: LocationRow & LocationSaveRelations;
     try {
       // update: {} makes the first write win; later resolves of the same
       // place get the existing row back unchanged.
       row = await this.prisma.location.upsert({
-        where,
+        where: placeKey(place.placeId),
         create: {
-          provider: PROVIDER,
-          providerPlaceId: req.mapboxId,
-          name: req.name,
-          latitude: req.latitude,
-          longitude: req.longitude,
-          address: req.address,
-          city: req.city,
-          region: req.region,
-          countryCode: req.countryCode,
-          category: req.category ?? null,
+          provider: PLACE_PROVIDER,
+          providerPlaceId: place.placeId,
+          name: place.name,
+          latitude: place.latitude,
+          longitude: place.longitude,
+          address: place.address,
+          city: place.city,
+          region: place.region,
+          countryCode: place.countryCode,
+          category: req.category ?? place.category,
         },
         update: {},
         include: locationSaveInclude(userId),
@@ -85,17 +96,27 @@ export class LocationsService {
         e.code === 'P2002'
       ) {
         row = await this.prisma.location.findUniqueOrThrow({
-          where,
+          where: placeKey(place.placeId),
           include: locationSaveInclude(userId),
         });
       } else {
         throw e;
       }
     }
+    return toLocation(row);
+  }
 
-    return { kind: 'mapbox', location: toLocation(row) };
+  private findPlace(userId: string, placeId: string) {
+    return this.prisma.location.findUnique({
+      where: placeKey(placeId),
+      include: locationSaveInclude(userId),
+    });
   }
 }
+
+const placeKey = (providerPlaceId: string) => ({
+  provider_providerPlaceId: { provider: PLACE_PROVIDER, providerPlaceId },
+});
 
 // The one LocationResponse shape, used by resolve, posts, stories, search and
 // the map.
@@ -147,7 +168,7 @@ export function toLocation(
     ...(row.saves && row.bucketItems
       ? {
           savedByMe:
-            row.provider === PROVIDER &&
+            row.provider !== CUSTOM_PROVIDER &&
             (row.saves.length > 0 || row.bucketItems.length > 0),
         }
       : {}),

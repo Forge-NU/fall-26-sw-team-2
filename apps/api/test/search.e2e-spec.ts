@@ -89,7 +89,7 @@ describeDatabase('Advanced search HTTP + PostgreSQL', () => {
     await prisma.location.createMany({
       data: locations.map((id, i) => ({
         id,
-        provider: i === 3 ? 'custom' : 'mapbox',
+        provider: i === 3 ? 'custom' : 'geoapify',
         providerPlaceId: id,
         name: 'Lisbon place',
         city: 'Lisbon',

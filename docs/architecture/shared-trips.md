@@ -12,7 +12,7 @@ This is the contract for the whole batch: the tables, who can do what, and every
 - The owner **invites** people by username (`trip_invites`). The invitee accepts or declines from their **notifications** (`notifications`).
 - Every trip has a **bucket** (`trip_bucket_items`): places the members want to go, not scheduled onto days. Members only.
 - Anyone can **save places** to their own account (`place_saves`), privately, like saved trips and posts.
-- Only Mapbox places can be saved or added to a bucket. Custom locations belong to one post or story (#94 LOC-2), so PLACE-1 and BUCKET-1 reject `provider = 'custom'` with a 400.
+- Only places from search can be saved or added to a bucket. Custom locations belong to one post or story (#94 LOC-2), so PLACE-1 and BUCKET-1 reject `provider = 'custom'` with a 400.
 
 ## What's built where
 
@@ -234,7 +234,7 @@ Newest first (`created_at`, then `id`). Members only, before and after publishin
 - 404 no such trip, or one you can't see
 
 **`POST /api/trips/:id/bucket`** body `CreateBucketItemRequest` `{ locationId, note? }` → 201 `BucketItemResponse`
-Any member. `locationId` is a Mapbox place from `POST /api/locations/resolve`. Takes a lock on the trip so two adds can't both pass the cap.
+Any member. `locationId` is a place from search from `POST /api/locations/resolve`. Takes a lock on the trip so two adds can't both pass the cap.
 - 400 a custom location, or a note over 280 characters
 - 403 and 404 as for the bucket
 - 404 no such location

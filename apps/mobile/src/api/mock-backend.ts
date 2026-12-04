@@ -9,10 +9,15 @@ import type {
   FeedItem,
   FeedResponse,
   FeedType,
+  GeocodeResponse,
+  LocationCategory,
   LocationResponse,
   PaginatedResponse,
+  PlaceFeatureType,
+  PlaceSearchScope,
   PlaceSuggestion,
   PostResponse,
+  ProviderPlace,
   ResolveLocationRequest,
   ResolveLocationResponse,
   StoriesFeedResponse,
@@ -73,14 +78,14 @@ function mockTrip(title: string, destination: string, startDate: string, endDate
   };
 }
 
-/** A Mapbox place, for other features' mocks */
+/** A place from search, for other features' mocks */
 export function mockLocation(name: string, city: string, latitude: number, longitude: number): LocationResponse {
   const fixture = mockLocations.find(place => place.name === name && place.city === city);
   if (fixture) return { ...fixture };
   return {
     id: mockId('loc'),
-    provider: 'mapbox',
-    providerPlaceId: mockId('mbx'),
+    provider: 'geoapify',
+    providerPlaceId: mockId('osm'),
     name,
     address: null,
     latitude,
@@ -662,54 +667,83 @@ export async function mockDeletePost(id: string): Promise<void> {
   if (trip) refreshDerived(trip);
 }
 
-// Places the mock search knows about, with what /retrieve would return
-const mockPlaces: (PlaceSuggestion & Extract<ResolveLocationRequest, { kind: 'mapbox' }>)[] = [
-  { kind: 'mapbox', mapboxId: 'mock.pena-palace', name: 'Pena Palace', description: 'Sintra, Lisbon, Portugal', latitude: 38.787586, longitude: -9.390616, city: 'Sintra', region: 'Lisbon', countryCode: 'PT' },
-  { kind: 'mapbox', mapboxId: 'mock.quinta-regaleira', name: 'Quinta da Regaleira', description: 'Sintra, Lisbon, Portugal', latitude: 38.796167, longitude: -9.395966, city: 'Sintra', region: 'Lisbon', countryCode: 'PT' },
-  { kind: 'mapbox', mapboxId: 'mock.sintra', name: 'Sintra', description: 'Lisbon, Portugal', latitude: 38.802951, longitude: -9.381692, city: 'Sintra', region: 'Lisbon', countryCode: 'PT' },
-  { kind: 'mapbox', mapboxId: 'mock.belem', name: 'Pastéis de Belém', description: 'R. de Belém 84-92, Lisbon, Portugal', latitude: 38.697464, longitude: -9.203213, city: 'Lisbon', region: 'Lisbon', countryCode: 'PT' },
-  { kind: 'mapbox', mapboxId: 'mock.belem-tower', name: 'Belém Tower', description: 'Lisbon, Portugal', latitude: 38.691584, longitude: -9.215977, city: 'Lisbon', region: 'Lisbon', countryCode: 'PT' },
-  { kind: 'mapbox', mapboxId: 'mock.lisbon', name: 'Lisbon', description: 'Portugal', latitude: 38.722252, longitude: -9.139337, city: 'Lisbon', region: 'Lisbon', countryCode: 'PT' },
-  { kind: 'mapbox', mapboxId: 'mock.praia-rainha', name: 'Praia da Rainha', description: 'Cascais, Lisbon, Portugal', latitude: 38.696392, longitude: -9.420598, city: 'Cascais', region: 'Lisbon', countryCode: 'PT' },
-  { kind: 'mapbox', mapboxId: 'mock.cascais', name: 'Cascais', description: 'Lisbon, Portugal', latitude: 38.697055, longitude: -9.42149, city: 'Cascais', region: 'Lisbon', countryCode: 'PT' },
-  { kind: 'mapbox', mapboxId: 'mock.boca-inferno', name: 'Boca do Inferno', description: 'Cascais, Lisbon, Portugal', latitude: 38.69136, longitude: -9.430774, city: 'Cascais', region: 'Lisbon', countryCode: 'PT' },
+// Places the mock search knows about, with what GET /api/places/details
+// would return. Fields left out are null; no featureType means a point of interest.
+type MockPlace = Pick<ProviderPlace, 'kind' | 'placeId' | 'name' | 'latitude' | 'longitude'> &
+  Partial<Pick<ProviderPlace, 'address' | 'city' | 'region' | 'countryCode' | 'category'>> & {
+    description: string | null;
+    featureType?: PlaceFeatureType;
+  };
+
+const mockPlaces: MockPlace[] = [
+  { kind: 'place', placeId: 'mock.pena-palace', name: 'Pena Palace', description: 'Sintra, Lisbon, Portugal', latitude: 38.787586, longitude: -9.390616, city: 'Sintra', region: 'Lisbon', countryCode: 'PT' },
+  { kind: 'place', placeId: 'mock.quinta-regaleira', name: 'Quinta da Regaleira', description: 'Sintra, Lisbon, Portugal', latitude: 38.796167, longitude: -9.395966, city: 'Sintra', region: 'Lisbon', countryCode: 'PT' },
+  { kind: 'place', placeId: 'mock.sintra', name: 'Sintra', description: 'Lisbon, Portugal', featureType: 'place', latitude: 38.802951, longitude: -9.381692, city: 'Sintra', region: 'Lisbon', countryCode: 'PT' },
+  { kind: 'place', placeId: 'mock.belem', name: 'Pastéis de Belém', description: 'R. de Belém 84-92, Lisbon, Portugal', latitude: 38.697464, longitude: -9.203213, city: 'Lisbon', region: 'Lisbon', countryCode: 'PT' },
+  { kind: 'place', placeId: 'mock.belem-tower', name: 'Belém Tower', description: 'Lisbon, Portugal', latitude: 38.691584, longitude: -9.215977, city: 'Lisbon', region: 'Lisbon', countryCode: 'PT' },
+  { kind: 'place', placeId: 'mock.lisbon', name: 'Lisbon', description: 'Portugal', featureType: 'place', latitude: 38.722252, longitude: -9.139337, city: 'Lisbon', region: 'Lisbon', countryCode: 'PT' },
+  { kind: 'place', placeId: 'mock.praia-rainha', name: 'Praia da Rainha', description: 'Cascais, Lisbon, Portugal', latitude: 38.696392, longitude: -9.420598, city: 'Cascais', region: 'Lisbon', countryCode: 'PT' },
+  { kind: 'place', placeId: 'mock.cascais', name: 'Cascais', description: 'Lisbon, Portugal', featureType: 'place', latitude: 38.697055, longitude: -9.42149, city: 'Cascais', region: 'Lisbon', countryCode: 'PT' },
+  { kind: 'place', placeId: 'mock.boca-inferno', name: 'Boca do Inferno', description: 'Cascais, Lisbon, Portugal', latitude: 38.69136, longitude: -9.430774, city: 'Cascais', region: 'Lisbon', countryCode: 'PT' },
 ];
 
 // Cities, regions and countries for New trip's place search (#163)
-const mockAreas: typeof mockPlaces = [
-  { kind: 'mapbox', mapboxId: 'mock.lisbon', name: 'Lisbon', description: 'Portugal', featureType: 'place', latitude: 38.722252, longitude: -9.139337, region: 'Lisbon', countryCode: 'PT' },
-  { kind: 'mapbox', mapboxId: 'mock.lisbon-district', name: 'Lisbon District', description: 'Portugal', featureType: 'region', latitude: 38.9, longitude: -9.15, countryCode: 'PT' },
-  { kind: 'mapbox', mapboxId: 'mock.porto', name: 'Porto', description: 'Portugal', featureType: 'place', latitude: 41.14961, longitude: -8.61099, region: 'Porto', countryCode: 'PT' },
-  { kind: 'mapbox', mapboxId: 'mock.portugal', name: 'Portugal', description: null, featureType: 'country', latitude: 39.5, longitude: -8, countryCode: 'PT' },
-  { kind: 'mapbox', mapboxId: 'mock.tokyo', name: 'Tokyo', description: 'Japan', featureType: 'place', latitude: 35.6764, longitude: 139.65, region: 'Tokyo', countryCode: 'JP' },
-  { kind: 'mapbox', mapboxId: 'mock.kyoto', name: 'Kyoto', description: 'Japan', featureType: 'place', latitude: 35.0116, longitude: 135.7681, region: 'Kyoto', countryCode: 'JP' },
+const mockAreas: MockPlace[] = [
+  { kind: 'place', placeId: 'mock.lisbon', name: 'Lisbon', description: 'Portugal', featureType: 'place', latitude: 38.722252, longitude: -9.139337, region: 'Lisbon', countryCode: 'PT' },
+  { kind: 'place', placeId: 'mock.lisbon-district', name: 'Lisbon District', description: 'Portugal', featureType: 'region', latitude: 38.9, longitude: -9.15, countryCode: 'PT' },
+  { kind: 'place', placeId: 'mock.porto', name: 'Porto', description: 'Portugal', featureType: 'place', latitude: 41.14961, longitude: -8.61099, region: 'Porto', countryCode: 'PT' },
+  { kind: 'place', placeId: 'mock.portugal', name: 'Portugal', description: null, featureType: 'country', latitude: 39.5, longitude: -8, countryCode: 'PT' },
+  { kind: 'place', placeId: 'mock.tokyo', name: 'Tokyo', description: 'Japan', featureType: 'place', latitude: 35.6764, longitude: 139.65, region: 'Tokyo', countryCode: 'JP' },
+  { kind: 'place', placeId: 'mock.kyoto', name: 'Kyoto', description: 'Japan', featureType: 'place', latitude: 35.0116, longitude: 135.7681, region: 'Kyoto', countryCode: 'JP' },
 ];
 
-// Places with no featureType count as points of interest
-export async function mockSearchPlaces(query: string, types?: readonly string[]): Promise<PlaceSuggestion[]> {
+const toProviderPlace = (place: MockPlace): ProviderPlace => ({
+  kind: 'place',
+  placeId: place.placeId,
+  name: place.name,
+  latitude: place.latitude,
+  longitude: place.longitude,
+  address: place.address ?? null,
+  city: place.city ?? null,
+  region: place.region ?? null,
+  countryCode: place.countryCode ?? null,
+  category: place.category ?? null,
+});
+
+const AREA_TYPES: readonly PlaceFeatureType[] = ['country', 'region', 'district', 'place'];
+
+// An area search finds cities, regions and countries; a poi search finds the rest
+export async function mockSearchPlaces(query: string, scope: PlaceSearchScope = 'poi'): Promise<PlaceSuggestion[]> {
   await mockDelay(250);
   const needle = query.trim().toLowerCase();
   const seen = new Set<string>();
   return [...mockAreas, ...mockPlaces]
-    .filter((place) => !types || types.includes(place.featureType ?? 'poi'))
+    .filter((place) => (scope === 'area') === AREA_TYPES.includes(place.featureType ?? 'poi'))
     .filter((place) => `${place.name} ${place.description ?? ''}`.toLowerCase().includes(needle))
     .filter((place) => {
-      if (seen.has(place.mapboxId)) return false;
-      seen.add(place.mapboxId);
+      if (seen.has(place.placeId)) return false;
+      seen.add(place.placeId);
       return true;
     })
-    .map(({ mapboxId, name, description, featureType }) => ({ mapboxId, name, description, featureType }));
+    .map((place) => ({
+      placeId: place.placeId,
+      name: place.name,
+      description: place.description,
+      featureType: place.featureType ?? 'poi',
+      latitude: place.latitude,
+      longitude: place.longitude,
+      category: place.category ?? null,
+    }));
 }
 
-export async function mockRetrievePlace(mapboxId: string): Promise<ResolveLocationRequest> {
+export async function mockPlaceDetails(placeId: string): Promise<ProviderPlace> {
   await mockDelay(150);
-  const place = [...mockAreas, ...mockPlaces].find((p) => p.mapboxId === mapboxId);
+  const place = [...mockAreas, ...mockPlaces].find((p) => p.placeId === placeId);
   if (!place) mockError(404, 'Place not found');
-  const { description: _description, featureType: _featureType, ...request } = place;
-  return request;
+  return toProviderPlace(place);
 }
 
-// Keyed by id. A Mapbox place is looked up by providerPlaceId, so resolving
+// Keyed by id. A place from search is looked up by providerPlaceId, so resolving
 // the same place twice reuses the row; a pin is always a new row.
 const resolvedLocations = new Map<string, LocationResponse>();
 
@@ -726,15 +760,23 @@ function assertPinUnused(location: LocationResponse) {
 }
 
 // A destination like "Lisbon, Portugal" matches the mock place named in it
-export async function mockGeocodePlace(text: string): Promise<{ latitude: number; longitude: number } | null> {
+export async function mockGeocodePlace(text: string): Promise<GeocodeResponse['point']> {
   await mockDelay(150);
   const needle = text.toLowerCase();
-  const place = mockPlaces.find((p) => needle.includes(p.name.toLowerCase()));
-  return place ? { latitude: place.latitude, longitude: place.longitude } : null;
+  const place = [...mockPlaces, ...mockAreas].find((p) => needle.includes(p.name.toLowerCase()));
+  return place
+    ? {
+        latitude: place.latitude,
+        longitude: place.longitude,
+        featureType: place.featureType ?? 'poi',
+        countryCode: place.countryCode ?? null,
+      }
+    : null;
 }
 
 export async function mockResolveLocation(body: ResolveLocationRequest): Promise<ResolveLocationResponse> {
   await mockDelay();
+  if (body.kind === 'place') return { kind: 'place', location: mockResolvePlace(body.placeId, body.category) };
   const name = body.name.trim();
   if (body.kind === 'custom') {
     if (!name || textLength(name) > 100) mockError(400, 'name must be 1 to 100 characters');
@@ -759,30 +801,38 @@ export async function mockResolveLocation(body: ResolveLocationRequest): Promise
     resolvedLocations.set(pin.id, pin);
     return { kind: 'pin', location: pin };
   }
-  const fixture = mockLocations.find(place => place.providerPlaceId === body.mapboxId);
+  mockError(400, 'kind must be place, custom or pin');
+}
+
+// Like the API: the name and point come from the place's details, and the
+// same place resolves to the same row
+function mockResolvePlace(placeId: string, category?: LocationCategory | null): LocationResponse {
+  const fixture = mockLocations.find((place) => place.providerPlaceId === placeId);
   if (fixture) {
     const location = { ...fixture };
     resolvedLocations.set(location.id, location);
-    return { kind: 'mapbox', location };
+    return location;
   }
-  const existing = [...resolvedLocations.values()].find((l) => l.providerPlaceId === body.mapboxId);
-  if (existing) return { kind: 'mapbox', location: existing };
+  const existing = [...resolvedLocations.values()].find((l) => l.providerPlaceId === placeId);
+  if (existing) return existing;
+  const place = [...mockAreas, ...mockPlaces].find((p) => p.placeId === placeId);
+  if (!place) mockError(404, 'Place not found');
   const location: LocationResponse = {
     id: mockId('loc'),
-    provider: 'mapbox',
-    providerPlaceId: body.mapboxId,
-    name,
-    address: body.address ?? null,
-    latitude: body.latitude,
-    longitude: body.longitude,
-    city: body.city ?? null,
-    region: body.region ?? null,
-    countryCode: body.countryCode?.toUpperCase() ?? null,
-    category: body.category ?? null,
+    provider: 'geoapify',
+    providerPlaceId: placeId,
+    name: place.name,
+    address: place.address ?? null,
+    latitude: place.latitude,
+    longitude: place.longitude,
+    city: place.city ?? null,
+    region: place.region ?? null,
+    countryCode: place.countryCode ?? null,
+    category: category ?? place.category ?? null,
     rating: null,
   };
   resolvedLocations.set(location.id, location);
-  return { kind: 'mapbox', location };
+  return location;
 }
 
 export async function mockCreateStory(body: CreateStoryRequest): Promise<StoryResponse> {
