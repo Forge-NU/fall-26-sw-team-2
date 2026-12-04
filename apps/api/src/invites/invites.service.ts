@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
+import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { toUserSummary, userSummarySelect } from '../common/user-summary';
 import { StorageService } from '../storage/storage.service';
@@ -28,6 +29,7 @@ export class InvitesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   // Invites someone by username and sends them a trip_invite notification.
@@ -80,15 +82,12 @@ export class InvitesService {
         data: { tripId, inviterId: viewerId, inviteeId: invitee.id },
         include: inviteInclude,
       });
-      // TODO(#132 NOTIF-1): write this through NotificationsService.create(tx, ...) once it exists
-      await tx.notification.create({
-        data: {
-          recipientId: invitee.id,
-          actorId: viewerId,
-          type: 'trip_invite',
-          tripId,
-          inviteId: invite.id,
-        },
+      await this.notifications.create(tx, {
+        recipientId: invitee.id,
+        actorId: viewerId,
+        type: 'trip_invite',
+        tripId,
+        inviteId: invite.id,
       });
       return invite;
     });
@@ -192,13 +191,11 @@ export class InvitesService {
         data: { tripId: invite.tripId, userId: viewerId },
         skipDuplicates: true,
       });
-      await tx.notification.create({
-        data: {
-          recipientId: invite.inviterId,
-          actorId: viewerId,
-          type: 'trip_invite_accepted',
-          tripId: invite.tripId,
-        },
+      await this.notifications.create(tx, {
+        recipientId: invite.inviterId,
+        actorId: viewerId,
+        type: 'trip_invite_accepted',
+        tripId: invite.tripId,
       });
     });
   }
