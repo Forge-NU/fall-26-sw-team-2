@@ -6,6 +6,7 @@ import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import { Construct } from 'constructs';
 import {
   CLERK_SECRET_KEYS,
+  GEOAPIFY_SECRET_KEYS,
   DATABASE_NAME,
   DATABASE_USER,
   POSTGRES_FULL_VERSION,
@@ -23,6 +24,7 @@ export class DataStack extends Stack {
   readonly database: rds.DatabaseInstance;
   readonly databaseSecret: secretsmanager.ISecret;
   readonly clerkSecret: secretsmanager.Secret;
+  readonly geoapifySecret: secretsmanager.Secret;
 
   constructor(scope: Construct, id: string, props: StackProps) {
     super(scope, id, { terminationProtection: true, ...props });
@@ -105,8 +107,19 @@ export class DataStack extends Stack {
       removalPolicy: RemovalPolicy.RETAIN,
     });
 
+    // Same pattern: the Geoapify API key for place search (#217 LOC-4)
+    this.geoapifySecret = new secretsmanager.Secret(this, 'GeoapifySecret', {
+      secretName: SECRET_NAMES.geoapify,
+      description: 'Geoapify API key for Yuji staging place search. Fill in the value in the console.',
+      secretObjectValue: Object.fromEntries(
+        GEOAPIFY_SECRET_KEYS.map((key) => [key, SecretValue.unsafePlainText('replace-me')]),
+      ),
+      removalPolicy: RemovalPolicy.RETAIN,
+    });
+
     new CfnOutput(this, 'MediaBucketName', { value: this.mediaBucket.bucketName });
     new CfnOutput(this, 'DatabaseEndpoint', { value: this.database.dbInstanceEndpointAddress });
     new CfnOutput(this, 'ClerkSecretName', { value: SECRET_NAMES.clerk });
+    new CfnOutput(this, 'GeoapifySecretName', { value: SECRET_NAMES.geoapify });
   }
 }

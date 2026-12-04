@@ -25,7 +25,7 @@ async function main() {
     // A 0.2 x 0.2 degree square over Lisbon, spread on a grid
     await client.query(
       `INSERT INTO locations (id, provider, provider_place_id, name, latitude, longitude, updated_at)
-      SELECT ('20000000-0000-4000-a000-' || lpad(n::text, 12, '0'))::uuid, 'mapbox', 'map_fixture_' || n,
+      SELECT ('20000000-0000-4000-a000-' || lpad(n::text, 12, '0'))::uuid, 'geoapify', 'map_fixture_' || n,
         'Fixture ' || n, 38.65 + (n % 71) * 0.0028, -9.25 + (n / 71) * 0.0028, now()
       FROM generate_series(1, $1::int) n`,
       [FIXTURES],

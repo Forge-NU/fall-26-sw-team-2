@@ -27,7 +27,7 @@ With `type`: `{ items, nextCursor }`.
 People include `isFollowing`. Places include coordinates, `postCount` and
 `rating: { average, count } | null`; dropped pins (`provider = 'custom'`, #94)
 are excluded from place results, since they're personal spots. Post text search
-still matches a pin's name, like a Mapbox place's.
+still matches a pin's name, like a place from search's.
 Trips and posts use the existing response shapes. Place ratings use the shared
 #91 mapper and totals from rated posts in published trips. Unrated places have
 `rating: null` and do not match `minRating`; thresholds use the unrounded average.
@@ -43,7 +43,7 @@ reusing one with different filters or sort returns 400.
 
 Search lives in the Maps tab's sheet: `components/search/search-results-panel.tsx`, `search-filters-sheet.tsx`, and the rules in `lib/search/filters.ts` (frames MAP-05a to 05i, 06a, 06b).
 
-- **Scopes and their controls** (`searchControls`). All and Posts: Sort and the Filters button. Places: Sort and a Rating menu. Trips: Sort and a Dates button, which opens the Filters sheet on its calendar. People: only the count. The category chips sit under the scopes on All and Places, and send `category`. The same chip also limits the Mapbox "More places" to that POI category (`poi_category` on `/suggest`).
+- **Scopes and their controls** (`searchControls`). All and Posts: Sort and the Filters button. Places: Sort and a Rating menu. Trips: Sort and a Dates button, which opens the Filters sheet on its calendar. People: only the count. The category chips sit under the scopes on All and Places, and send `category`. The same chip also limits "More places" to that category (`category` on `GET /api/places/autocomplete`).
 - **The Filters sheet** holds only Dates and Rating (Any, 4+, 4.5+), shows only the rows that apply to the scope, and applies each pick at once. There's no Apply or Reset. The Filters button's badge counts the dates and rating that are set. "Clear filters" on the empty state clears the dates, rating and category, and keeps the sort.
 - **Distance isn't in the app.** The API still takes `lat`, `lng` and `radiusKm`, but the app no longer sends them.
 - **The count** ("7 places", "11 results") counts what's loaded, since the API returns no totals, with a + when there's more: "20+ places".

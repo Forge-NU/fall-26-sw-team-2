@@ -137,7 +137,7 @@ export type BucketItemResponse = {
   createdAt: string;
 };
 
-/** Body of POST /api/trips/:id/bucket. locationId is a Mapbox place from POST /api/locations/resolve. */
+/** Body of POST /api/trips/:id/bucket. locationId is a place from POST /api/locations/resolve. */
 export type CreateBucketItemRequest = {
   locationId: string;
   note?: string | null;

@@ -8,14 +8,16 @@ export type LocationRating = {
 };
 
 /**
- * 'mapbox': a shared Mapbox place. 'custom': a pin a user dropped (#94
- * LOC-2), which belongs to one post or story.
+ * 'geoapify': a shared place from place search (OpenStreetMap data via
+ * Geoapify, LOC-4 #217). 'custom': a pin a user dropped (#94 LOC-2), which
+ * belongs to one post or story. 'mapbox': rows from before LOC-4, until the
+ * staging cleanup re-resolves or deletes them; nothing creates new ones.
  */
-export type LocationProvider = 'mapbox' | 'custom';
+export type LocationProvider = 'geoapify' | 'custom' | 'mapbox';
 
 /**
  * What kind of place it is (MAP-2 #46). Set when the place is first created
- * on Yuji, prefilled from the Mapbox POI category mapped to these four, and
+ * on Yuji, prefilled from the provider's category mapped to these four, and
  * never changed after that.
  */
 export type LocationCategory = 'food' | 'hotels' | 'sightseeing' | 'activities';
@@ -24,7 +26,8 @@ export type LocationCategory = 'food' | 'hotels' | 'sightseeing' | 'activities';
 export type LocationResponse = {
   id: string;
   provider: LocationProvider;
-  /** The Mapbox id, or a generated id for a custom pin */
+  /** The place's ID at the provider (for geoapify, an OpenStreetMap ID such as
+   * "w314752241"), or a generated id for a custom pin */
   providerPlaceId: string;
   /** For a custom pin, the name the user typed */
   name: string;
@@ -44,29 +47,112 @@ export type LocationResponse = {
   savedByMe?: boolean;
 };
 
-/** One row of place search results (Mapbox Search Box /suggest) */
+/**
+ * What kind of thing a search result is, for how far the map zooms to it.
+ * 'place' is a city or town.
+ */
+export type PlaceFeatureType =
+  | 'poi'
+  | 'address'
+  | 'street'
+  | 'neighborhood'
+  | 'place'
+  | 'district'
+  | 'region'
+  | 'country';
+
+/** GET /api/places/autocomplete: what to search for */
+export type PlaceSearchScope =
+  /** Points of interest (restaurants, sights, hotels), the default */
+  | 'poi'
+  /** Cities, regions and countries, for a trip's destination */
+  | 'area';
+
+/**
+ * Query of GET /api/places/autocomplete. A poi search should be scoped by a
+ * map viewport (west, south, east, north), a circle (latitude, longitude,
+ * radiusKm) or a country, or same-named places on other continents can win.
+ */
+export type PlaceAutocompleteQuery = {
+  /** At least 2 characters */
+  q: string;
+  scope?: PlaceSearchScope;
+  /** Only places of this category (the map search's category chips) */
+  category?: LocationCategory;
+  west?: number;
+  south?: number;
+  east?: number;
+  north?: number;
+  latitude?: number;
+  longitude?: number;
+  /** 1-1000 */
+  radiusKm?: number;
+  /** ISO 3166-1 alpha-2 */
+  countryCode?: string;
+};
+
+/** One row of place search results (GET /api/places/autocomplete) */
 export type PlaceSuggestion = {
-  mapboxId: string;
+  /** Pass to GET /api/places/details or POST /api/locations/resolve */
+  placeId: string;
   name: string;
   /** e.g. "Sintra, Lisbon, Portugal" */
   description: string | null;
-  /** Mapbox feature_type, e.g. "country", "place" (a city), "poi" */
-  featureType?: string;
+  featureType: PlaceFeatureType;
+  latitude: number;
+  longitude: number;
+  category: LocationCategory | null;
+};
+
+/**
+ * A place from the provider that may not be on Yuji yet: GET
+ * /api/places/details and GET /api/places/category. placeId is the stable ID
+ * a locations row stores as providerPlaceId once it's resolved.
+ */
+export type ProviderPlace = {
+  kind: 'place';
+  placeId: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  address: string | null;
+  city: string | null;
+  region: string | null;
+  countryCode: string | null;
+  category: LocationCategory | null;
+};
+
+/** GET /api/places/category: up to 25 places of one category in a map box */
+export type PlaceCategoryQuery = {
+  category: LocationCategory;
+  west: number;
+  south: number;
+  east: number;
+  north: number;
+};
+
+/** GET /api/places/geocode?q=: where a trip's destination text is */
+export type GeocodeResponse = {
+  /** null when nothing matches */
+  point: {
+    latitude: number;
+    longitude: number;
+    featureType: PlaceFeatureType;
+    countryCode: string | null;
+  } | null;
 };
 
 /** Body of POST /api/locations/resolve */
 export type ResolveLocationRequest =
   | {
-      kind: 'mapbox';
-      mapboxId: string;
-      name: string;
-      latitude: number;
-      longitude: number;
-      address?: string | null;
-      city?: string | null;
-      region?: string | null;
-      countryCode?: string;
-      /** Only used when this request creates the row (first write wins) */
+      /**
+       * A place from search. The API looks it up at the provider by placeId
+       * and stores what the provider returns, not what the app sent.
+       */
+      kind: 'place';
+      placeId: string;
+      /** Only used when this request creates the row (first write wins).
+       * Defaults to the provider's category. */
       category?: LocationCategory | null;
     }
   | {
@@ -84,11 +170,12 @@ export type ResolveLocationRequest =
     };
 
 /**
- * A Mapbox place resolves to a shared locations row, and a dropped pin to a
- * new custom row; either goes on the post or story as locationId. A custom
- * name isn't stored; it goes on the post or story as customLocationName.
+ * A place from search resolves to a shared locations row, and a dropped pin
+ * to a new custom row; either goes on the post or story as locationId. A
+ * custom name isn't stored; it goes on the post or story as
+ * customLocationName.
  */
 export type ResolveLocationResponse =
-  | { kind: 'mapbox'; location: LocationResponse }
+  | { kind: 'place'; location: LocationResponse }
   | { kind: 'pin'; location: LocationResponse }
   | { kind: 'custom'; name: string };

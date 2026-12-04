@@ -51,8 +51,8 @@ test('posts with no location are never grouped under a place', () => {
   );
 });
 
-test('only a Mapbox place or a dropped pin can be rated (the rating row shows for a locationId)', () => {
-  assert.equal(canRateLocation({ kind: 'mapbox', location: { id: 'loc-1' } }), true);
+test('only a place from search or a dropped pin can be rated (the rating row shows for a locationId)', () => {
+  assert.equal(canRateLocation({ kind: 'place', location: { id: 'loc-1' } }), true);
   assert.equal(canRateLocation({ kind: 'pin', location: { id: 'pin-1' } }), true);
   assert.equal(canRateLocation({ kind: 'custom', name: 'Tram 28' }), false);
   assert.equal(canRateLocation(null), false);
@@ -65,13 +65,7 @@ test('mock: create takes no location, but not both kinds or a rating without a p
   const today = todayLocalIso();
   const trip = await mockCreateTrip({ title: 'No location', destination: 'Lisbon, Portugal', startDate: today, endDate: today });
   const media = [{ s3Key: 'users/user_mock/posts/x.jpg', mediaType: 'image' }];
-  const { location } = await mockResolveLocation({
-    kind: 'mapbox',
-    mapboxId: 'mock.post-4',
-    name: 'Pena Palace',
-    latitude: 38.787586,
-    longitude: -9.390616,
-  });
+  const { location } = await mockResolveLocation({ kind: 'place', placeId: 'mock.pena-palace' });
 
   const post = await mockCreatePost({ tripId: trip.id, visitedOn: today, media });
   assert.equal(post.location, null);

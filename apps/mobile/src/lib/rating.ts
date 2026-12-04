@@ -48,7 +48,7 @@ export function stepRating(current: number | null, step: 1 | -1): number | null 
 
 /**
  * Whether a new pick is the same ratable place as before, so the rating stays.
- * Mapbox places and dropped pins are compared by their locations row; a custom
+ * places from search and dropped pins are compared by their locations row; a custom
  * name or no location never matches. Which picks can be rated at all is
  * canRateLocation in lib/picked-location.ts.
  */

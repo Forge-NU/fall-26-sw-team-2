@@ -43,7 +43,7 @@ describe('Place ratings (e2e)', () => {
       ['Pastéis de Belém', 'Belém Tower'].map((name, i) =>
         prisma.location.create({
           data: {
-            provider: 'mapbox',
+            provider: 'geoapify',
             providerPlaceId: `test.rating.${owner.id}.${i}`,
             name,
             latitude: 38.697464,
@@ -449,7 +449,7 @@ describe('Place ratings (e2e)', () => {
   });
 
   describe('database constraints', () => {
-    it('rejects a rating outside 1-5 or without a Mapbox place', async () => {
+    it('rejects a rating outside 1-5 or without a place from search', async () => {
       const trip = await createTrip(owner);
       const row = (data: Record<string, unknown>) =>
         prisma.post.create({

@@ -19,7 +19,7 @@ describe('Saved places', () => {
   const service = new SavesService(prisma as unknown as PrismaService);
   beforeEach(() => {
     jest.resetAllMocks();
-    prisma.location.findUnique.mockResolvedValue({ provider: 'mapbox' });
+    prisma.location.findUnique.mockResolvedValue({ provider: 'geoapify' });
   });
 
   it('uses ON CONFLICT DO NOTHING, with no public save count', async () => {
@@ -74,7 +74,7 @@ describe('Saved places', () => {
     });
   it('returns 404 if a place is deleted between validation and insert', async () => {
     prisma.location.findUnique
-      .mockResolvedValueOnce({ provider: 'mapbox' })
+      .mockResolvedValueOnce({ provider: 'geoapify' })
       .mockResolvedValueOnce(null);
     prisma.placeSave.createMany.mockRejectedValue(fkError());
     await expect(service.savePlace(userId, locationId)).rejects.toThrow(
@@ -98,7 +98,7 @@ describe('Saved places', () => {
       nextCursor: null,
     });
     expect(prisma.placeSave.findMany).toHaveBeenCalledWith({
-      where: { userId, location: { provider: 'mapbox' } },
+      where: { userId, location: { provider: { not: 'custom' } } },
       orderBy: [{ createdAt: 'desc' }, { locationId: 'desc' }],
       include: { location: true },
       take: 21,
@@ -123,8 +123,8 @@ describe('Saved places', () => {
       createdAt: date,
       location: {
         id: locationId,
-        provider: 'mapbox',
-        providerPlaceId: 'mapbox.1',
+        provider: 'geoapify',
+        providerPlaceId: 'n1',
         name: 'Cafe',
         address: null,
         latitude: new Prisma.Decimal('38.7'),

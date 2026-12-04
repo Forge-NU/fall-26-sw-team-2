@@ -65,7 +65,7 @@ describe('Map (e2e)', () => {
   ) {
     const row = await prisma.location.create({
       data: {
-        provider: 'mapbox',
+        provider: 'geoapify',
         providerPlaceId: `test-map-${randomUUID()}`,
         name: 'Test place',
         latitude,
@@ -265,7 +265,7 @@ describe('Map (e2e)', () => {
       // 360 places in a 0.36 x 0.36 degree square of the Southern Ocean
       const rows = Array.from({ length: 360 }, (_, i) => ({
         id: randomUUID(),
-        provider: 'mapbox',
+        provider: 'geoapify',
         providerPlaceId: `test-map-${randomUUID()}`,
         name: `Crowded ${i}`,
         latitude: -55 - Math.floor(i / 19) * 0.019,
@@ -604,10 +604,10 @@ describe('Map (e2e)', () => {
   });
 
   describe('GET /api/locations/lookup', () => {
-    it('finds a Mapbox place someone has tagged', async () => {
+    it('finds a place from search someone has tagged', async () => {
       const found = await http()
         .get('/api/locations/lookup')
-        .query({ mapboxId: shared.providerPlaceId })
+        .query({ placeId: shared.providerPlaceId })
         .set(as(me))
         .expect(200);
       expect(found.body as LocationDetailResponse).toMatchObject({
@@ -617,21 +617,21 @@ describe('Map (e2e)', () => {
     });
 
     it("is a 404 for a place nobody has tagged, and doesn't create it", async () => {
-      const mapboxId = `test-map-untagged-${randomUUID()}`;
+      const placeId = `test-map-untagged-${randomUUID()}`;
       await http()
         .get('/api/locations/lookup')
-        .query({ mapboxId })
+        .query({ placeId })
         .set(as(me))
         .expect(404);
       expect(
-        await prisma.location.count({ where: { providerPlaceId: mapboxId } }),
+        await prisma.location.count({ where: { providerPlaceId: placeId } }),
       ).toBe(0);
     });
 
     it("doesn't find a dropped pin by its id", async () => {
       await http()
         .get('/api/locations/lookup')
-        .query({ mapboxId: cove.providerPlaceId })
+        .query({ placeId: cove.providerPlaceId })
         .set(as(me))
         .expect(404);
     });

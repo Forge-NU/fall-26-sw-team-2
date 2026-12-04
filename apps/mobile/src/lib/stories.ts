@@ -58,7 +58,7 @@ export function storyAfterLeaving(
   return previous.slice(0, index).reverse().find(stillThere) ?? null;
 }
 
-/** The place name a story shows, from Mapbox or typed in */
+/** The place name a story shows, from search or typed in */
 export function storyPlaceName(story: Pick<StoryResponse, 'location' | 'customLocationName'>): string | null {
   return story.location?.name ?? story.customLocationName ?? null;
 }

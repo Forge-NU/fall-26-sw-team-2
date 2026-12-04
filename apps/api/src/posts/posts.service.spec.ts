@@ -250,7 +250,7 @@ describe('PostsService', () => {
       expect(prisma.post.create).not.toHaveBeenCalled();
     });
 
-    it('saves a rating on a Mapbox place and refreshes its rating', async () => {
+    it('saves a rating on a place from search and refreshes its rating', async () => {
       prisma.location.findUnique.mockResolvedValue({ id: locationId });
       prisma.trip.findUnique.mockResolvedValue(
         makeTrip({ status: 'published' }),
@@ -502,7 +502,7 @@ describe('PostsService', () => {
       expect(storage.deleteObjects).toHaveBeenCalledWith([]);
     });
 
-    it('switching to a Mapbox place clears the custom name', async () => {
+    it('switching to a place from search clears the custom name', async () => {
       prisma.location.findUnique.mockResolvedValue({ id: locationId });
       await service.update(ownerId, postId, { locationId });
       expect(prisma.post.update).toHaveBeenCalledWith(

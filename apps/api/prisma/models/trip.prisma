@@ -12,7 +12,7 @@ enum TripStatus {
 // #163 REB-6:
 // - description is no longer read or written (trips have no description).
 //   The column stays so no data is lost; it can be dropped later.
-// - location_id: the place picked in New trip, always a Mapbox place (a city,
+// - location_id: the place picked in New trip, always a place from search (a city,
 //   region or country), never a dropped pin. Null for trips made before it
 //   existed; `destination` stays the display text either way.
 // - cover_media_id: the trip photo the owner picked, one of the trip's own

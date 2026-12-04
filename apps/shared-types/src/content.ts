@@ -48,7 +48,7 @@ export type ActiveTripsResponse = {
 export type CreateTripRequest = {
   title: string; // 1-100 characters
   destination: string; // 1-100 characters
-  /** From POST /api/locations/resolve; must be a Mapbox place, not a pin */
+  /** From POST /api/locations/resolve; must be a place from search, not a pin */
   locationId?: string | null;
   startDate: string; // YYYY-MM-DD
   endDate: string; // YYYY-MM-DD
@@ -110,7 +110,7 @@ export type CreatePostRequest = {
   tripId: string;
   visitedOn: string; // YYYY-MM-DD, within the trip's dates
   caption?: string | null; // up to 2,200 characters
-  locationId?: string; // a Mapbox place or a dropped pin
+  locationId?: string; // a place from search or a dropped pin
   customLocationName?: string; // 1-100 characters
   rating?: number | null; // 1-5 stars for the place
   media: CreatePostMedia[]; // 1-30, carousel order

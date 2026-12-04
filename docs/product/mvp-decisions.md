@@ -115,7 +115,7 @@ Every trip has a **bucket**: a list of places its members want to go. It's where
 
 - Each bucket place is a place, the member who added it, and an optional note of up to 280 characters.
 - A place can be in a bucket only once. A bucket holds at most 200 places.
-- Only Mapbox places can be added. Custom locations can't, with or without a dropped pin, because a pin belongs to the one post or story that made it (see [Locations](#locations)).
+- Only places from search can be added. Custom locations can't, with or without a dropped pin, because a pin belongs to the one post or story that made it (see [Locations](#locations)).
 - The bucket is an unordered list. Bucket places aren't scheduled onto days of the trip.
 - When a collaborator leaves or is removed, the places they added stay in the bucket.
 
@@ -128,12 +128,12 @@ The Trips section of the Saved tab has a **Planning** list of the trips you own 
 A post is media within a trip, with a caption and a location.
 
 - Every post belongs to exactly one trip, and posts can't exist without a trip. A post's author is always its trip's owner.
-- A post can have one location, and it's optional. It can be a Mapbox place, a custom name, or nothing (see [Locations](#locations)). A post with no location shows no location row, isn't on the map, and can't be rated. The owner can add, change, or remove it later.
+- A post can have one location, and it's optional. It can be a place from search, a custom name, or nothing (see [Locations](#locations)). A post with no location shows no location row, isn't on the map, and can't be rated. The owner can add, change, or remove it later.
 - Each post has a date (the day it happened). It's required, it must fall within the trip's dates, and it defaults to today if today is within them, otherwise to the trip's start date.
 - A trip shows its posts in date order, oldest first. Posts on the same date are shown in the order they were added.
 - Media: 1 to 30 photos or videos per post, in the order the user picked them (see [Media limits](#media-limits)).
 - Caption: optional, up to 2,200 characters.
-- Rating: optional, 1 to 5 stars, rating the post's place (#91 RATE-1, #92 RATE-2). Only a post with a Mapbox place or a dropped pin can be rated. A custom name without a pin, or no location, can't, and switching to either clears the rating.
+- Rating: optional, 1 to 5 stars, rating the post's place (#91 RATE-1, #92 RATE-2). Only a post with a place from search or a dropped pin can be rated. A custom name without a pin, or no location, can't, and switching to either clears the rating.
 - Only the trip's owner can add, edit, or delete posts in it. Collaborators on a shared trip can't (see [Shared trips](#shared-trips)). Deleting a post permanently deletes its media (including the S3 objects), likes, saves, and comments.
 - A post isn't created until every upload has succeeded. If an upload fails, the app keeps the post as a local draft with a Retry option.
 
@@ -141,19 +141,22 @@ Cut from the MVP: interest tags, tagging other users in posts, several locations
 
 ## Locations
 
-- A location is either a **Mapbox place** (picked from search, stored with its Mapbox ID, name, and coordinates) or a **custom location** (a name the user typed when search had no result).
+- A location is either a **place from search** (picked from search, stored with its provider ID, name, address, and coordinates as the provider returns them) or a **custom location** (a name the user typed when search had no result).
 - A custom location can have a **dropped pin** (#94 LOC-2). The user places it on a map, and the app warns that anyone can see the pin.
   - A pinned custom location gets coordinates, so it shows on the map, appears in post and trip distance filters, and can be rated.
   - Each pin is its own location row and belongs to the one post or story that made it. Pins are never merged, and deleting the post or story, or changing its location, deletes the pin.
   - Pins stay out of place search, saved places and trip buckets, because they're personal spots rather than shared places.
 - A custom name without a pin has no coordinates, so it shows on the post but not on the map, and it can't be rated.
-- Two posts tagged at the same Mapbox place share one location row. That shared row is what lets the map and place search group posts by place.
+- Two posts tagged at the same place share one location row. That shared row is what lets the map and place search group posts by place.
 - A place's rating is the average of the ratings on posts at that place in published trips, shown with how many ratings it has (#91 RATE-1).
-- **Mapbox storage terms** (confirmed for #37 LOC-1, checked 2026-10-17):
-  - **Search Box API:** results are for temporary use only and can't be stored. Storing them needs a separate agreement with Mapbox sales. ([Search Box API](https://docs.mapbox.com/api/search/search-box/))
-  - **Geocoding API:** results can be stored indefinitely only when requested with `permanent=true`. That needs a credit card on file (or an enterprise contract), is billed separately per 1,000 requests with no free tier, and is for our own use only (no redistribution). ([Geocoding API](https://docs.mapbox.com/api/search/geocoding/), [temporary vs. permanent](https://docs.mapbox.com/help/dive-deeper/understand-temporary-vs-permanent-geocoding/), [pricing](https://www.mapbox.com/pricing))
-  - **Permanent geocoding has no POIs.** It covers addresses, places, neighborhoods and so on, but not restaurants, landmarks or shops.
-  - **Open decision, escalated:** the MVP stores POI rows (name and coordinates) picked from search, and neither API allows that as-is. Until the team decides (ask Mapbox sales, limit stored places to permanent-geocoding results, or change provider), the `locations` table and the resolve endpoint (`docs/architecture/locations.md`) are built against the current design.
+- **Place provider: Geoapify** (decided 2026-12-04, #217 LOC-4; closes the storage decision opened for #37 LOC-1).
+  - **Why not Mapbox:** Search Box results can't be stored at all, its places may only be shown on a Mapbox map (ours is an Apple map, `react-native-maps`), and permanent geocoding has no points of interest and no free tier. ([Search Box API](https://docs.mapbox.com/api/search/search-box/), [temporary vs. permanent](https://docs.mapbox.com/help/dive-deeper/understand-temporary-vs-permanent-geocoding/))
+  - **Why not Apple or Google:** both forbid storing their places beyond a place ID.
+  - **Geoapify** (OpenStreetMap data) allows storing results and showing them on any map, with attribution. The free tier is 3,000 credits a day.
+  - A test on 2026-12-04 found 22 of 22 places from our trips (Lisbon, Sintra, Porto, Copenhagen, Tokyo, Boston, NYC), restaurants included, once queries were scoped to points of interest in an area. Cities and countries resolved correctly. Hotel coverage looks thin in Tokyo.
+  - **The app never calls the provider.** Search goes through the API, which holds the key, caches responses for a day, and looks a place up itself when it's stored, rather than trusting what the app sends.
+  - **Every place search is scoped** to the map's viewport, a circle around the trip, or the trip's country. Without that, same-named places elsewhere win ("Tivoli Gardens" in Copenhagen returned a street 6,000 km away).
+  - **Attribution:** "Powered by Geoapify" and "© OpenStreetMap contributors" show wherever its places do: place search results, the map when it shows places from search, and a new place's sheet.
 
 ## Stories
 
@@ -180,7 +183,7 @@ Cut from the MVP: interest tags, tagging other users in posts, several locations
 ### Saves
 
 - Users can save whole trips, individual posts, and places. Saving and unsaving are idempotent.
-- Only Mapbox places can be saved. Custom locations can't, with or without a dropped pin (see [Locations](#locations)).
+- Only places from search can be saved. Custom locations can't, with or without a dropped pin (see [Locations](#locations)).
 - Saving a place to your account is separate from adding it to a trip's bucket (see [Shared trips](#shared-trips)). Your saved places are your own, and a bucket belongs to the trip's members.
 - Saved items show in the Saved tab in the bottom bar (see [Feed and navigation](#feed-and-navigation)), with sections for trips, posts and places. Only you can see what you've saved.
 
@@ -211,23 +214,23 @@ Cut from the MVP: interest tags, tagging other users in posts, several locations
 
 ## Map and search
 
-- The map shows posts from published trips that have coordinates (a Mapbox place or a dropped pin), within the visible area.
+- The map shows posts from published trips that have coordinates (a place from search or a dropped pin), within the visible area.
 - Tapping a location shows the published posts and trips tagged there.
 - **Audience** (proposed in #46 MAP-2, matching MAP-1's toggle; confirm with the team): the map's menu is **Me, Friends (default), Global**.
   - **Global** is every published post, with each place's overall rating.
   - **Friends** is posts by people you follow (not you), and each place's rating counts only their posts.
   - **Me** is your own posts, including your drafts. Your drafts never show on anyone else's map, or on your Friends or Global map.
   - A traveler's map (#95 MAP-4) shows one person's posts the same way: their published posts, plus their drafts when it's your own map.
-- **Category** (proposed in #46 MAP-2; confirm with the team): every place is one of **food, hotels, sightseeing, activities**. It's set when the place is first created on Yuji (its first post or save), prefilled from Mapbox's category, and the person can change it then. After that it never changes. The map and place search can filter by it.
+- **Category** (proposed in #46 MAP-2; confirm with the team): every place is one of **food, hotels, sightseeing, activities**. It's set when the place is first created on Yuji (its first post or save), prefilled from the provider's category, and the person can change it then. After that it never changes. The map and place search can filter by it.
 - Search covers people, places, published trips and posts (#93 SRCH-3, #96 SRCH-4):
   - **People** match on username and first and last name.
   - **Places** are locations with posts in published trips, with their post count and rating. Dropped pins are left out.
   - **Trips** are published trips, matched on title, destination and description.
   - **Posts** are posts in published trips, matched on caption and location name.
-- On the Map tab, place search also lists real-world places from Mapbox under **More places**, below the app's own places (decided 2026-11-24, #153). Without them, a place could only be found once someone had tagged it.
-  - A Mapbox place that's already a Yuji place is left out, so it isn't listed twice.
+- On the Map tab, place search also lists real-world places from search under **More places**, below the app's own places (decided 2026-11-24, #153). Without them, a place could only be found once someone had tagged it.
+  - A place that's already a Yuji place is left out, so it isn't listed twice.
   - Tapping one moves the map there. Viewing it stores nothing. It becomes a Yuji place when someone posts there or saves it.
-  - The app calls Mapbox directly for now. Moving this to the server is post-MVP (#155 LOC-3).
+  - Search goes through the API (#217 LOC-4, which replaced #155 LOC-3); see [Locations](#locations).
 - Search results can be filtered:
 
   | Filter | Applies to | Matches when |

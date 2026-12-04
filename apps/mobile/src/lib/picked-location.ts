@@ -2,7 +2,7 @@
 // out of the picker component so node --test can import it.
 import type { ResolveLocationResponse } from 'shared-types';
 
-// A shared Mapbox place, a pin the user dropped (#94 LOC-2), or just a name
+// A shared place from search, a pin the user dropped (#94 LOC-2), or just a name
 export type PickedLocation = ResolveLocationResponse;
 
 // Matches posts.custom_location_name. A pin's name follows the same rule.
@@ -19,8 +19,8 @@ export function locationSubtitle(value: PickedLocation): string | null {
   return [value.location.city, value.location.countryCode].filter(Boolean).join(', ') || null;
 }
 
-// The location fields for POST /api/posts and POST /api/stories. A Mapbox
-// place and a dropped pin are both locations rows; a custom name isn't.
+// The location fields for POST /api/posts and POST /api/stories. A place from
+// search and a dropped pin are both locations rows; a custom name isn't.
 export function toLocationFields(
   value: PickedLocation,
 ): { locationId: string } | { customLocationName: string } {
@@ -28,7 +28,7 @@ export function toLocationFields(
 }
 
 // Whether a post with this location can be rated: it needs a locationId, so a
-// Mapbox place or a dropped pin. A custom name or no location (#143 POST-4)
+// place from search or a dropped pin. A custom name or no location (#143 POST-4)
 // can't be. For the composer's "Rate this place" row (#92 RATE-2).
 export function canRateLocation(value: PickedLocation | null): boolean {
   return value != null && value.kind !== 'custom';

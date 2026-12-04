@@ -15,7 +15,7 @@ import {
   toLocation,
 } from '../locations/locations.service';
 import { toLocationRating } from '../locations/location-ratings';
-import { CUSTOM_PROVIDER } from '../locations/custom-locations';
+import { CUSTOM_PROVIDER, PLACE_PROVIDER } from '../locations/custom-locations';
 import { PaginationQueryDto } from '../common/pagination';
 import type {
   LocationDetailResponse,
@@ -170,18 +170,18 @@ export class MapService {
     return this.toDetail(viewerId, location, toPageFilter(query));
   }
 
-  // A Mapbox place someone has already tagged, so the app can tell a place
-  // that's already on Yuji from a new one. Never creates a row.
+  // A place from search someone has already tagged, so the app can tell a
+  // place that's already on Yuji from a new one. Never creates a row.
   async lookup(
     viewerId: string,
-    mapboxId: string,
+    placeId: string,
     query: LocationFilterQueryDto,
   ): Promise<LocationDetailResponse> {
     const location = await this.prisma.location.findUnique({
       where: {
         provider_providerPlaceId: {
-          provider: 'mapbox',
-          providerPlaceId: mapboxId,
+          provider: PLACE_PROVIDER,
+          providerPlaceId: placeId,
         },
       },
       include: locationSaveInclude(viewerId),
@@ -325,7 +325,7 @@ export class MapService {
   }
 
   // 404 for a place that doesn't exist, or a dropped pin with no matching
-  // post. A Mapbox place with none just has empty lists.
+  // post. A place from search with none just has empty lists.
   private async assertPageVisible(
     viewerId: string,
     id: string,

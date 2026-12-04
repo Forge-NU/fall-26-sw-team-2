@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MapBounds, MapPinsResponse } from 'shared-types';
 
-import { searchMapboxCategory, type MapboxPlace } from '@/api/locations';
+import { searchPlacesInCategory, type ProviderPlace } from '@/api/locations';
 import { getMapPins, mapScope, type MapFilters } from '@/api/map';
 import { queryKeys } from '@/api/query-keys';
 import { pinsExtent, regionToBounds, roundBounds, WORLD_BOUNDS, type MapRegion } from '@/lib/map/live-map';
@@ -18,7 +18,7 @@ const EMPTY: MapPinsResponse = { pins: [], clustered: false, totals: { locationC
  * The pins for the map's region and filters (MAP-3 #47). One request per
  * settled viewport, keyed on the rounded bounds, and the last pins stay up
  * while the next ones load or if they fail. With a category on, also the
- * Mapbox places of that category that aren't on Yuji yet.
+ * places of that category from search that aren't on Yuji yet.
  */
 export function useMapPins(region: MapRegion | null, filters: MapFilters) {
   const [bounds, setBounds] = useState<MapBounds | null>(null);
@@ -43,9 +43,9 @@ export function useMapPins(region: MapRegion | null, filters: MapFilters) {
   });
 
   const category = filters.category;
-  const mapbox = useQuery({
-    queryKey: queryKeys.mapboxCategory(bounds, category),
-    queryFn: ({ signal }) => searchMapboxCategory(category!, bounds!, signal),
+  const provider = useQuery({
+    queryKey: queryKeys.providerCategory(bounds, category),
+    queryFn: ({ signal }) => searchPlacesInCategory(category!, bounds!, signal),
     enabled: bounds !== null && category !== null,
     staleTime: 10 * 60_000,
     placeholderData: (previous, previousQuery) =>
@@ -70,14 +70,14 @@ export function useMapPins(region: MapRegion | null, filters: MapFilters) {
 
   const data = pins.data ?? EMPTY;
 
-  // Mapbox places already on Yuji show as Yuji pins instead
-  const newPlaces = useMemo<MapboxPlace[]>(() => {
-    if (!category || !mapbox.data) return [];
+  // Places already on Yuji show as Yuji pins instead
+  const newPlaces = useMemo<ProviderPlace[]>(() => {
+    if (!category || !provider.data) return [];
     const onYuji = new Set(
-      data.pins.flatMap((pin) => (pin.kind === 'place' && pin.location.provider === 'mapbox' ? [pin.location.providerPlaceId] : [])),
+      data.pins.flatMap((pin) => (pin.kind === 'place' && pin.location.provider !== 'custom' ? [pin.location.providerPlaceId] : [])),
     );
-    return mapbox.data.filter((place) => !onYuji.has(place.mapboxId));
-  }, [category, mapbox.data, data.pins]);
+    return provider.data.filter((place) => !onYuji.has(place.placeId));
+  }, [category, provider.data, data.pins]);
 
   return {
     ...data,

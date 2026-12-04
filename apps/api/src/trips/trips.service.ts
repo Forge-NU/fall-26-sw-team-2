@@ -592,7 +592,7 @@ export class TripsService {
 
 type Db = Pick<Prisma.TransactionClient, 'location' | 'postMedia'>;
 
-// A trip's place is a shared Mapbox place (a city, region or country). Never
+// A trip's place is a shared place from search (a city, region or country). Never
 // a dropped pin: pins belong to one post or story and are deleted with it.
 async function assertTripPlace(db: Db, locationId: string) {
   const location = await db.location.findUnique({

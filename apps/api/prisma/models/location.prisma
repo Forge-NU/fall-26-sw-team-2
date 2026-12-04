@@ -1,7 +1,9 @@
 // Two kinds of row (docs/architecture/locations.md):
-// - provider = 'mapbox': a shared Mapbox place, deduplicated by
-//   (provider, provider_place_id). Many posts and stories can use it, and it's
-//   never deleted.
+// - provider = 'geoapify': a shared place from search (LOC-4 #217),
+//   deduplicated by (provider, provider_place_id). provider_place_id is the
+//   OpenStreetMap ID ("w314752241") when Geoapify has one, else Geoapify's
+//   place_id. Many posts and stories can use it, and it's never deleted.
+//   Rows from before LOC-4 have provider = 'mapbox' until the staging cleanup.
 // - provider = 'custom': a pin a user dropped (#94 LOC-2). Never deduplicated
 //   (provider_place_id is a generated UUID), and belongs to the one post or
 //   story that uses it. Triggers on posts and stories delete it once that post
@@ -10,11 +12,11 @@
 // A custom name without a pin isn't a row; it's posts.custom_location_name.
 // Check constraints (added in the migrations): latitude -90 to 90, longitude
 // -180 to 180; 0 <= rating_count and rating_count <= rating_sum <=
-// 5 * rating_count; provider is 'mapbox' or 'custom'; created_by only on
+// 5 * rating_count; provider is 'geoapify', 'mapbox' or 'custom'; created_by only on
 // custom rows.
 // What kind of place it is (MAP-2 #46), for the map's and place search's
 // category filter. Set when the place is first created on Yuji, from the
-// Mapbox POI category mapped to these four (the person can change it), and
+// Geoapify category mapped to these four (the person can change it), and
 // never changed after that. Null for places created before it existed, and
 // for dropped pins without one.
 enum LocationCategory {
@@ -48,7 +50,7 @@ model Location {
   // recomputing. The average is rating_sum / rating_count.
   ratingCount     Int      @default(0) @map("rating_count")
   ratingSum       Int      @default(0) @map("rating_sum")
-  // Who dropped the pin, so only they can attach it. Null for Mapbox places,
+  // Who dropped the pin, so only they can attach it. Null for places from search,
   // and for a pin whose user was deleted (the cleanup job removes those).
   createdBy       String?  @map("created_by")
   createdAt       DateTime @default(now()) @map("created_at")

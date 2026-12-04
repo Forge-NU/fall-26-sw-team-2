@@ -19,16 +19,12 @@ export type TripFormErrors = Partial<Record<keyof TripFormValues, string>>;
 
 export const TRIP_LIMITS = { title: 100, destination: 100 } as const;
 
-// What New trip's place search shows: cities, regions and countries (#163),
-// as Mapbox Search Box feature types
-export const TRIP_PLACE_TYPES = ['country', 'region', 'district', 'place'] as const;
-
 // Counts code points, the way Postgres does, so ❤️ is 2
 export function charCount(text: string): number {
   return [...text].length;
 }
 
-// Cuts to `max` code points, so a long Mapbox name still fits the column
+// Cuts to `max` code points, so a long place name still fits the column
 function clip(text: string, max: number): string {
   return [...text].slice(0, max).join('');
 }

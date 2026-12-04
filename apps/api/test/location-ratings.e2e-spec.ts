@@ -38,7 +38,7 @@ describe('refreshLocationRatings (e2e)', () => {
       ['rated', 'empty'].map((name) =>
         prisma.location.create({
           data: {
-            provider: 'mapbox',
+            provider: 'geoapify',
             providerPlaceId: `test.refresh.${user.id}.${name}`,
             name,
             latitude: 38.7,

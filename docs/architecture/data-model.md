@@ -197,12 +197,12 @@ Only the rules that cross features are listed here. Column types and lengths fol
 ### locations
 
 - From #17:
-  - Unique `(provider, provider_place_id)`. `provider` is `mapbox` for now.
+  - Unique `(provider, provider_place_id)`. `provider` is `geoapify` (#217 LOC-4), or `mapbox` for rows from before it.
   - `address`, `city`, `region`, and `country_code` are optional.
   - Index `(latitude, longitude)` for map bounding-box queries. We can move to PostGIS later if we need radius search.
-- **Suggestion (Christian):** keep rows to Mapbox places only, with custom names stored on the post or story (see [posts](#posts)). Then a location never belongs to one user and is never deleted.
+- **Suggestion (Christian):** keep rows to places from search only, with custom names stored on the post or story (see [posts](#posts)). Then a location never belongs to one user and is never deleted.
 - **Changed in #94 (LOC-2):** a dropped pin is also a `locations` row (`provider = 'custom'`), owned by one user and deleted with its post or story. A custom name without a pin still goes on the post or story. See [`locations.md`](locations.md#dropped-pins).
-- Storage terms are pending #37 (LOC-1). If Mapbox doesn't allow storing coordinates permanently, this table changes.
+- Storage terms: settled by moving to Geoapify, which allows storing (#217 LOC-4, DOC-1).
 
 ### stories
 
@@ -263,7 +263,7 @@ There are no soft deletes. Deleting a row deletes everything under it through `O
 | `trip_saves.trip_id` → `trips` | Cascade |
 | `comments.parent_comment_id` → `comments` | Cascade (deleting a comment deletes its replies) |
 | `comments.reply_to_user_id` → `users` | Set null (the exception to the cascade rule: the @mention isn't owned by the mentioned user, so the reply stays) |
-| `posts.location_id`, `stories.location_id` → `locations` | Restrict. Mapbox places are shared and never deleted; a dropped pin (#94) is deleted by a trigger once its post or story is gone. |
+| `posts.location_id`, `stories.location_id` → `locations` | Restrict. places from search are shared and never deleted; a dropped pin (#94) is deleted by a trigger once its post or story is gone. |
 
 ### S3 objects
 
@@ -351,6 +351,6 @@ Suggestions (Christian):
 - Remove `cover_image_key`, and have the trip card use the first photo of its first post.
 - Remove `posts.author_id`, and read the author through the trip.
 - Store custom locations as `posts.custom_location_name` next to a nullable `posts.location_id`, with the exactly-one check constraint, instead of as `locations` rows. `locationIds` then becomes `locationId` or `customLocationName`.
-- Use `provider = "mapbox"` in examples, not `google`.
+- Use `provider = "geoapify"` in examples.
 - Publishing an already-published trip succeeds without changing it.
 - Name the active-trips endpoint `GET /api/me/trips/active`.

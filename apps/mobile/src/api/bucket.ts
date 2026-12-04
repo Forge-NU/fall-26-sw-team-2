@@ -5,7 +5,7 @@
 // Rules (#129 DOC-3): members only. Any member can add a place; you can edit
 // the note on or remove places you added, and the owner can remove any place.
 // A place is in a bucket once, a bucket holds MAX_BUCKET_PLACES, and only
-// Mapbox places can be added.
+// places from search can be added.
 import type {
   BucketItemResponse,
   CreateBucketItemRequest,

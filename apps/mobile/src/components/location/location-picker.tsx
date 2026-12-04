@@ -11,7 +11,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { PlaceSuggestion } from 'shared-types';
 
-import { newSearchSessionToken, resolveLocation, retrievePlace } from '@/api/locations';
+import { resolveLocation } from '@/api/locations';
+import { PlaceAttribution } from '@/components/location/place-attribution';
 import { Icon } from '@/components/icon';
 import { DropPinSheet } from '@/components/location/drop-pin-sheet';
 import { AppText } from '@/components/ui/app-text';
@@ -21,6 +22,7 @@ import { ScreenHeader } from '@/components/ui/screen-header';
 import { SearchField } from '@/components/ui/search-field';
 import { useToast } from '@/components/ui/toast-provider';
 import { MIN_PLACE_QUERY, usePlaceSearch } from '@/hooks/use-place-search';
+import { useSearchArea } from '@/hooks/use-search-area';
 import { InputTokens } from '@/constants/input-tokens';
 import { MaxContentWidth, Spacing, Theme } from '@/constants/theme';
 import { IconSizes } from '@/constants/icon-tokens';
@@ -48,7 +50,7 @@ export type LocationPickerProps = {
 };
 
 // Location field + search sheet, shared by the post composer (#42) and the
-// story composer (#24). Searches Mapbox, or takes the typed name as a dropped
+// story composer (#24). Searches places near the trip (LOC-4), or takes the typed name as a dropped
 // pin (#94 LOC-2) or just a name, then resolves the pick through LOC-1 so the
 // value is ready to send. Styled to the REB-5 frames (#162): the field in
 // CREATE-02/03/07/08 and the sheet in CREATE-11a.
@@ -131,11 +133,14 @@ type Row = { type: 'custom'; name: string } | { type: 'place'; place: PlaceSugge
 function LocationSearchSheet({ trip, onPick, onClose }: LocationSearchSheetProps) {
   const { showToast } = useToast();
   const [query, setQuery] = useState('');
-  const [sessionToken] = useState(newSearchSessionToken);
   const [resolvingKey, setResolvingKey] = useState<string | null>(null);
   // The name being dropped as a pin, while the pin screen is open
   const [pinName, setPinName] = useState<string | null>(null);
-  const { suggestions, searching, error } = usePlaceSearch(query, sessionToken);
+  const searchArea = useSearchArea(trip);
+  // Waits for the area, so the first search is already scoped
+  const placeQuery = searchArea.ready ? query : '';
+  const { suggestions, searching: searchingPlaces, error } = usePlaceSearch(placeQuery, { area: searchArea.area });
+  const searching = searchingPlaces || (!searchArea.ready && query.trim().length >= MIN_PLACE_QUERY);
 
   const typed = query.trim();
   const customTooLong = isCustomNameTooLong(typed);
@@ -147,13 +152,13 @@ function LocationSearchSheet({ trip, onPick, onClose }: LocationSearchSheetProps
   const pick = async (row: Row) => {
     if (resolvingKey) return;
     if (row.type === 'custom' && customTooLong) return;
-    const key = row.type === 'custom' ? 'custom' : row.place.mapboxId;
+    const key = row.type === 'custom' ? 'custom' : row.place.placeId;
     setResolvingKey(key);
     try {
       const body =
         row.type === 'custom'
           ? { kind: 'custom' as const, name: row.name }
-          : await retrievePlace(row.place.mapboxId, sessionToken);
+          : { kind: 'place' as const, placeId: row.place.placeId };
       onPick(await resolveLocation(body));
     } catch {
       showToast({ message: "Couldn't add that place. Try again.", variant: 'error' });
@@ -188,7 +193,7 @@ function LocationSearchSheet({ trip, onPick, onClose }: LocationSearchSheetProps
           <FlatList
             data={rows}
             keyboardShouldPersistTaps="handled"
-            keyExtractor={(row) => (row.type === 'custom' ? 'custom' : row.place.mapboxId)}
+            keyExtractor={(row) => (row.type === 'custom' ? 'custom' : row.place.placeId)}
             ItemSeparatorComponent={Separator}
             ListHeaderComponent={
               typed.length > 0 && typed.length < MIN_PLACE_QUERY ? (
@@ -208,6 +213,8 @@ function LocationSearchSheet({ trip, onPick, onClose }: LocationSearchSheetProps
                 <AppText variant="subhead" color="textSecondary" style={styles.hint}>
                   No places found. Use the name you typed instead.
                 </AppText>
+              ) : suggestions.length > 0 ? (
+                <PlaceAttribution />
               ) : undefined
             }
             renderItem={({ item }) => {
@@ -223,7 +230,7 @@ function LocationSearchSheet({ trip, onPick, onClose }: LocationSearchSheetProps
                   />
                 );
               }
-              const key = item.place.mapboxId;
+              const key = item.place.placeId;
               return (
                 <Pressable
                   accessibilityRole="button"

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { postEditValues, postLocation, toUpdatePostRequest, validatePostEdit, withLocation } from '../src/lib/post-edit.ts';
 import { canRateLocation } from '../src/lib/picked-location.ts';
 
-const pena = { id: 'loc-pena', provider: 'mapbox', name: 'Pena Palace', rating: { average: 4.5, count: 2 } };
-const belem = { id: 'loc-belem', provider: 'mapbox', name: 'Pastéis de Belém', rating: null };
+const pena = { id: 'loc-pena', provider: 'geoapify', name: 'Pena Palace', rating: { average: 4.5, count: 2 } };
+const belem = { id: 'loc-belem', provider: 'geoapify', name: 'Pastéis de Belém', rating: null };
 // A dropped pin (#94 LOC-2) is a locations row with the custom provider
 const pin = { id: 'loc-pin', provider: 'custom', name: 'Back garden', rating: null };
 
@@ -20,7 +20,7 @@ const post = (overrides) => ({
 test('the form starts from the post', () => {
   assert.deepEqual(postEditValues(post()), {
     caption: 'Fog lifted right as we got to the top.',
-    location: { kind: 'mapbox', location: pena },
+    location: { kind: 'place', location: pena },
     rating: 4,
   });
   assert.deepEqual(postEditValues(post({ location: null, customLocationName: "Tia's", rating: null, caption: null })), {
@@ -41,7 +41,7 @@ test('an emptied caption is cleared with null', () => {
 });
 
 test('a new place sends its locationId', () => {
-  const values = { ...postEditValues(post()), location: { kind: 'mapbox', location: belem } };
+  const values = { ...postEditValues(post()), location: { kind: 'place', location: belem } };
   assert.deepEqual(toUpdatePostRequest(post(), values), { locationId: 'loc-belem' });
 });
 
@@ -67,7 +67,7 @@ test('renaming a custom location sends the new name, the same name sends nothing
 
 test('moving from a custom name to a place can add a rating', () => {
   const custom = post({ location: null, customLocationName: "Tia's", rating: null });
-  const values = { ...postEditValues(custom), location: { kind: 'mapbox', location: pena }, rating: 5 };
+  const values = { ...postEditValues(custom), location: { kind: 'place', location: pena }, rating: 5 };
   assert.deepEqual(toUpdatePostRequest(custom, values), { locationId: 'loc-pena', rating: 5 });
 });
 
@@ -109,14 +109,14 @@ test('the caption and a custom name have limits', () => {
 test('picking a different place starts unrated, like the composer', () => {
   const values = postEditValues(post());
   // The same place keeps the rating
-  assert.equal(withLocation(values, { kind: 'mapbox', location: pena }).rating, 4);
+  assert.equal(withLocation(values, { kind: 'place', location: pena }).rating, 4);
   // A different place, a pin, a custom name or no location clears it
-  assert.equal(withLocation(values, { kind: 'mapbox', location: belem }).rating, null);
+  assert.equal(withLocation(values, { kind: 'place', location: belem }).rating, null);
   assert.equal(withLocation(values, { kind: 'pin', location: pin }).rating, null);
   assert.equal(withLocation(values, { kind: 'custom', name: 'Back garden' }).rating, null);
   assert.equal(withLocation(values, null).rating, null);
   // And saving the new place clears the stored rating too
-  assert.deepEqual(toUpdatePostRequest(post(), withLocation(values, { kind: 'mapbox', location: belem })), {
+  assert.deepEqual(toUpdatePostRequest(post(), withLocation(values, { kind: 'place', location: belem })), {
     locationId: 'loc-belem',
     rating: null,
   });

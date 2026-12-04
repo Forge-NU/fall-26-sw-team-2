@@ -1,9 +1,9 @@
 # Save a place (#139)
 
-The + or check beside a Mapbox place opens one shared Save place sheet.
+The + or check beside a place from search opens one shared Save place sheet.
 The button appears on trip place headings, post detail, search results,
 Around rows and the map place sheet. Custom locations have no save button.
-A new Mapbox place is resolved to a location ID before the sheet opens.
+A new place from search is resolved to a location ID before the sheet opens.
 
 ## Save sheet
 

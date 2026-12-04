@@ -18,7 +18,7 @@ The stacks (`infra/lib/`):
 
 | Stack | What's in it | Deployed by |
 |---|---|---|
-| `YujiStagingData` | VPC, media bucket `yuji-media-<account>`, Postgres (`db.t4g.micro`), the database and Clerk secrets | Hand only. It has termination protection. |
+| `YujiStagingData` | VPC, media bucket `yuji-media-<account>`, Postgres (`db.t4g.micro`), the database, Clerk and Geoapify secrets | Hand only. It has termination protection. |
 | `YujiStagingApi` | ECS cluster and service, load balancer, CloudFront, the hourly cleanup schedule | CI on every merge to `main` |
 | `YujiCi` | `yuji-github-deploy`, the IAM user GitHub Actions deploys as. It can only assume CDK's deploy roles. | Hand only |
 | `YujiBudget` (optional) | A monthly cost alert email. Not deployed on staging, where the budget was made in the console. | Hand only, with `-c yuji:budgetEmail=...` |
@@ -108,6 +108,11 @@ reached.
    choose **Retrieve secret value → Edit**, and replace the three `replace-me` values with
    the Clerk **development** instance's keys (`CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`).
    Leave `CLERK_WEBHOOK_SIGNING_SECRET` for step 9.
+   Do the same for `yuji/staging/geoapify`: replace `GEOAPIFY_API_KEY` with the key from
+   [myprojects.geoapify.com](https://myprojects.geoapify.com) (#217 LOC-4, place search).
+   Added after the first deploy: on an existing environment, deploy `YujiStagingData` by
+   hand and fill it in **before** merging the change that adds it, or CI's API deploy fails
+   on the missing export.
 8. **Deploy the API:** `npx cdk deploy YujiStagingApi --profile yuji`. The first deploy
    builds the image on your machine (Docker must be running) and creates the database
    tables. Note the `ApiUrl` output, then check `<ApiUrl>/api/health`.

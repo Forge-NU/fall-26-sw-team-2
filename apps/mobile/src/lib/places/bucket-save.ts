@@ -25,7 +25,7 @@ export function createBucketSaveAction(
     owner: boolean,
   ): Promise<string | null> => {
     const previous = client.getQueryData<SaveState>(placeKeys.state(place.id));
-    if (!previous || previous.pending || place.provider !== 'mapbox')
+    if (!previous || previous.pending || place.provider === 'custom')
       return null;
     const requestId = --sequence;
     const active = () =>

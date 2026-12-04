@@ -101,7 +101,7 @@ describe('Trip members and roles (e2e)', () => {
     locationId = (
       await prisma.location.create({
         data: {
-          provider: 'mapbox',
+          provider: 'geoapify',
           providerPlaceId: `test-${randomUUID()}`,
           name: 'Miradouro',
           latitude: 38.71,

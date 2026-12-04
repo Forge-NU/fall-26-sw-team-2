@@ -61,7 +61,7 @@ npm run test:ui
 
 ## Development build
 
-Mapbox and other native modules don't run in Expo Go, so the team is moving to
+Some native modules don't run in Expo Go, so the team is moving to
 an EAS development build. That setup (`eas.json`, `expo-dev-client`, device
 registration) is tracked in APP-2 (#76), and the steps will be added here when
 it lands. Until then, use Expo Go.

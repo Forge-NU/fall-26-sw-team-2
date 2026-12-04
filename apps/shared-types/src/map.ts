@@ -94,7 +94,7 @@ export interface MapPinsResponse {
 
 /**
  * GET /api/locations/:id (with the MapFilterQuery params) and
- * GET /api/locations/lookup?mapboxId=. rating and postCount follow the
+ * GET /api/locations/lookup?placeId=. rating and postCount follow the
  * filters, the same way a pin's do.
  */
 export type LocationDetailResponse = LocationResponse & {

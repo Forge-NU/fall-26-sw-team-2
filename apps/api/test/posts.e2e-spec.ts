@@ -36,7 +36,7 @@ describe('Posts (e2e)', () => {
     });
     location = await prisma.location.create({
       data: {
-        provider: 'mapbox',
+        provider: 'geoapify',
         providerPlaceId: `test.${owner.id}`,
         name: 'Pastéis de Belém',
         latitude: 38.697464,
@@ -251,7 +251,7 @@ describe('Posts (e2e)', () => {
       );
     });
 
-    it('switches between a Mapbox place and a custom location', async () => {
+    it('switches between a place from search and a custom location', async () => {
       const post = await createPost();
 
       const custom = await request(app.getHttpServer())

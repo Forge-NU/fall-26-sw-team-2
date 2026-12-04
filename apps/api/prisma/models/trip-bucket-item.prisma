@@ -1,7 +1,7 @@
 // A place in a trip's bucket: somewhere the members want to go, not scheduled
 // onto a day (#131 COLLAB-1, #136 BUCKET-1, rules in #129 DOC-3). Members
 // only, before and after publishing. At most MAX_BUCKET_PLACES per trip
-// (src/trips/trip-rules.ts). Only Mapbox places: BUCKET-1's endpoints reject
+// (src/trips/trip-rules.ts). Only places from search: BUCKET-1's endpoints reject
 // custom locations. When a collaborator leaves, the places they added stay.
 model TripBucketItem {
   id         String   @id @default(uuid()) @db.Uuid

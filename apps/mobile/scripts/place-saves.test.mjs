@@ -11,7 +11,7 @@ import { allPages } from '../src/lib/places/sheet-state.ts';
 
 const place = {
   id: 'place-a',
-  provider: 'mapbox',
+  provider: 'geoapify',
   name: 'Time Out',
   savedByMe: false,
 };
@@ -547,7 +547,7 @@ test('Saved, map pins and map detail share identity, ratings and refreshed save 
   process.env.EXPO_PUBLIC_API_MOCKS = 'all';
   try {
     const { MOCK_PLACES, savePlace, unsavePlace, listSavedPlaces } = await import('../src/api/places.ts');
-    const { getLocationDetail, getMapPins, lookupMapboxPlace } = await import('../src/api/map.ts');
+    const { getLocationDetail, getMapPins, lookupPlace } = await import('../src/api/map.ts');
     const filters = { audience: 'everyone', category: null };
     const bounds = { north: 39, south: 38, west: -10, east: -8 };
     const saved = await listSavedPlaces(null);
@@ -560,7 +560,7 @@ test('Saved, map pins and map detail share identity, ratings and refreshed save 
       assert.ok(detail.postCount > 0);
       assert.equal(detail.savedByMe, mockIsPlaceSavedAnywhere(location.id));
       if (saved.items.some(item => item.location.id === location.id)) assert.equal(detail.savedByMe, true);
-      const lookup = await lookupMapboxPlace(location.providerPlaceId, filters);
+      const lookup = await lookupPlace(location.providerPlaceId, filters);
       assert.equal(lookup.id, location.id);
     }
     const location = MOCK_PLACES.timeOut;
@@ -572,7 +572,7 @@ test('Saved, map pins and map detail share identity, ratings and refreshed save 
     assert.equal((await getLocationDetail(location.id, filters)).savedByMe, false);
     assert.equal((await pin()).location.savedByMe, false);
     await savePlace(location.id);
-    assert.equal((await lookupMapboxPlace(location.providerPlaceId, filters)).savedByMe, true);
+    assert.equal((await lookupPlace(location.providerPlaceId, filters)).savedByMe, true);
   } finally {
     if (originalMode === undefined) delete process.env.EXPO_PUBLIC_API_MOCKS;
     else process.env.EXPO_PUBLIC_API_MOCKS = originalMode;
@@ -587,10 +587,7 @@ test('trip, Bucket and place picker fixtures reuse known place IDs', async () =>
   assert.equal(mockIsPlaceSavedAnywhere(MOCK_PLACES.pena.id), true);
   for (const location of mockLocations) {
     const tripPlace = mockLocation(location.name, location.city, location.latitude, location.longitude);
-    const picked = await mockResolveLocation({
-      kind: 'mapbox', mapboxId: location.providerPlaceId, name: location.name,
-      latitude: location.latitude, longitude: location.longitude, city: location.city,
-    });
+    const picked = await mockResolveLocation({ kind: 'place', placeId: location.providerPlaceId });
     assert.equal(tripPlace.id, location.id);
     assert.equal(picked.location.id, location.id);
     assert.equal(picked.location.providerPlaceId, location.providerPlaceId);

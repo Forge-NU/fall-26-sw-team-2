@@ -21,7 +21,7 @@ export class CreateTripDto {
   destination: string;
 
   // The place picked in New trip (#163), from POST /api/locations/resolve.
-  // The service checks it's a Mapbox place, not a dropped pin.
+  // The service checks it's a place from search, not a dropped pin.
   @IsOptional()
   @IsUUID('all')
   locationId?: string | null;

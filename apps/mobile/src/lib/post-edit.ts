@@ -22,7 +22,7 @@ export function postLocation(post: Pick<PostResponse, 'location' | 'customLocati
   if (post.location) {
     return post.location.provider === 'custom'
       ? { kind: 'pin', location: post.location }
-      : { kind: 'mapbox', location: post.location };
+      : { kind: 'place', location: post.location };
   }
   if (post.customLocationName) return { kind: 'custom', name: post.customLocationName };
   return null;
@@ -75,7 +75,7 @@ export function toUpdatePostRequest(post: PostResponse, values: PostEditValues):
     const name = location.name.trim();
     if (post.location || name !== post.customLocationName) changes.customLocationName = name;
   } else if (location.location.id !== post.location?.id) {
-    // A Mapbox place or a dropped pin: both are locations rows
+    // A place from search or a dropped pin: both are locations rows
     changes.locationId = location.location.id;
   }
 

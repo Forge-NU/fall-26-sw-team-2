@@ -3,6 +3,8 @@ import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { PlaceSuggestion, SearchItems, SearchPerson, SearchPlace, SearchType } from 'shared-types';
 
+import { PlaceAttribution } from '@/components/location/place-attribution';
+import { worldPlacesNotOnYuji } from '@/lib/search/world-places';
 import { PostCard } from '@/components/content/post-card';
 import { TripCard } from '@/components/content/trip-card';
 import { UserRow } from '@/components/content/user-row';
@@ -44,7 +46,7 @@ type Props = {
   onTrip: (trip: SearchItems['trips']) => void;
   /** Opens the post itself; there's no preview */
   onPost: (post: SearchItems['posts']) => void;
-  /** Real-world places from Mapbox, listed under the app's own places (All and Places). */
+  /** Real-world places from search (LOC-4), listed under the app's own places (All and Places). */
   world?: { places: PlaceSuggestion[]; searching: boolean; openingId: string | null; onPress: (place: PlaceSuggestion) => void };
 };
 
@@ -74,8 +76,8 @@ export function SearchResultsPanel({ search, onFilters, filtersOpen = false, onP
     return <PostCard post={post} onPress={() => onPost(post)} onUserPress={() => onProfile(post.author.id)} />;
   };
 
-  // Mapbox places, minus any already listed as Yuji places. This only sees the
-  // places on screen; LOC-3 (#155) moves the check to the server.
+  // Places from search, minus any already listed as Yuji places. This only
+  // sees the places on screen.
   const showWorld =
     world && (search.tab === 'all' || search.tab === 'places') && search.status === 'ready';
   const appPlaces =
@@ -84,8 +86,7 @@ export function SearchResultsPanel({ search, onFilters, filtersOpen = false, onP
       : search.tab === 'places'
         ? ((search.page?.items as SearchPlace[] | undefined) ?? [])
         : [];
-  const tagged = new Set(appPlaces.filter((p) => p.provider === 'mapbox').map((p) => p.providerPlaceId));
-  const worldPlaces = showWorld ? world.places.filter((p) => !tagged.has(p.mapboxId)) : [];
+  const worldPlaces = showWorld ? worldPlacesNotOnYuji(world.places, appPlaces) : [];
   const worldSection = showWorld ? <WorldPlaces {...world} places={worldPlaces} /> : null;
 
   // What's loaded, for the count and the empty state
@@ -391,7 +392,7 @@ function Row({
   );
 }
 
-/** Mapbox places with no posts on Yuji yet (More places). Tapping one opens it on the map. */
+/** Places from search with no posts on Yuji yet (More places). Tapping one opens it on the map. */
 function WorldPlaces({ places, searching, openingId, onPress }: NonNullable<Props['world']>) {
   if (!places.length) {
     return searching ? <ActivityIndicator color={Theme.colors.iconActive} style={styles.more} /> : null;
@@ -401,14 +402,15 @@ function WorldPlaces({ places, searching, openingId, onPress }: NonNullable<Prop
       <SectionHeader title="More places" />
       {places.map((place) => (
         <Row
-          key={place.mapboxId}
+          key={place.placeId}
           name={place.name}
           meta={place.description ?? ''}
           onPress={() => onPress(place)}
           accessibilityLabel={`${place.name}${place.description ? `, ${place.description}` : ''}. Show on map`}
-          trailing={openingId === place.mapboxId ? <ActivityIndicator color={Theme.colors.iconActive} /> : null}
+          trailing={openingId === place.placeId ? <ActivityIndicator color={Theme.colors.iconActive} /> : null}
         />
       ))}
+      <PlaceAttribution />
     </View>
   );
 }

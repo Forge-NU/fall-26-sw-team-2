@@ -56,7 +56,7 @@ export default function NewPostScreen() {
   const [location, setLocation] = useState<PickedLocation | null>(
     initialPlace?.kind === 'picked' ? initialPlace.location : null,
   );
-  // A Mapbox place from the map that isn't on Yuji yet. It's only stored once
+  // A place from search from the map that isn't on Yuji yet. It's only stored once
   // the post is submitted, so backing out leaves nothing behind.
   const [newPlace, setNewPlace] = useState(initialPlace?.kind === 'new' ? initialPlace.place : null);
   const [resolvingPlace, setResolvingPlace] = useState(false);

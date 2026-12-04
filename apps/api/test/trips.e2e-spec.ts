@@ -33,7 +33,7 @@ describe('Trips (e2e)', () => {
     other = await createTestUser(prisma, 'other');
     place = await prisma.location.create({
       data: {
-        provider: 'mapbox',
+        provider: 'geoapify',
         providerPlaceId: `trips-e2e-lisbon-${Date.now()}`,
         name: 'Lisbon',
         latitude: 38.72,

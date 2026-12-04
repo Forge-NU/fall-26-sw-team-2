@@ -35,7 +35,7 @@ export class MapController {
     @CurrentUser() userId: string,
     @Query() query: LocationLookupQueryDto,
   ) {
-    return this.mapService.lookup(userId, query.mapboxId, query);
+    return this.mapService.lookup(userId, query.placeId, query);
   }
 
   @Get('locations/:id')

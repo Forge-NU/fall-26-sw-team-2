@@ -6,7 +6,7 @@ Unblocks: #47 MAP-3 (live map), #95 MAP-4 (a traveler's map), #139 PLACE-2 (the 
 
 ## Overview
 
-The endpoints behind the Map tab: the pins in a viewport, a place's page, and looking up a Mapbox place by its id. Product rules are in [`mvp-decisions.md`](../product/mvp-decisions.md#map-and-search). Locations themselves, dropped pins and ratings are in [`locations.md`](locations.md).
+The endpoints behind the Map tab: the pins in a viewport, a place's page, and looking up a place from search by its id. Product rules are in [`mvp-decisions.md`](../product/mvp-decisions.md#map-and-search). Locations themselves, dropped pins and ratings are in [`locations.md`](locations.md).
 
 Code: `apps/api/src/map/`. Types: `apps/shared-types/src/map.ts` (`MapPin`, `MapPinsQuery`, `MapPinsResponse`, `LocationDetailResponse`, `LocationPhotosResponse`, `LocationPeopleResponse`) and `LocationCategory` in `locations.ts`. The app: `apps/mobile/src/components/explore/`, `src/api/map.ts`, `src/hooks/use-map-pins.ts` and `src/lib/map/live-map.ts`.
 
@@ -14,7 +14,7 @@ Code: `apps/api/src/map/`. Types: `apps/shared-types/src/map.ts` (`MapPin`, `Map
 
 | Post | On the map? |
 |---|---|
-| In a published trip, at a Mapbox place or a dropped pin | Yes |
+| In a published trip, at a place from search or a dropped pin | Yes |
 | In a draft trip | Only your own, on your own map (`audience=me`, or `userId=<you>`) |
 | In a draft you're a collaborator on | No. The map is published-or-own, like search. |
 | With only a custom name, or no location | Never. It has no coordinates. |
@@ -46,7 +46,7 @@ Response `200` `MapPinsResponse`:
   "pins": [
     {
       "kind": "place",
-      "location": { "id": "uuid", "provider": "mapbox", "name": "Pastéis de Belém", "category": "food", "latitude": 38.697464, "longitude": -9.203213, "rating": { "average": 4.3, "count": 3 }, "...": "the rest of LocationResponse" },
+      "location": { "id": "uuid", "provider": "geoapify", "name": "Pastéis de Belém", "category": "food", "latitude": 38.697464, "longitude": -9.203213, "rating": { "average": 4.3, "count": 3 }, "...": "the rest of LocationResponse" },
       "postCount": 3,
       "rating": { "average": 4.3, "count": 3 }
     },
@@ -101,7 +101,7 @@ All take the [filters](#filters), so the page matches the pin. `audience` and `u
 
 **`GET /api/locations/:id`** → `200` `LocationDetailResponse`: the `LocationResponse` (name, address, category and so on) plus `postCount`, with `rating` and `postCount` following the filters.
 - `404` no such location, or a dropped pin with no matching post (a pin is only as public as its post)
-- A Mapbox place with no matching posts is a `200` with `postCount: 0`, since it may be saved or in a bucket
+- A place from search with no matching posts is a `200` with `postCount: 0`, since it may be saved or in a bucket
 
 **`GET /api/locations/:id/posts`** → `200` paginated `PostResponse`, newest first (`created_at`, then `id`).
 
@@ -115,18 +115,18 @@ Both lists use the [API-2 cursor helper](api-conventions.md#cursor-based-paginat
 
 Both take the [filters](#filters) and have the same `404`s as the detail.
 
-**`GET /api/locations/lookup?mapboxId=`** → `200` `LocationDetailResponse` if someone has already put this Mapbox place on Yuji (posted there, saved it or added it to a bucket), or `404`. It never creates a row. Map search shows Mapbox's world results (decided 2026-11-24), and this is how the app tells a place that's already on Yuji from a new one. Dropped pins aren't Mapbox places, so they're never found here.
+**`GET /api/locations/lookup?placeId=`** → `200` `LocationDetailResponse` if someone has already put this place from search on Yuji (posted there, saved it or added it to a bucket), or `404`. It never creates a row. Map search shows real-world places from search (decided 2026-11-24), and this is how the app tells a place that's already on Yuji from a new one. `placeId` is the stable ID from `GET /api/places/details` or `/category` ([`locations.md`](locations.md#place-search-apiplaces)). Dropped pins aren't places from search, so they're never found here.
 
 ## Categories
 
-`locations.category` is `food`, `hotels`, `sightseeing` or `activities`, or null for places created before it existed. `POST /api/locations/resolve` takes an optional `category` for Mapbox places and pins. The app prefills it from the Mapbox POI category mapped to these four, and the person can change it. It's only used when the request creates the row (first write wins), so a place's category never changes after that. Place search takes `category` too (`type=places`, and the All preview's places).
+`locations.category` is `food`, `hotels`, `sightseeing` or `activities`, or null for places created before it existed. `POST /api/locations/resolve` takes an optional `category` for places from search and pins. For a place it defaults to Geoapify's category mapped to these four (`categoryFromGeoapify`, `apps/api/src/places/geoapify-mapping.ts`), and the person can change it. It's only used when the request creates the row (first write wins), so a place's category never changes after that. Place search takes `category` too (`type=places`, and the All preview's places).
 
 ## The app (MAP-3 #47)
 
-- **Pins.** `useMapPins` asks once the map has settled for 350 ms, with the viewport rounded outward to a grid about an eighth of its height (`roundBounds`), so small pans reuse the request and its cache. The last pins stay up while the next load, and a failure is a toast with Try again. A rated place is a coral bubble with its average; an unrated place, a dropped pin or a Mapbox place not on Yuji is a coral dot under its name; a cluster is a count that zooms to its `bounds` on tap.
+- **Pins.** `useMapPins` asks once the map has settled for 350 ms, with the viewport rounded outward to a grid about an eighth of its height (`roundBounds`), so small pans reuse the request and its cache. The last pins stay up while the next load, and a failure is a toast with Try again. A rated place is a coral bubble with its average; an unrated place, a dropped pin or a place from search not on Yuji is a coral dot under its name; a cluster is a count that zooms to its `bounds` on tap.
 - **Filters.** The Friends ▾ menu is Me, Friends (the default) and Global (`everyone`). One category chip at a time; tapping it again shows everything.
-- **Places not on Yuji.** With a category chip on, the map also shows Mapbox's places of that category in view (Search Box `/category/{id}` with `bbox`, up to 25, billed per request, none across the antimeridian). The ids are in `MAPBOX_CATEGORY`: `restaurant`, `lodging`, `tourist_attraction` and `entertainment`, all checked against `/list/category`. Tapping one, or a Mapbox search result, calls `lookup` first: a place already on Yuji opens its own sheet, a new one opens a sheet that stores nothing.
-- **Log a visit** opens the composer with the place picked (`place` route param, `lib/composer-place.ts`). A new Mapbox place is only resolved (`POST /api/locations/resolve`, with its category from Mapbox's `poi_category_ids`) when the post is submitted, so backing out leaves no row. A dropped pin has no Log a visit, since a pin belongs to its one post.
+- **Places not on Yuji.** With a category chip on, the map also shows places of that category in view from `GET /api/places/category` (Geoapify `/v2/places`, up to 25, none across the antimeridian; categories in `GEOAPIFY_CATEGORIES`), with the Geoapify and OpenStreetMap credit over the Around card. Tapping one, or a search result, calls `lookup` first: a place already on Yuji opens its own sheet, a new one opens a sheet that stores nothing.
+- **Log a visit** opens the composer with the place picked (`place` route param, `lib/composer-place.ts`). A new place is only resolved (`POST /api/locations/resolve` with its `placeId`; the API looks up the rest) when the post is submitted, so backing out leaves no row. A dropped pin has no Log a visit, since a pin belongs to its one post.
 - **The Around card** names the visible place pins' most common city, or "Around here", and counts `totals`: "15 travel logs from friends", or with a category, "3 food places from friends".
 - **Location.** The map starts on the user's location, or the whole world without it. Near me recenters; with location off it's the system alert (Not now, Open Settings), and a failed fix is an info toast.
 
@@ -148,5 +148,4 @@ A profile's **Map** button (your own or someone else's) opens the Maps tab filte
 ## Follow-ups
 
 - The audience and category rules are in `mvp-decisions.md` as proposed; the team still needs to confirm them.
-- The app maps Mapbox POI categories to the four in `categoryFromMapbox` (`lib/map/live-map.ts`).
 - The pins query counts posts for every place in view before clustering. That's fine at thousands of places per city. At much larger scale, the totals could move to a materialized table per place.

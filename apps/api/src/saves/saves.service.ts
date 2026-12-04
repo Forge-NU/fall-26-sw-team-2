@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { PlaceSave, Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { CUSTOM_PROVIDER } from '../locations/custom-locations';
 import {
   TripAccess,
   assertCanEngage,
@@ -126,7 +127,7 @@ export class SavesService {
     const saves = await this.prisma.placeSave.findMany({
       where: {
         userId,
-        location: { provider: 'mapbox' },
+        location: { provider: { not: CUSTOM_PROVIDER } },
         ...SAVED_PLACES.after(SAVED_PLACES.decode(query.cursor, list)),
       },
       orderBy: SAVED_PLACES.orderBy,
@@ -152,9 +153,9 @@ export class SavesService {
       select: { provider: true },
     });
     if (!location) throw new NotFoundException('Location not found');
-    if (location.provider !== 'mapbox')
+    if (location.provider === CUSTOM_PROVIDER)
       throw new BadRequestException({
-        message: 'Only Mapbox places can be saved',
+        message: 'Only places from search can be saved',
         error: 'custom_location',
       });
   }
