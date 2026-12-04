@@ -112,19 +112,23 @@ export function dayAtOffset(dayTops: readonly { day: string; y: number }[], y: n
 /**
  * Which side of Posts | Bucket the page opens on. Only people on the trip (the
  * owner or a collaborator) get the Bucket, and a trip with no posts yet, still
- * being planned, opens there. A `?post=` or `?day=` link (a feed post, a
- * story's "open trip") always opens Posts, and anyone else only has Posts.
+ * being planned, opens there, as does a `?tab=bucket` link (a Planning row in
+ * Saved). A `?post=` or `?day=` link (a feed post, a story's "open trip")
+ * always opens Posts, and anyone else only has Posts.
  */
 export function defaultTab({
   onTrip,
   postCount,
   linked,
+  tabParam,
 }: {
   onTrip: boolean;
   postCount: number;
   linked: boolean;
+  tabParam?: string | string[];
 }): TripTab {
   if (!onTrip || linked) return 'posts';
+  if (tabParam === 'bucket') return 'bucket';
   return postCount === 0 ? 'bucket' : 'posts';
 }
 

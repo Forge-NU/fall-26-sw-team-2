@@ -60,6 +60,9 @@ const hoursAgo = (hours: number) => new Date(Date.now() - hours * HOUR_MS).toISO
 export const MOCK_PLACES = {
   timeOut: mockLocation('Time Out Market', 'Lisbon', 38.707019, -9.145949),
   lxFactory: mockLocation('LX Factory', 'Lisbon', 38.703275, -9.178535),
+  castelo: mockLocation('Castelo de São Jorge', 'Lisbon', 38.7139, -9.1335),
+  graca: mockLocation('Miradouro da Graça', 'Lisbon', 38.716389, -9.131667),
+  belem: mockLocation('Pastéis de Belém', 'Lisbon', 38.697464, -9.203213),
   pena: mockLocation('Pena Palace', 'Sintra', 38.787586, -9.390616),
   quinta: mockLocation('Quinta da Regaleira', 'Sintra', 38.796311, -9.396139),
   lello: mockLocation('Livraria Lello', 'Porto', 41.146861, -8.614889),

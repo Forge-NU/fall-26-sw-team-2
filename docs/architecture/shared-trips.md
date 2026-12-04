@@ -272,6 +272,17 @@ Each UI issue edits its own file when it switches to `live: true`:
 
 The mocks follow the rules above, including the errors, so the UI's error states can be built before the endpoints exist. `scripts/collaboration.test.mjs` checks them.
 
+### The Bucket and the Planning list (#140 BUCKET-2)
+
+- **Bucket** (`components/trips/trip-bucket.tsx`): the trip page's Bucket side, for the owner and collaborators only (`myRole` set). The trip page opens on it when the trip has no posts, or with `?tab=bucket`. Rows show the place's `area` (`lib/places/area.ts`), not the address, and tapping one opens its sheet on the Maps tab.
+  - You can tap your own note to edit it, or tap "Add a note" on your own place to add one (`edit-note-sheet.tsx`).
+  - You can swipe a row left to remove it (`components/ui/swipe-row.tsx`): your own places, or any place if you're the owner.
+  - Both changes show at once and revert, with an error toast, if they fail (`hooks/use-bucket.ts`, `lib/bucket.ts`).
+  - At `MAX_BUCKET_PLACES` the Bucket shows "This bucket is full", counted from the Planning list's `bucketCount`, and adding from the Save sheet says the same.
+  - Until #136 is live, the Bucket only loads in mock mode, and otherwise shows as empty, as the Save sheet hides its trips.
+- **Planning list** (`components/saved/saved-view.tsx`, `planning-trip-row.tsx`): Saved > Trips lists your Planning trips above your saved trips. Each row shows its dates, its bucket size, whose trip it is if you joined it, and its members' faces (from each trip's members list). Tapping a row opens the trip on the Bucket.
+- **Locations**: `LocationResponse.area` is optional until #136 adds it.
+
 ### Viewer save state on locations (#135)
 
 Locations in post, trip and search responses include `savedByMe`: true if the place is in the viewer's My Places or a Bucket of a trip they own or have joined. Pending invitations do not count. Custom pins return false. This describes the place's save state, separate from saving a post or trip.

@@ -39,8 +39,8 @@ test('the Planning list is newest start first, with your role and counts', async
     assert.ok(trip.memberCount >= 1);
   }
   const shared = await sharedTrip();
-  assert.equal(shared.memberCount, 2);
-  assert.equal(shared.bucketCount, 2);
+  assert.equal(shared.memberCount, 3);
+  assert.equal(shared.bucketCount, 4);
 });
 
 test('members list the owner first', async () => {
@@ -48,7 +48,7 @@ test('members list the owner first', async () => {
   const { items } = await listTripMembers(shared.id);
   assert.deepEqual(
     items.map((m) => m.role),
-    ['owner', 'collaborator'],
+    ['owner', 'collaborator', 'collaborator'],
   );
   assert.equal(items[0].id, me.id);
   assert.ok(items.every((m) => m.joinedAt));
@@ -93,21 +93,24 @@ test("the owner can remove a collaborator but can't leave", async () => {
   await assert.rejects(removeTripMember(shared.id, me.id), status(400));
   const [, collaborator] = (await listTripMembers(shared.id)).items;
   await removeTripMember(shared.id, collaborator.id);
-  assert.equal((await listTripMembers(shared.id)).items.length, 1);
+  assert.equal((await listTripMembers(shared.id)).items.length, 2);
   // Removing someone who isn't on the trip is a no-op
   await removeTripMember(shared.id, collaborator.id);
 });
 
 test('bucket: a place once, your own notes, and the owner removes anything', async () => {
-  const [trip] = (await listPlanningTrips(null)).items.filter((t) => t.bucketCount === 2);
+  const [trip] = (await listPlanningTrips(null)).items.filter((t) => t.bucketCount === 4);
   const { items } = await listBucket(trip.id, null);
-  assert.equal(items.length, 2);
+  assert.equal(items.length, 4);
   for (const item of items) {
     assert.equal(item.location.provider, 'geoapify');
     assert.ok(item.addedBy.id);
   }
 
-  await assert.rejects(addToBucket(trip.id, { locationId: MOCK_PLACES.pena.id }), status(409));
+  // Adding a place that's already there returns the item already there
+  const timeOut = items.find((item) => item.location.id === MOCK_PLACES.timeOut.id);
+  assert.equal((await addToBucket(trip.id, { locationId: MOCK_PLACES.timeOut.id, note: 'again' })).id, timeOut.id);
+  assert.equal((await listBucket(trip.id, null)).items.length, 4);
   await assert.rejects(addToBucket(trip.id, { locationId: 'unknown' }), status(404));
   await assert.rejects(
     addToBucket(trip.id, { locationId: MOCK_PLACES.lello.id, note: 'x'.repeat(281) }),
@@ -134,7 +137,7 @@ test('saved places: idempotent, newest first, and saved-in shows the buckets', a
   assert.equal(items[0].location.id, MOCK_PLACES.lxFactory.id);
   assert.ok(items[0].savedAt);
 
-  const savedIn = await getPlaceSavedIn(MOCK_PLACES.pena.id);
+  const savedIn = await getPlaceSavedIn(MOCK_PLACES.graca.id);
   assert.equal(savedIn.savedByMe, false);
   assert.ok(savedIn.trips.some((trip) => trip.inBucket));
   assert.ok(savedIn.trips.every((trip) => trip.id && trip.title));

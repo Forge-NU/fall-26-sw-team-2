@@ -43,6 +43,7 @@ const Icons = {
   'log-out': { glyph: 'log-out-outline' },
   images: { glyph: 'images-outline' },
   info: { glyph: 'information-circle-outline' },
+  'info-filled': { glyph: 'information-circle' },
   // A post with more than one photo, on its grid tile
   'multiple-photos': { glyph: 'images' },
   lock: { glyph: 'lock-closed-outline' },

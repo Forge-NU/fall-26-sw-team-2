@@ -1,4 +1,6 @@
 import { ActionRow } from '@/components/ui/action-row';
+import { AvatarStack } from '@/components/ui/avatar-stack';
+import { SwipeRow } from '@/components/ui/swipe-row';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -181,6 +183,7 @@ export function PrimitivesPreview() {
       <AppText variant="title">Message</AppText>
       <Message type="error" text="We could not sign you in." />
       <Message type="success" text="A new code is on its way." />
+      <Message type="info" text="This bucket is full. It holds up to 200 places, so remove one to add another." />
 
       <AppText variant="title">App icon</AppText>
       <YujiAppIcon />
@@ -192,6 +195,27 @@ export function PrimitivesPreview() {
         <AppText variant="headline">Time Out Market</AppText>
         <PlaceSave saved={saved} placeName="Time Out Market" onPress={() => setSaved(!saved)} />
       </View>
+
+      <AppText variant="title">Swipe row</AppText>
+      <View style={styles.full}>
+        <SwipeRow onRemove={() => showToast({ message: 'Removed LX Factory' })}>
+          <View style={styles.swipeRow}>
+            <AppText variant="headline">LX Factory</AppText>
+            <AppText variant="subhead" color="textSecondary">
+              Swipe left to remove
+            </AppText>
+          </View>
+        </SwipeRow>
+      </View>
+
+      <AppText variant="title">Avatar stack</AppText>
+      <AvatarStack
+        people={[
+          { id: 'a', firstName: 'Grace', lastName: 'Kim', username: 'grace', avatarUrl: null },
+          { id: 'b', firstName: 'Maya', lastName: 'Patel', username: 'maya', avatarUrl: null },
+          { id: 'c', firstName: 'Leo', lastName: 'Kowalski', username: 'leo', avatarUrl: null },
+        ]}
+      />
 
       <AppText variant="title">Filters button</AppText>
       <View style={styles.row}>
@@ -394,6 +418,7 @@ export function PrimitivesPreview() {
 const styles = StyleSheet.create({
   section: { width: '100%', maxWidth: 361, gap: Spacing.three, alignItems: 'center' },
   full: { width: '100%' },
+  swipeRow: { paddingVertical: Spacing.three, backgroundColor: Theme.colors.background, gap: Spacing.half },
   settings: { gap: Spacing.four },
   glassRow: { width: '100%', flexDirection: 'row', gap: Spacing.two, padding: Spacing.two, borderRadius: Radii.md },
   ratings: { gap: Spacing.two, alignItems: 'flex-start' },

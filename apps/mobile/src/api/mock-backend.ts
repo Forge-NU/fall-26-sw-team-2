@@ -188,6 +188,7 @@ const STORY_LIFETIME_MS = 24 * HOUR_MS;
 
 export const maya: UserSummary = { id: 'user_maya', username: 'maya.chen', firstName: 'Maya', lastName: 'Chen', avatarUrl: null };
 export const priya: UserSummary = { id: 'user_priya', username: 'priya.k', firstName: 'Priya', lastName: 'Kumar', avatarUrl: null };
+export const leo: UserSummary = { id: 'user_leo', username: 'leo.k', firstName: 'Leo', lastName: 'Kowalski', avatarUrl: null };
 
 type MockStory = {
   owner: UserSummary;

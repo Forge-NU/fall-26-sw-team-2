@@ -4,12 +4,12 @@ import type { TripMemberResponse, TripResponse, UserSummary } from 'shared-types
 import { Icon } from '@/components/icon';
 import { AppText } from '@/components/ui/app-text';
 import { Avatar } from '@/components/ui/avatar';
+import { AvatarStack } from '@/components/ui/avatar-stack';
 import { useOpenProfile } from '@/hooks/use-open-profile';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import { Radii, Spacing, Theme } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { TripPageTokens } from '@/constants/trip-page-tokens';
 import { displayName } from '@/lib/display-name';
-import { memberAvatars } from '@/lib/invites';
 import { peopleNames, tripWhereWhen, type TripTab } from '@/lib/trip-page';
 
 const T = TripPageTokens;
@@ -76,7 +76,6 @@ type PeopleLineProps = {
 
 // Kind=Shared: faces, "You, Maya and Leo", where and when, and a chevron
 function PeopleLine({ members, meId, whereWhen, onPress }: PeopleLineProps) {
-  const { shown } = memberAvatars(members, T.byline.maxFaces);
   const names = peopleNames(members, meId);
   return (
     <Pressable
@@ -85,13 +84,7 @@ function PeopleLine({ members, meId, whereWhen, onPress }: PeopleLineProps) {
       accessibilityHint="Shows who's on this trip"
       onPress={onPress}
       style={({ pressed }) => [styles.byline, pressed && styles.pressed]}>
-      <View style={styles.faces} importantForAccessibility="no-hide-descendants">
-        {shown.map((member, i) => (
-          <View key={member.id} style={[styles.face, i > 0 && styles.overlap]}>
-            <Avatar name={displayName(member)} uri={member.avatarUrl} size="chip" />
-          </View>
-        ))}
-      </View>
+      <AvatarStack people={members} max={T.byline.maxFaces} />
       <View style={styles.people}>
         <AppText variant="subhead" numberOfLines={1}>
           {names}
@@ -142,9 +135,5 @@ const styles = StyleSheet.create({
   titleBlock: { gap: T.header.titleGap },
   byline: { flexDirection: 'row', alignItems: 'center', gap: T.byline.gap },
   pressed: { opacity: 0.6 },
-  faces: { flexDirection: 'row', alignItems: 'center' },
-  // A ring in the page color separates the overlapping faces
-  face: { borderRadius: Radii.full, borderWidth: T.byline.faceRing, borderColor: Theme.colors.background },
-  overlap: { marginLeft: T.byline.faceOverlap },
   people: { flex: 1 },
 });

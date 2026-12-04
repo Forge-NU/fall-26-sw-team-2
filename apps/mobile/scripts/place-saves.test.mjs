@@ -261,6 +261,30 @@ test('Bucket add is optimistic and rolls back on a network failure', async () =>
   );
   s.client.clear();
 });
+test('adding to a full Bucket says it is full and rolls back', async () => {
+  const { ApiError } = await import('../src/api/client.ts');
+  const s = bucketSetup({
+    items: async () => [],
+    add: async () => {
+      throw new ApiError(409, 'A bucket holds up to 200 places');
+    },
+    remove: async () => {},
+  });
+  assert.match(await s.toggle(place, 'trip', false), /^This bucket is full\. It holds up to 200 places/);
+  assert.equal(s.client.getQueryData(placeKeys.state(place.id)).saved, false);
+  s.client.clear();
+});
+test('adding a place already in the Bucket (a member added it first) is a success, not "full"', async () => {
+  const s = bucketSetup({
+    items: async () => [],
+    // The API returns the existing item with 200
+    add: async () => ({ id: 'item', location: place, addedBy: { id: 'maya' } }),
+    remove: async () => {},
+  });
+  assert.equal(await s.toggle(place, 'trip', false), null);
+  assert.deepEqual(s.client.getQueryData(placeKeys.state(place.id)).buckets, ['trip']);
+  s.client.clear();
+});
 test('collaborator cannot remove another member’s place; the owner can', async () => {
   let removes = 0;
   const s = bucketSetup({
@@ -563,7 +587,8 @@ test('Saved, map pins and map detail share identity, ratings and refreshed save 
       const lookup = await lookupPlace(location.providerPlaceId, filters);
       assert.equal(lookup.id, location.id);
     }
-    const location = MOCK_PLACES.timeOut;
+    // Not in a bucket, so unsaving it clears savedByMe
+    const location = MOCK_PLACES.castelo;
     const pins = async () => (await getMapPins(bounds, filters)).pins;
     const pin = async () => (await pins()).find(pin => pin.kind === 'place' && pin.location.id === location.id);
     await savePlace(location.id);
@@ -584,7 +609,7 @@ test('trip, Bucket and place picker fixtures reuse known place IDs', async () =>
   const { mockLocations } = await import('../src/lib/places/mock-locations.ts');
   const { MOCK_PLACES } = await import('../src/api/places.ts');
   const { mockIsPlaceSavedAnywhere } = await import('../src/api/bucket.ts');
-  assert.equal(mockIsPlaceSavedAnywhere(MOCK_PLACES.pena.id), true);
+  assert.equal(mockIsPlaceSavedAnywhere(MOCK_PLACES.graca.id), true);
   for (const location of mockLocations) {
     const tripPlace = mockLocation(location.name, location.city, location.latitude, location.longitude);
     const picked = await mockResolveLocation({ kind: 'place', placeId: location.providerPlaceId });

@@ -35,6 +35,13 @@ export type LocationResponse = {
   latitude: number;
   longitude: number;
   city: string | null;
+  /**
+   * Where in the city the place is, like "Cais do Sodré": the neighbourhood
+   * from the place provider, else the street line without the city. Bucket
+   * and Saved > Places rows show it. Added by #136 BUCKET-1; until then it's
+   * left out, and rows fall back to the city.
+   */
+  area?: string | null;
   region: string | null;
   countryCode: string | null;
   /** null for places created before categories existed, or sent without one */

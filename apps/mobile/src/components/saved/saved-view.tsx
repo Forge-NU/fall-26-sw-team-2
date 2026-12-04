@@ -1,14 +1,17 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
-import type { PostResponse, TripResponse } from 'shared-types';
+import { FlatList, SectionList, StyleSheet, View } from 'react-native';
+import type { PlanningTripResponse, PostResponse, TripResponse } from 'shared-types';
 
+import { listPlanningTrips } from '@/api/collaboration';
 import { listSavedPosts, listSavedTrips } from '@/api/engagement';
+import { queryKeys } from '@/api/query-keys';
 import { postStats } from '@/components/content/engagement-stats';
 import { ListEmpty, ListFooter } from '@/components/content/list-states';
 import { PostCard } from '@/components/content/post-card';
 import { TripCard } from '@/components/content/trip-card';
+import { PlanningTripRow } from '@/components/saved/planning-trip-row';
 import { SavedPlacesList } from '@/components/saved/saved-places-list';
 import { AppText } from '@/components/ui/app-text';
 import { Screen } from '@/components/ui/screen';
@@ -17,6 +20,7 @@ import { YujiHeader } from '@/components/yuji-header';
 import { Spacing } from '@/constants/theme';
 import { useInfiniteList } from '@/hooks/use-infinite-list';
 import { useOpenProfile } from '@/hooks/use-open-profile';
+import { useCurrentUser } from '@/lib/current-user';
 import { engagementKeys, uniqueById, type SaveTarget } from '@/lib/engagement-cache';
 import { sharePost } from '@/lib/share-post';
 
@@ -72,43 +76,123 @@ function useRefetchOnFocus(target: SaveTarget) {
   );
 }
 
+type TripRow = { kind: 'planning'; trip: PlanningTripResponse } | { kind: 'saved'; trip: TripResponse };
+type TripSection = { key: 'planning' | 'saved'; title: string | null; data: TripRow[] };
+
+/**
+ * Planning (SHARE-10): trips you own or joined, which open on their Bucket.
+ * Then the trips you saved. The headings only show when there's a Planning
+ * list, so with none the tab is just your saved trips.
+ */
 function SavedTrips() {
+  const user = useCurrentUser();
+  const queryClient = useQueryClient();
+  const planning = useInfiniteList<PlanningTripResponse>({
+    queryKey: queryKeys.planningTrips,
+    fetchPage: listPlanningTrips,
+  });
   const trips = useInfiniteList<TripResponse>({
     queryKey: engagementKeys.savedList('trip'),
     fetchPage: listSavedTrips,
   });
   useRefetchOnFocus('trip');
+  // A trip you joined or left, or a place added from the Save sheet, since the last visit
+  useFocusEffect(
+    useCallback(() => {
+      void queryClient.refetchQueries({
+        queryKey: queryKeys.planningTrips,
+        exact: true,
+        stale: true,
+        predicate: (query) => query.state.status === 'success',
+      });
+    }, [queryClient]),
+  );
+  // Not the queries' isRefetching: a background refresh shouldn't pull the control open
+  const [refreshing, setRefreshing] = useState(false);
+
+  const planningTrips = uniqueById(planning.items);
+
+  const showPlanning = planningTrips.length > 0 || planning.isError;
+  const sections: TripSection[] = [
+    ...(showPlanning
+      ? [
+          {
+            key: 'planning' as const,
+            title: 'Planning',
+            data: planningTrips.map((trip): TripRow => ({ kind: 'planning', trip })),
+          },
+        ]
+      : []),
+    {
+      key: 'saved',
+      title: showPlanning ? 'Saved trips' : null,
+      data: uniqueById(trips.items).map((trip): TripRow => ({ kind: 'saved', trip })),
+    },
+  ];
 
   return (
-    <FlatList
+    <SectionList
       // Native tabs: clears the tab bar and lets content scroll behind it
       contentInsetAdjustmentBehavior="automatic"
-      data={uniqueById(trips.items)}
-      keyExtractor={(trip) => trip.id}
-      renderItem={({ item }) => (
-        <TripCard
-          trip={item}
-          variant="compact"
-          onPress={() => router.push({ pathname: '/trips/[id]', params: { id: item.id } })}
-        />
-      )}
-      ListEmptyComponent={
-        <ListEmpty
-          list={trips}
-          cards
-          badge
-          icon="bookmark-outline"
-          title="No saved trips yet"
-          description="Tap the bookmark on a trip to keep it here."
-          errorWhat="your saved trips"
-        />
+      sections={sections}
+      stickySectionHeadersEnabled={false}
+      keyExtractor={(row) => `${row.kind}-${row.trip.id}`}
+      renderSectionHeader={({ section }) =>
+        section.title ? (
+          <AppText variant="headline" accessibilityRole="header" style={styles.sectionTitle}>
+            {section.title}
+          </AppText>
+        ) : null
       }
-      ListFooterComponent={<ListFooter list={trips} />}
-      onEndReached={trips.loadMore}
+      renderItem={({ item }) =>
+        item.kind === 'planning' ? (
+          <PlanningTripRow
+            trip={item.trip}
+            meId={user.id}
+            onPress={() => router.push({ pathname: '/trips/[id]', params: { id: item.trip.id, tab: 'bucket' } })}
+          />
+        ) : (
+          <View style={styles.card}>
+            <TripCard
+              trip={item.trip}
+              variant="compact"
+              onPress={() => router.push({ pathname: '/trips/[id]', params: { id: item.trip.id } })}
+            />
+          </View>
+        )
+      }
+      renderSectionFooter={({ section }) => {
+        if (section.key === 'planning') {
+          return section.data.length > 0 ? (
+            <ListFooter list={planning} />
+          ) : (
+            <ListEmpty list={planning} title="" errorWhat="your Planning trips" />
+          );
+        }
+        return section.data.length > 0 ? (
+          <ListFooter list={trips} />
+        ) : (
+          <ListEmpty
+            list={trips}
+            cards
+            badge
+            icon="bookmark-outline"
+            title="No saved trips yet"
+            description="Tap the bookmark on a trip to keep it here."
+            errorWhat="your saved trips"
+          />
+        );
+      }}
+      // Planning's pages first, since they're above. After a failed Planning
+      // page (its footer offers the retry), Saved trips still load more.
+      onEndReached={planning.hasNextPage && !planning.isFetchNextPageError ? planning.loadMore : trips.loadMore}
       onEndReachedThreshold={0.5}
-      refreshing={trips.isRefetching && !trips.isFetchingNextPage}
-      onRefresh={() => void trips.refetch()}
-      contentContainerStyle={styles.content}
+      refreshing={refreshing}
+      onRefresh={() => {
+        setRefreshing(true);
+        void Promise.all([planning.refetch(), trips.refetch()]).finally(() => setRefreshing(false));
+      }}
+      contentContainerStyle={styles.tripsContent}
     />
   );
 }
@@ -178,6 +262,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingBottom: Spacing.four,
   },
+  // Trips: rows and cards space themselves, so the Planning rows' dividers meet
+  tripsContent: {
+    flexGrow: 1,
+    paddingHorizontal: Spacing.three,
+    paddingBottom: Spacing.four,
+  },
+  sectionTitle: { paddingTop: Spacing.three, paddingBottom: Spacing.one },
+  card: { paddingTop: Spacing.three },
   // Posts sit further apart than cards, with no divider (SAVED-02)
   posts: { gap: Spacing.five },
 });

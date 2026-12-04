@@ -16,7 +16,7 @@ import type {
 
 import { apiGet, apiRequest } from '@/api/client';
 import { mockDelay, mockError, mockPage, withMock } from '@/api/mock';
-import { maya, me, mockOwnTrips } from '@/api/mock-backend';
+import { leo, maya, me, mockOwnTrips } from '@/api/mock-backend';
 import { MOCK_PLACES, mockFindPlace, mockIsPlaceSaved } from '@/api/places';
 
 /** The API's limit, from apps/api/src/trips/trip-rules.ts */
@@ -41,7 +41,7 @@ export const listBucket = withMock<
   },
 });
 
-/** 409 if the place is already there or the bucket is full, 400 for a custom location. */
+/** Returns the existing item if the place is already there. 409 if the bucket is full, 400 for a custom location. */
 export const addToBucket = withMock<[tripId: string, body: CreateBucketItemRequest], BucketItemResponse>({
   live: BUCKET_LIVE, // #136 BUCKET-1
   real: (tripId, body) => apiRequest('POST', bucketPath(tripId), body),
@@ -50,7 +50,8 @@ export const addToBucket = withMock<[tripId: string, body: CreateBucketItemReque
     const path = bucketPath(tripId);
     const items = bucketOf(tripId, path);
     const location = mockFindPlace(locationId, path);
-    if (items.some((item) => item.location.id === locationId)) mockError(409, 'This place is already in the bucket', path);
+    const existing = items.find((item) => item.location.id === locationId);
+    if (existing) return copy(existing);
     if (items.length >= MAX_BUCKET_PLACES) mockError(409, `A bucket holds up to ${MAX_BUCKET_PLACES} places`, path);
     const item: BucketItemResponse = {
       id: `bucket-${nextId++}`,
@@ -118,9 +119,10 @@ export function mockBucketCount(tripId: string): number {
   return buckets.get(tripId)?.length ?? 0;
 }
 
-// Mock data: the mock user's trips have buckets, the first one with two
-// places (one added by Maya, so you can't edit its note). Other trips are a 404,
-// as if you weren't on them.
+// Mock data: the mock user's trips have buckets. The first has SHARE-08's four
+// places: one each from Maya and Leo (so you can't edit their notes, but as
+// the owner you can remove them) and two of yours, one with no note. Other
+// trips are a 404, as if you weren't on them.
 
 const MINUTE_MS = 60 * 1000;
 let nextId = 1;
@@ -134,15 +136,13 @@ function seedBuckets() {
   buckets = new Map(mockOwnTrips().map((trip) => [trip.id, []]));
   const [first] = mockOwnTrips();
   if (!first) return;
+  const item = (location: BucketItemResponse['location'], addedBy: BucketItemResponse['addedBy'], note: string | null, minutesAgo: number): BucketItemResponse =>
+    ({ id: `bucket-${nextId++}`, location, addedBy, note, createdAt: ago(minutesAgo) });
   buckets.set(first.id, [
-    {
-      id: `bucket-${nextId++}`,
-      location: MOCK_PLACES.quinta,
-      addedBy: maya,
-      note: 'The initiation well!',
-      createdAt: ago(40),
-    },
-    { id: `bucket-${nextId++}`, location: MOCK_PLACES.pena, addedBy: me, note: null, createdAt: ago(3 * 60) },
+    item(MOCK_PLACES.timeOut, maya, 'Go hungry. The bifana counter by the door is the one.', 40),
+    item(MOCK_PLACES.graca, leo, 'Sunset spot. Bring the good camera.', 2 * 60),
+    item(MOCK_PLACES.belem, me, 'Go before 11, the line gets long.', 3 * 60),
+    item(MOCK_PLACES.lxFactory, me, null, 5 * 60),
   ]);
 }
 

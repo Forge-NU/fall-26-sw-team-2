@@ -62,6 +62,20 @@ export const TripPageTokens = {
     gap: 12,
     iconSize: 20,
   },
+  // SHARE-08 to 09d: the Bucket's rows, note box and Edit note sheet
+  bucket: {
+    listPaddingTop: 8,
+    rowPaddingVertical: 16,
+    rowGap: 8, // the name block and the note
+    titleGap: 2, // name and area
+    noteRadius: 10, // radius/sm
+    notePaddingHorizontal: 10,
+    notePaddingVertical: 8,
+    bannerMarginBottom: 8,
+    emptyMarginTop: 40,
+    noteInputMinHeight: 84,
+    sheetGap: 8, // the field and its counter
+  },
   // TRIP-10
   publish: {
     gap: 24,
