@@ -11,8 +11,9 @@ import { useFirstFocus } from '@/hooks/use-first-focus';
  * location prompt) waits until the tab is first opened. The bottom safe area
  * includes the tab bar, which keeps the map's cards and sheets above it.
  *
- * A profile's Map button opens it with ?traveler=<userId>&at=<tap time>
- * (MAP-4 #95, openTravelerMap in lib/map/traveler-map.ts).
+ * openTravelerMap (lib/map/traveler-map.ts) opens it with
+ * ?traveler=<userId>&at=<tap time> (MAP-4 #95). The profile's Map button that
+ * called it left with the REB-11 redesign (#168), which has no place for it.
  */
 export default function MapsTab() {
   const opened = useFirstFocus();

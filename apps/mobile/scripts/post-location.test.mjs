@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { ApiError } from '../src/api/client.ts';
 import { mockCreatePost, mockCreateTrip, mockResolveLocation, mockUpdatePost } from '../src/api/mock-backend.ts';
 import { canRateLocation } from '../src/lib/picked-location.ts';
-import { countPlaces, groupByPlace, postPlaceName } from '../src/lib/post-location.ts';
+import { countPlaces, groupByPlace, placesLabel, postPlaceName } from '../src/lib/post-location.ts';
 import { todayLocalIso } from '../src/utils/local-date.ts';
 
 const place = (id, name) => ({ location: { id, name }, customLocationName: null });
@@ -118,4 +118,10 @@ test('mock: PATCH with both fields null removes the location and the rating', as
 
   const named = await mockUpdatePost(post.id, { locationId: null, customLocationName: ' Home ' });
   assert.equal(named.customLocationName, 'Home');
+});
+
+test('a trip row says how many places, or that there are none yet', () => {
+  assert.equal(placesLabel(0), 'No places yet');
+  assert.equal(placesLabel(1), '1 place');
+  assert.equal(placesLabel(14), '14 places');
 });

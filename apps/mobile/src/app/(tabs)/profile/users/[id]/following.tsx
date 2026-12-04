@@ -3,6 +3,6 @@ import { useLocalSearchParams } from 'expo-router';
 import { FollowListView } from '@/components/profile/follow-list-view';
 
 export default function FollowingScreen() {
-  const { id, username } = useLocalSearchParams<{ id: string; username?: string }>();
-  return <FollowListView userId={id} list="following" username={username} />;
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return <FollowListView userId={id} list="following" />;
 }

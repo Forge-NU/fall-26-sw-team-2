@@ -289,6 +289,42 @@ describe('TripsService', () => {
       expect(trip.postCount).toBe(3);
     });
 
+    it('counts each place once and skips posts with no location', async () => {
+      prisma.trip.findUnique.mockResolvedValue(
+        makeTrip({ status: 'published', _count: { posts: 5, saves: 0 } }),
+      );
+      // One group per place: a saved place (two posts) and a custom name
+      prisma.post.groupBy.mockResolvedValue([
+        { tripId: TRIP_ID, locationId: LISBON_ID, customLocationName: null },
+        { tripId: TRIP_ID, locationId: null, customLocationName: 'Tram 28' },
+      ]);
+
+      const trip = await service.findOne('user_other', TRIP_ID);
+
+      expect(prisma.post.groupBy).toHaveBeenCalledWith({
+        by: ['tripId', 'locationId', 'customLocationName'],
+        where: {
+          tripId: { in: [TRIP_ID] },
+          OR: [
+            { locationId: { not: null } },
+            { customLocationName: { not: null } },
+          ],
+        },
+      });
+      expect(trip.postCount).toBe(5);
+      expect(trip.placeCount).toBe(2);
+    });
+
+    it('says 0 places for a trip with no located posts', async () => {
+      prisma.trip.findUnique.mockResolvedValue(
+        makeTrip({ status: 'published', _count: { posts: 1, saves: 0 } }),
+      );
+
+      const trip = await service.findOne('user_other', TRIP_ID);
+
+      expect(trip.placeCount).toBe(0);
+    });
+
     it("returns the save count and whether you've saved it", async () => {
       prisma.trip.findUnique.mockResolvedValue(
         makeTrip({
@@ -607,6 +643,35 @@ describe('TripsService', () => {
           where: { ownerId: owner.id, AND: [visibleTo('user_other'), {}] },
         }),
       );
+    });
+
+    it('counts places for the whole page in one query, per trip', async () => {
+      prisma.user.findUnique.mockResolvedValue({ id: owner.id });
+      prisma.trip.findMany.mockResolvedValue([
+        makeTrip({ id: 'a' }),
+        makeTrip({ id: 'b' }),
+      ]);
+      prisma.post.groupBy.mockResolvedValue([
+        { tripId: 'a', locationId: LISBON_ID, customLocationName: null },
+        { tripId: 'a', locationId: null, customLocationName: 'Tram 28' },
+        { tripId: 'b', locationId: LISBON_ID, customLocationName: null },
+      ]);
+
+      const page = await service.listForUser(owner.id, owner.id, {});
+
+      expect(prisma.post.groupBy).toHaveBeenCalledTimes(1);
+      expect(prisma.post.groupBy).toHaveBeenCalledWith({
+        by: ['tripId', 'locationId', 'customLocationName'],
+        where: {
+          tripId: { in: ['a', 'b'] },
+          OR: [
+            { locationId: { not: null } },
+            { customLocationName: { not: null } },
+          ],
+        },
+      });
+      expect(page.items.map((t) => t.id)).toEqual(['a', 'b']);
+      expect(page.items.map((t) => t.placeCount)).toEqual([2, 1]);
     });
 
     it('returns a next cursor when there are more trips', async () => {

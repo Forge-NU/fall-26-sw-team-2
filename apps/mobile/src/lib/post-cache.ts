@@ -24,8 +24,11 @@ export function storeEditedPost(post: PostResponse) {
     }));
     if (next !== data) queryClient.setQueryData(query.queryKey, next);
   }
-  // A new location or rating moves the place's average on the trip's other posts
-  void queryClient.invalidateQueries({ queryKey: queryKeys.tripPosts(post.tripId) });
+  // A new location or rating moves the place's average on the trip's other
+  // posts, and a new location can change the trip's place count. trip(id)
+  // covers the trip's posts too, and userTrips the profile's paged list.
+  void queryClient.invalidateQueries({ queryKey: queryKeys.trip(post.tripId) });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.userTrips(post.author.id) });
   // A feed card's wheel shows the post's photo and place (#27 FEED-2)
   void queryClient.invalidateQueries({ queryKey: queryKeys.feeds });
 }

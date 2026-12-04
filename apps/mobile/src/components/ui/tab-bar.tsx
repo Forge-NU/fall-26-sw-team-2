@@ -12,7 +12,7 @@ export type TabBarProps<K extends string> = {
 };
 
 // Tabs along the top of a list: the feed's Local / Friends / FYP, Saved's
-// Trips / Posts / Places and a profile's Itineraries / Posts (UI-4 #98)
+// Trips / Posts / Places and a profile's Trips / Posts (UI-4 #98)
 export function TabBar<K extends string>({ items, value, onChange }: TabBarProps<K>) {
   return (
     <View style={styles.tabs} accessibilityRole="tablist">

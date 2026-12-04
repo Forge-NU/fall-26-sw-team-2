@@ -28,6 +28,7 @@ import type {
 import { mockLocations } from '@/lib/places/mock-locations';
 import { mockDelay, mockError, mockPage } from '@/api/mock';
 import type { CurrentUser } from '@/lib/current-user';
+import { countPlaces } from '@/lib/post-location';
 import { defaultTripPhoto } from '@/lib/trips';
 import { addDays, isDateWithin, todayLocalIso } from '@/utils/local-date';
 
@@ -62,6 +63,7 @@ function mockTrip(title: string, destination: string, startDate: string, endDate
     status: 'draft',
     publishedAt: null,
     postCount: 0,
+    placeCount: 0,
     coverImageUrl: null,
     coverMediaId: null,
     saveCount: 0,
@@ -128,10 +130,11 @@ function mockPost(
   };
 }
 
-// The API derives postCount and coverImageUrl, so the mocks do too
+// The API derives postCount, placeCount and coverImageUrl, so the mocks do too
 function refreshDerived(trip: TripResponse) {
   const tripPosts = postsForTrip(trip.id);
   trip.postCount = tripPosts.length;
+  trip.placeCount = countPlaces(tripPosts);
   trip.coverImageUrl = tripPosts.find((post) => post.media.length > 0)?.media[0].url ?? null;
 }
 

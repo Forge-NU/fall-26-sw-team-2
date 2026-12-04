@@ -52,6 +52,7 @@ const trip: TripResponse = {
   status: "published",
   publishedAt: "2026-09-18T15:00:00Z",
   postCount: 6,
+  placeCount: 4,
   coverImageUrl: photos[0].url,
   coverMediaId: null,
   saveCount: 3,
@@ -263,6 +264,7 @@ export function ContentPreview() {
           title: "Porto long weekend",
           destination: "Porto, Portugal",
           postCount: 0,
+          placeCount: 0,
         }}
       />
       <TripCardSkeleton />
@@ -298,12 +300,13 @@ export function ContentPreview() {
           },
         ]}
       />
-      <AppText variant="supporting">PostTile · photo, no photo, loading</AppText>
+      <AppText variant="supporting">PostTile · several photos, one photo, no photo, loading</AppText>
       <View style={contentStyles.cardHeader}>
-        <PostTile post={post} size={120} onPress={notify("Belém tile selected.")} />
-        <PostTile post={{ ...post, id: "preview-no-photo", media: [] }} size={120} />
+        <PostTile post={post} size={96} onPress={notify("Belém tile selected.")} />
+        <PostTile post={{ ...post, id: "preview-one-photo", media: post.media.slice(0, 1) }} size={96} />
+        <PostTile post={{ ...post, id: "preview-no-photo", media: [] }} size={96} />
       </View>
-      <PostGridSkeleton size={120} rows={1} />
+      <PostGridSkeleton size={96} rows={1} />
       <AppText variant="supporting">Carousel · 1 photo</AppText>
       <MediaCarousel items={photos.slice(0, 1)} />
       <AppText variant="supporting">

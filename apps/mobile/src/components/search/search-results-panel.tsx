@@ -328,7 +328,7 @@ function Person({ person, onPress }: { person: SearchPerson; onPress: () => void
           ? undefined
           : {
               title: isFollowing ? 'Following' : 'Follow',
-              variant: isFollowing ? 'secondary' : 'coral',
+              variant: isFollowing ? 'secondary' : 'tinted',
               loading: follow.isPending,
               onPress: () => follow.toggle(isFollowing),
             }

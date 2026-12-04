@@ -19,6 +19,8 @@ export type TripResponse = {
   status: TripStatus;
   publishedAt: string | null;
   postCount: number;
+  /** Posts with a location, each place counted once (a post with no location isn't a place) */
+  placeCount: number;
   /** The trip photo the owner picked, else the first post's first photo */
   coverImageUrl: string | null;
   /** The photo (MediaResponse.id) the owner picked as the trip photo; null means the default */

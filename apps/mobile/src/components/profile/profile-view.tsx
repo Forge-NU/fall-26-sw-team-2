@@ -1,41 +1,38 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { FlatList, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import type { PostResponse, TripResponse } from 'shared-types';
 
-import { getErrorMessage } from '@/api/client';
 import { getFollowStatus, getMyProfile, getProfile, listUserPosts, listUserTrips } from '@/api/profiles';
 import { queryKeys } from '@/api/query-keys';
+import { ListEmpty, ListFooter } from '@/components/content/list-states';
 import { PostGridSkeleton, PostTile } from '@/components/content/post-tile';
-import { EmptyState } from '@/components/ui/empty-state';
 import { IconButton } from '@/components/ui/icon-button';
+import { Screen } from '@/components/ui/screen';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { TabBar } from '@/components/ui/tab-bar';
-import { Palette, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useInfiniteList } from '@/hooks/use-infinite-list';
 import { useCurrentUser } from '@/lib/current-user';
 import { uniqueById } from '@/lib/follow-cache';
-import { ListEmpty, ListFooter } from '@/components/content/list-states';
+import { BackHeader } from './back-header';
 import { ProfileHeader, ProfileHeaderSkeleton } from './profile-header';
-import { TripRow } from './trip-row';
+import { TripRow, TripRowSkeleton } from './trip-row';
 
-type ProfileTab = 'itineraries' | 'posts';
+type ProfileTab = 'trips' | 'posts';
 
-// Saved isn't here yet: it only said "coming soon", and your saves are on the
-// Saved tab for now (UI-4 #98). DOC-1 puts them on your own profile.
 const TABS: { key: ProfileTab; label: string }[] = [
-  { key: 'itineraries', label: 'Itineraries' },
+  { key: 'trips', label: 'Trips' },
   { key: 'posts', label: 'Posts' },
 ];
 
 /**
- * A profile: header, then Itineraries / Posts.
+ * A profile (PROF-01a to 03b): header, then Trips / Posts.
  * Without `userId` it's the signed-in user's own profile tab.
  */
 export function ProfileView({ userId: routeUserId }: { userId?: string }) {
-  const [tab, setTab] = useState<ProfileTab>('itineraries');
+  const [tab, setTab] = useState<ProfileTab>('trips');
   const currentUser = useCurrentUser();
   // Two tiles and the gap between them span the screen (the list has no side
   // padding). A fixed size, not flex: 1, so a lone tile in the last row stays
@@ -60,7 +57,7 @@ export function ProfileView({ userId: routeUserId }: { userId?: string }) {
   const trips = useInfiniteList<TripResponse>({
     queryKey: queryKeys.userTripPages(userId),
     fetchPage: (cursor, signal) => listUserTrips(userId, cursor, signal),
-    enabled: tab === 'itineraries',
+    enabled: tab === 'trips',
   });
   const posts = useInfiniteList<PostResponse>({
     queryKey: queryKeys.userPosts(userId),
@@ -68,46 +65,43 @@ export function ProfileView({ userId: routeUserId }: { userId?: string }) {
     enabled: tab === 'posts',
   });
 
-  const newTrip = () => router.push('/trips/new');
-  const backBar = routeUserId ? (
-    <BackBar />
-  ) : (
-    <View style={styles.topBar}>
-      <ScreenHeader
-        // Sign out lives in Settings now, behind a confirmation (PROF-09c)
-        left={{ icon: 'settings', label: 'Settings', onPress: () => router.push('/profile/settings') }}
-        right={<IconButton icon="plus" accessibilityLabel="New trip" onPress={newTrip} />}
-      />
+  // Your own profile: only the gear, which opens Settings (sign out lives
+  // there). Someone else's: only Back, until report and block come.
+  const topBar = (
+    <View style={styles.gutter}>
+      {isOwn ? (
+        <ScreenHeader
+          right={
+            <IconButton
+              icon="settings"
+              accessibilityLabel="Settings"
+              color="neutral500"
+              onPress={() => router.push('/profile/settings')}
+            />
+          }
+        />
+      ) : (
+        <BackHeader />
+      )}
     </View>
   );
 
-  if (profileQuery.isError && !profileQuery.data) {
-    return (
-      <SafeAreaView edges={['top']} style={styles.screen}>
-        {backBar}
-        <EmptyState
-          icon="cloud-offline-outline"
-          title="Couldn't load this profile"
-          description={getErrorMessage(profileQuery.error)}
-          action={{ title: 'Try again', onPress: () => void profileQuery.refetch() }}
-          style={styles.centered}
-        />
-      </SafeAreaView>
-    );
-  }
-
   const header = (
     <View style={styles.headerBlock}>
-      {profileQuery.data ? (
-        <ProfileHeader
-          profile={profileQuery.data}
-          isFollowing={isOwn ? null : (followStatus.data?.isFollowing ?? null)}
-          isOwn={isOwn}
-        />
-      ) : (
-        <ProfileHeaderSkeleton />
-      )}
-      <TabBar items={TABS} value={tab} onChange={setTab} />
+      <View style={styles.gutter}>
+        {profileQuery.data ? (
+          <ProfileHeader
+            profile={profileQuery.data}
+            isFollowing={isOwn ? null : (followStatus.data?.isFollowing ?? null)}
+            isOwn={isOwn}
+          />
+        ) : (
+          <ProfileHeaderSkeleton />
+        )}
+      </View>
+      <View style={styles.gutter}>
+        <TabBar items={TABS} value={tab} onChange={setTab} />
+      </View>
     </View>
   );
 
@@ -119,8 +113,16 @@ export function ProfileView({ userId: routeUserId }: { userId?: string }) {
   const refreshing = profileQuery.isRefetching;
 
   return (
-    <SafeAreaView edges={['top']} style={styles.screen}>
-      {backBar}
+    <Screen
+      edges={['top']}
+      gutters={false}
+      flushBottom
+      header={topBar}
+      // A failed refresh keeps what already loaded (PROF-08a is the first load)
+      error={profileQuery.data ? null : profileQuery.error}
+      onRetry={() => void profileQuery.refetch()}
+      errorWhat="this profile"
+      loadError={{ variant: 'badge', icon: 'cloud-offline-outline' }}>
       {tab === 'posts' ? (
         <FlatList
           // Native tabs: clears the tab bar and lets content scroll behind it
@@ -140,17 +142,18 @@ export function ProfileView({ userId: routeUserId }: { userId?: string }) {
           )}
           ListHeaderComponent={header}
           ListEmptyComponent={
-            // The grid skeleton spans the screen like the tiles, so it sits
-            // outside rowWrap's padding
+            // The grid skeleton spans the screen like the tiles (PROF-08c)
             posts.isPending ? (
               <PostGridSkeleton size={tileSize} />
             ) : (
-              <View style={styles.rowWrap}>
+              <View style={styles.gutter}>
                 <ListEmpty
                   list={posts}
+                  badge
                   icon="images-outline"
                   title="No posts yet"
                   description={isOwn ? 'Photos you add to a trip show up here.' : undefined}
+                  errorWhat="these posts"
                 />
               </View>
             )
@@ -167,27 +170,33 @@ export function ProfileView({ userId: routeUserId }: { userId?: string }) {
         <FlatList
           // Native tabs: clears the tab bar and lets content scroll behind it
           contentInsetAdjustmentBehavior="automatic"
-          key="list"
+          key="trips"
           data={uniqueById(trips.items)}
           keyExtractor={(trip) => trip.id}
           renderItem={({ item }) => (
-            <View style={styles.rowWrap}>
+            <View style={styles.gutter}>
               <TripRow
                 trip={item}
                 onPress={() => router.push({ pathname: '/trips/[id]', params: { id: item.id } })}
               />
             </View>
           )}
-          ItemSeparatorComponent={Separator}
           ListHeaderComponent={header}
           ListEmptyComponent={
-            <View style={styles.rowWrap}>
-              <ListEmpty
-                list={trips}
-                icon="map-outline"
-                title="No itineraries yet"
-                description={isOwn ? 'Trips you start show up here, drafts included.' : undefined}
-              />
+            <View style={styles.gutter}>
+              {trips.isPending ? (
+                // PROF-08b: trip rows, not the list's default person rows
+                [0, 1, 2].map((i) => <TripRowSkeleton key={i} />)
+              ) : (
+                <ListEmpty
+                  list={trips}
+                  badge
+                  icon="map-outline"
+                  title="No trips yet"
+                  description={isOwn ? 'Trips you start show up here, drafts included.' : undefined}
+                  errorWhat="these trips"
+                />
+              )}
             </View>
           }
           ListFooterComponent={<ListFooter list={trips} />}
@@ -199,39 +208,14 @@ export function ProfileView({ userId: routeUserId }: { userId?: string }) {
           showsVerticalScrollIndicator={false}
         />
       )}
-    </SafeAreaView>
-  );
-}
-
-function Separator() {
-  return <View style={styles.separator} />;
-}
-
-// The same ScreenHeader as the trip pages: back arrow, centered title, actions
-export function BackBar({ title, onBack, right }: { title?: string; onBack?: () => void; right?: ReactNode }) {
-  return (
-    <View style={styles.topBar}>
-      <ScreenHeader
-        title={title}
-        left={{
-          icon: 'arrow-left',
-          label: 'Back',
-          onPress: onBack ?? (() => (router.canGoBack() ? router.back() : router.navigate('/profile'))),
-        }}
-        right={right}
-      />
-    </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Palette.warmWhite },
-  centered: { alignSelf: 'center', marginTop: Spacing.six },
   content: { paddingBottom: Spacing.four, flexGrow: 1 },
-  rowWrap: { paddingHorizontal: Spacing.three },
-  headerBlock: { gap: Spacing.three, padding: Spacing.three },
-  separator: { height: Spacing.two },
+  gutter: { paddingHorizontal: Spacing.three },
+  headerBlock: { gap: Spacing.four, paddingTop: Spacing.two, paddingBottom: Spacing.half },
   gridRow: { gap: Spacing.half },
   gridCell: { marginBottom: Spacing.half },
-  topBar: { paddingHorizontal: Spacing.three },
 });

@@ -22,6 +22,12 @@ export function countPlaces(posts: PostLocation[]): number {
   return new Set(posts.map(postPlaceKey).filter((key) => key !== null)).size;
 }
 
+// A trip row's places, from TripResponse.placeCount (counted like countPlaces)
+export function placesLabel(count: number): string {
+  if (count === 0) return 'No places yet';
+  return `${count} ${count === 1 ? 'place' : 'places'}`;
+}
+
 export type PlaceGroup<T> = { key: string | null; name: string | null; posts: T[] };
 
 // Back-to-back posts at the same place share one header on the trip page.

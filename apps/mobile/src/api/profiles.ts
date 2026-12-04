@@ -238,16 +238,15 @@ function mockPost(author: UserSummary, trip: TripResponse, i: number, n: number)
     location: null,
     customLocationName: trip.destination,
     rating: null,
-    media: [
-      {
-        id: `${trip.id}-media-${i + 1}`,
-        mediaType: 'image',
-        url: `https://picsum.photos/id/${MOCK_PHOTO_IDS[n % MOCK_PHOTO_IDS.length]}/900/1200`,
-        width: 900,
-        height: 1200,
-        durationMs: null,
-      },
-    ],
+    // Every third post has two photos, for the grid's multi-photo badge
+    media: Array.from({ length: i % 3 === 0 ? 2 : 1 }, (_, m) => ({
+      id: `${trip.id}-media-${i + 1}${m ? `-${m + 1}` : ''}`,
+      mediaType: 'image' as const,
+      url: `https://picsum.photos/id/${MOCK_PHOTO_IDS[(n + m) % MOCK_PHOTO_IDS.length]}/900/1200`,
+      width: 900,
+      height: 1200,
+      durationMs: null,
+    })),
     likeCount: 0,
     saveCount: 0,
     commentCount: 0,
@@ -288,6 +287,8 @@ function mockTrips(owner: UserSummary): TripResponse[] {
     publishedAt: i < 2 ? null : MOCK_TIMESTAMP,
     // Matches the Posts tab, which builds this many per trip
     postCount: MOCK_POSTS_PER_TRIP,
+    // Every post is at the trip's destination (mockPost's customLocationName)
+    placeCount: 1,
     coverImageUrl: null,
     coverMediaId: null,
     saveCount: 0,
