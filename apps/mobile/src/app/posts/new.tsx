@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { TripResponse } from 'shared-types';
 
-import { resolveLocation } from '@/api/locations';
+import { placeResolveRequest, resolveLocation } from '@/api/locations';
 import { queryKeys } from '@/api/query-keys';
 import { LocationPicker, type PickedLocation } from '@/components/location/location-picker';
 import { PhotoGrid } from '@/components/posts/photo-grid';
@@ -151,7 +151,7 @@ export default function NewPostScreen() {
     if (!picked && newPlace) {
       setResolvingPlace(true);
       try {
-        picked = await resolveLocation(newPlace);
+        picked = await resolveLocation(placeResolveRequest(newPlace));
       } catch {
         showToast({ message: "Couldn't add that place. Try again.", variant: 'error' });
         return;
