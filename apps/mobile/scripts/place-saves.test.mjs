@@ -378,7 +378,7 @@ test('personal endpoints are live in auto mode and send the expected methods and
     else process.env.EXPO_PUBLIC_API_MOCKS = originalMode;
   }
 });
-test('auto sheet uses real personal saves until Bucket backend is live, without calling saved-in', async () => {
+test('auto sheet asks saved-in now that the Bucket backend is live', async () => {
   const { loadSaveSheet } = await import('../src/lib/places/sheet-state.ts');
   const originalFetch = globalThis.fetch;
   const originalMode = process.env.EXPO_PUBLIC_API_MOCKS;
@@ -387,8 +387,9 @@ test('auto sheet uses real personal saves until Bucket backend is live, without 
   globalThis.fetch = async (url) => {
     const path = new URL(url).pathname;
     calls.push(path);
-    const data =
-      path === '/api/me/saved/places'
+    const data = path.endsWith('/saved-in')
+      ? { savedByMe: true, trips: [{ id: 'trip', title: 'Lisbon', inBucket: true }] }
+      : path === '/api/me/saved/places'
         ? {
             items: [{ location: place, savedAt: '2020-01-01' }],
             nextCursor: null,
@@ -406,10 +407,11 @@ test('auto sheet uses real personal saves until Bucket backend is live, without 
     const state = await loadSaveSheet(place.id);
     assert.equal(state.savedIn.savedByMe, true);
     assert.equal(state.trips.length, 1);
-    assert.equal(state.bucketsAvailable, false);
+    assert.equal(state.bucketsAvailable, true);
+    assert.deepEqual(state.savedIn.trips, [{ id: 'trip', title: 'Lisbon', inBucket: true }]);
     assert.equal(
       calls.some((path) => path.includes('saved-in')),
-      false,
+      true,
     );
   } finally {
     globalThis.fetch = originalFetch;

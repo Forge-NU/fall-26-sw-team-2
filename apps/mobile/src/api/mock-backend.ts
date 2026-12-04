@@ -93,6 +93,7 @@ export function mockLocation(name: string, city: string, latitude: number, longi
     city,
     region: null,
     countryCode: 'PT',
+    area: null,
     category: null,
     rating: null,
   };
@@ -671,7 +672,7 @@ export async function mockDeletePost(id: string): Promise<void> {
 // Places the mock search knows about, with what GET /api/places/details
 // would return. Fields left out are null; no featureType means a point of interest.
 type MockPlace = Pick<ProviderPlace, 'kind' | 'placeId' | 'name' | 'latitude' | 'longitude'> &
-  Partial<Pick<ProviderPlace, 'address' | 'city' | 'region' | 'countryCode' | 'category'>> & {
+  Partial<Pick<ProviderPlace, 'address' | 'city' | 'region' | 'countryCode' | 'area' | 'category'>> & {
     description: string | null;
     featureType?: PlaceFeatureType;
   };
@@ -680,7 +681,7 @@ const mockPlaces: MockPlace[] = [
   { kind: 'place', placeId: 'mock.pena-palace', name: 'Pena Palace', description: 'Sintra, Lisbon, Portugal', latitude: 38.787586, longitude: -9.390616, city: 'Sintra', region: 'Lisbon', countryCode: 'PT' },
   { kind: 'place', placeId: 'mock.quinta-regaleira', name: 'Quinta da Regaleira', description: 'Sintra, Lisbon, Portugal', latitude: 38.796167, longitude: -9.395966, city: 'Sintra', region: 'Lisbon', countryCode: 'PT' },
   { kind: 'place', placeId: 'mock.sintra', name: 'Sintra', description: 'Lisbon, Portugal', featureType: 'place', latitude: 38.802951, longitude: -9.381692, city: 'Sintra', region: 'Lisbon', countryCode: 'PT' },
-  { kind: 'place', placeId: 'mock.belem', name: 'Pastéis de Belém', description: 'R. de Belém 84-92, Lisbon, Portugal', latitude: 38.697464, longitude: -9.203213, city: 'Lisbon', region: 'Lisbon', countryCode: 'PT' },
+  { kind: 'place', placeId: 'mock.belem', name: 'Pastéis de Belém', description: 'R. de Belém 84-92, Lisbon, Portugal', latitude: 38.697464, longitude: -9.203213, area: 'Belém', city: 'Lisbon', region: 'Lisbon', countryCode: 'PT' },
   { kind: 'place', placeId: 'mock.belem-tower', name: 'Belém Tower', description: 'Lisbon, Portugal', latitude: 38.691584, longitude: -9.215977, city: 'Lisbon', region: 'Lisbon', countryCode: 'PT' },
   { kind: 'place', placeId: 'mock.lisbon', name: 'Lisbon', description: 'Portugal', featureType: 'place', latitude: 38.722252, longitude: -9.139337, city: 'Lisbon', region: 'Lisbon', countryCode: 'PT' },
   { kind: 'place', placeId: 'mock.praia-rainha', name: 'Praia da Rainha', description: 'Cascais, Lisbon, Portugal', latitude: 38.696392, longitude: -9.420598, city: 'Cascais', region: 'Lisbon', countryCode: 'PT' },
@@ -708,6 +709,7 @@ const toProviderPlace = (place: MockPlace): ProviderPlace => ({
   city: place.city ?? null,
   region: place.region ?? null,
   countryCode: place.countryCode ?? null,
+  area: place.area ?? null,
   category: place.category ?? null,
 });
 
@@ -796,6 +798,7 @@ export async function mockResolveLocation(body: ResolveLocationRequest): Promise
       city: null,
       region: null,
       countryCode: null,
+      area: null,
       category: body.category ?? null,
       rating: null,
     };
@@ -829,6 +832,7 @@ function mockResolvePlace(placeId: string, category?: LocationCategory | null): 
     city: place.city ?? null,
     region: place.region ?? null,
     countryCode: place.countryCode ?? null,
+    area: place.area ?? null,
     category: category ?? place.category ?? null,
     rating: null,
   };

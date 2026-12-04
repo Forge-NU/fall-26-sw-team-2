@@ -57,13 +57,22 @@ export class LocationsService {
   // The app sends only the place's ID: name, point and address come from
   // Geoapify, so a client can't put made-up data on a shared row
   // (docs/architecture/locations.md). A place already on Yuji under that ID
-  // is returned without calling Geoapify.
+  // is returned without calling Geoapify, unless it has no area yet (rows
+  // from before #136 BUCKET-1), which is filled in once from Geoapify.
   private async resolvePlace(
     userId: string,
     req: Extract<ResolveLocationRequest, { kind: 'place' }>,
   ): Promise<LocationResponse> {
     const existing = await this.findPlace(userId, req.placeId);
-    if (existing) return toLocation(existing);
+    if (existing) {
+      if (existing.area !== null) return toLocation(existing);
+      // Best effort: if Geoapify fails, the place still resolves
+      const area = await this.places
+        .details(req.placeId)
+        .then((place) => place.area)
+        .catch(() => null);
+      return toLocation(await this.fillArea(userId, existing, area));
+    }
 
     // Autocomplete's place_id isn't the stable ID; details returns that one
     const place = await this.places.details(req.placeId);
@@ -83,6 +92,7 @@ export class LocationsService {
           city: place.city,
           region: place.region,
           countryCode: place.countryCode,
+          area: place.area,
           category: req.category ?? place.category,
         },
         update: {},
@@ -103,7 +113,23 @@ export class LocationsService {
         throw e;
       }
     }
-    return toLocation(row);
+    // The row was already there (update: {} kept it) but has no area yet
+    return toLocation(await this.fillArea(userId, row, place.area));
+  }
+
+  // Sets a place's area if it has none. The only field that changes on an
+  // existing row: everything else stays as the first resolve wrote it.
+  private async fillArea(
+    userId: string,
+    row: LocationRow & LocationSaveRelations,
+    area: string | null,
+  ): Promise<LocationRow & LocationSaveRelations> {
+    if (row.area !== null || area === null) return row;
+    const { count } = await this.prisma.location.updateMany({
+      where: { id: row.id, area: null },
+      data: { area },
+    });
+    return count > 0 ? { ...row, area } : row;
   }
 
   private findPlace(userId: string, placeId: string) {
@@ -163,6 +189,7 @@ export function toLocation(
     city: row.city,
     region: row.region,
     countryCode: row.countryCode,
+    area: row.area,
     category: row.category,
     rating: toLocationRating(row),
     ...(row.saves && row.bucketItems

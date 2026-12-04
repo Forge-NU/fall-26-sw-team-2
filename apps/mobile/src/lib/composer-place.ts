@@ -45,6 +45,7 @@ export function previewLocation(place: ProviderPlace): PickedLocation {
     city: place.city ?? null,
     region: place.region ?? null,
     countryCode: place.countryCode ?? null,
+    area: place.area ?? null,
     category: place.category ?? null,
     rating: null,
   };

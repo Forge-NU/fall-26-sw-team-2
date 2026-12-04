@@ -18,6 +18,7 @@ describe('LocationsService', () => {
       findUnique: jest.fn(),
       findUniqueOrThrow: jest.fn(),
       create: jest.fn(),
+      updateMany: jest.fn(),
     },
   };
 
@@ -42,6 +43,7 @@ describe('LocationsService', () => {
     city: 'Lisbon',
     region: 'Lisbon',
     countryCode: 'PT',
+    area: 'Belém',
     category: 'food',
   };
 
@@ -56,6 +58,7 @@ describe('LocationsService', () => {
     city: 'Lisbon',
     region: 'Lisbon',
     countryCode: 'PT',
+    area: 'Belém',
     category: 'food' as const,
     ratingCount: 3,
     ratingSum: 13,
@@ -74,6 +77,7 @@ describe('LocationsService', () => {
     city: 'Lisbon',
     region: 'Lisbon',
     countryCode: 'PT',
+    area: 'Belém',
     category: 'food',
     rating: { average: 4.3, count: 3 },
   };
@@ -118,6 +122,7 @@ describe('LocationsService', () => {
           city: 'Lisbon',
           region: 'Lisbon',
           countryCode: 'PT',
+          area: 'Belém',
           category: 'food',
         },
         update: {},
@@ -138,6 +143,54 @@ describe('LocationsService', () => {
       });
       expect(mockPlacesService.details).not.toHaveBeenCalled();
       expect(mockPrismaService.location.upsert).not.toHaveBeenCalled();
+    });
+
+    it('fills in the area of a place that has none, and only the area', async () => {
+      mockPrismaService.location.findUnique.mockResolvedValue({
+        ...mockRow,
+        area: null,
+      });
+      mockPrismaService.location.updateMany.mockResolvedValue({ count: 1 });
+
+      await expect(
+        service.resolve(userId, { kind: 'place', placeId: osmId }),
+      ).resolves.toEqual({ kind: 'place', location: expectedLocation });
+
+      expect(mockPlacesService.details).toHaveBeenCalledWith(osmId);
+      expect(mockPrismaService.location.updateMany).toHaveBeenCalledWith({
+        where: { id: mockRow.id, area: null },
+        data: { area: 'Belém' },
+      });
+      expect(mockPrismaService.location.upsert).not.toHaveBeenCalled();
+    });
+
+    it('still resolves a place with no area when Geoapify fails', async () => {
+      mockPrismaService.location.findUnique.mockResolvedValue({
+        ...mockRow,
+        area: null,
+      });
+      mockPlacesService.details.mockRejectedValue(new Error('Geoapify down'));
+
+      await expect(
+        service.resolve(userId, { kind: 'place', placeId: osmId }),
+      ).resolves.toMatchObject({ location: { id: mockRow.id, area: null } });
+      expect(mockPrismaService.location.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('fills in the area when an autocomplete ID finds an old row', async () => {
+      mockPrismaService.location.upsert.mockResolvedValue({
+        ...mockRow,
+        area: null,
+      });
+      mockPrismaService.location.updateMany.mockResolvedValue({ count: 1 });
+
+      await expect(service.resolve(userId, placeDto)).resolves.toMatchObject({
+        location: { area: 'Belém' },
+      });
+      expect(mockPrismaService.location.updateMany).toHaveBeenCalledWith({
+        where: { id: mockRow.id, area: null },
+        data: { area: 'Belém' },
+      });
     });
 
     it("prefers the app's category over Geoapify's when it creates the row", async () => {
@@ -244,6 +297,7 @@ describe('LocationsService', () => {
       city: null,
       region: null,
       countryCode: null,
+      area: null,
       category: null,
       ratingCount: 0,
       ratingSum: 0,
@@ -287,6 +341,7 @@ describe('LocationsService', () => {
           city: null,
           region: null,
           countryCode: null,
+          area: null,
           category: null,
           rating: null,
           savedByMe: false,
