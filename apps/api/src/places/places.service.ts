@@ -20,9 +20,19 @@ import {
 } from './geoapify-mapping';
 
 const SUGGESTION_LIMIT = 8;
-// With a category chip on, ask for more and keep the ones in that category
-const CATEGORY_SUGGESTION_LIMIT = 20;
+// Ask for more than are shown: transit stops and the chip's other categories
+// are dropped after
+const REQUEST_LIMIT = 20;
 const CATEGORY_PLACES_LIMIT = 25;
+// A map viewport is searched as a circle around its center at least this wide,
+// so a zoomed-in map still finds the place a few streets off screen (a rect
+// filter left two results for "fenway" on a zoomed-in Boston map). Capped
+// at the radius the DTO allows.
+const MIN_VIEWPORT_RADIUS_M = 50_000;
+const MAX_VIEWPORT_RADIUS_M = 1_000_000;
+// Amenities nobody posts about that crowd out the places people do ("Fenway"
+// returned four Green Line and bus stops)
+const NOISE_CATEGORIES = ['public_transport', 'rental', 'parking', 'service'];
 // Geoapify's type filter takes one type, so an area search asks for each
 const AREA_TYPES = ['country', 'state', 'city'] as const;
 const AREA_LIMIT_PER_TYPE = 4;
@@ -67,9 +77,7 @@ export class PlacesService {
       {
         text: query.q,
         type: 'amenity',
-        limit: String(
-          query.category ? CATEGORY_SUGGESTION_LIMIT : SUGGESTION_LIMIT,
-        ),
+        limit: String(REQUEST_LIMIT),
         lang: 'en',
         format: 'json',
         ...(filter && { filter }),
@@ -77,6 +85,7 @@ export class PlacesService {
       },
     );
     return data.results
+      .filter((r) => !isNoise(r))
       .map(toSuggestion)
       .filter((s): s is PlaceSuggestion => s !== null)
       .filter((s) => !query.category || s.category === query.category)
@@ -176,19 +185,42 @@ const withCategory = (
 
 const importance = (r: GeoapifyResult) => r.rank?.importance ?? 0;
 
-// The autocomplete filter and bias for a poi search: the viewport if there is
-// one, else the circle, else the country. Unscoped only when the app has none
-// of them (no trip, no location permission).
+const isNoise = (r: GeoapifyResult) =>
+  (r.category ?? '')
+    .split(';')
+    .some((c) =>
+      NOISE_CATEGORIES.some((n) => c === n || c.startsWith(`${n}.`)),
+    );
+
+// Half the viewport's diagonal, in meters (equirectangular is plenty here)
+function halfDiagonalMeters({ west, south, east, north }: Box): number {
+  const rad = Math.PI / 180;
+  const x = (east - west) * rad * Math.cos(((south + north) / 2) * rad);
+  const y = (north - south) * rad;
+  return (Math.sqrt(x * x + y * y) * 6_371_000) / 2;
+}
+
+// The autocomplete filter and bias for a poi search: a circle around the
+// viewport if there is one, else the circle, else the country. Unscoped only
+// when the app has none of them (no trip, no location permission).
 function scopeOf(query: PlaceAutocompleteQuery): {
   filter: string | null;
   bias: string | null;
 } {
-  const box = hasBox(query) ? query : null;
-  const boxFilter = box ? rect(box) : null;
-  if (box && boxFilter) {
-    const lon = (box.west + box.east) / 2;
-    const lat = (box.south + box.north) / 2;
-    return { filter: boxFilter, bias: `proximity:${round(lon)},${round(lat)}` };
+  const box = hasBox(query) && rect(query) ? query : null;
+  if (box) {
+    const lon = round((box.west + box.east) / 2);
+    const lat = round((box.south + box.north) / 2);
+    const meters = Math.round(
+      Math.min(
+        Math.max(halfDiagonalMeters(box), MIN_VIEWPORT_RADIUS_M),
+        MAX_VIEWPORT_RADIUS_M,
+      ),
+    );
+    return {
+      filter: `circle:${lon},${lat},${meters}`,
+      bias: `proximity:${lon},${lat}`,
+    };
   }
   if (
     query.latitude !== undefined &&

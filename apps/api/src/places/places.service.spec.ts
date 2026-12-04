@@ -23,7 +23,7 @@ describe('PlacesService', () => {
   });
 
   describe('autocomplete', () => {
-    it('scopes a poi search to amenities in the viewport', async () => {
+    it('scopes a poi search to amenities around the viewport, at least 50 km out', async () => {
       get.mockResolvedValue({ results: [row({})] });
       await service.autocomplete({
         q: 'tivoli',
@@ -38,12 +38,52 @@ describe('PlacesService', () => {
       expect(get).toHaveBeenCalledWith('/v1/geocode/autocomplete', {
         text: 'tivoli',
         type: 'amenity',
-        limit: '8',
+        limit: '20',
         lang: 'en',
         format: 'json',
-        filter: 'rect:12.5,55.6,12.6,55.7',
+        filter: 'circle:12.55,55.65,50000',
         bias: 'proximity:12.55,55.65',
       });
+    });
+
+    it('covers a wide viewport whole', async () => {
+      get.mockResolvedValue({ results: [] });
+      // About 650 km corner to corner
+      await service.autocomplete({
+        q: 'tivoli',
+        west: 8,
+        south: 54,
+        east: 15,
+        north: 58,
+      });
+      const filter = get.mock.calls[0][1].filter;
+      const meters = Number(filter.split(',')[2]);
+      expect(filter).toMatch(/^circle:11\.5,56,\d+$/);
+      expect(meters).toBeGreaterThan(300_000);
+      expect(meters).toBeLessThan(350_000);
+    });
+
+    it('drops transit stops and bike docks, and shows at most 8', async () => {
+      get.mockResolvedValue({
+        results: [
+          row({ place_id: 'stop', category: 'public_transport.bus' }),
+          row({ place_id: 'dock', category: 'rental.bicycle' }),
+          row({ place_id: 'park', name: 'Fenway Park' }),
+          ...Array.from({ length: 10 }, (_, i) =>
+            row({ place_id: `p${i}`, category: 'catering.restaurant' }),
+          ),
+        ],
+      });
+      const results = await service.autocomplete({
+        q: 'fenway',
+        latitude: 42.36,
+        longitude: -71.06,
+        radiusKm: 60,
+      });
+      expect(results).toHaveLength(8);
+      expect(results[0].placeId).toBe('park');
+      expect(results.map((r) => r.placeId)).not.toContain('stop');
+      expect(results.map((r) => r.placeId)).not.toContain('dock');
     });
 
     it('uses a circle when there is no viewport', async () => {

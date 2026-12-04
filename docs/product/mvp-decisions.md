@@ -155,7 +155,7 @@ Cut from the MVP: interest tags, tagging other users in posts, several locations
   - **Geoapify** (OpenStreetMap data) allows storing results and showing them on any map, with attribution. The free tier is 3,000 credits a day.
   - A test on 2026-12-04 found 22 of 22 places from our trips (Lisbon, Sintra, Porto, Copenhagen, Tokyo, Boston, NYC), restaurants included, once queries were scoped to points of interest in an area. Cities and countries resolved correctly. Hotel coverage looks thin in Tokyo.
   - **The app never calls the provider.** Search goes through the API, which holds the key, caches responses for a day, and looks a place up itself when it's stored, rather than trusting what the app sends.
-  - **Every place search is scoped** to the map's viewport, a circle around the trip, or the trip's country. Without that, same-named places elsewhere win ("Tivoli Gardens" in Copenhagen returned a street 6,000 km away).
+  - **Every place search is scoped** to the area around the map's viewport (at least 50 km, so zooming in doesn't hide places just off screen), a circle around the trip, or the trip's country. Without that, same-named places elsewhere win ("Tivoli Gardens" in Copenhagen returned a street 6,000 km away).
   - **Attribution:** "Powered by Geoapify" and "© OpenStreetMap contributors" show wherever its places do: place search results, the map when it shows places from search, and a new place's sheet.
 
 ## Stories

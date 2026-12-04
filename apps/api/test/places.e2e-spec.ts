@@ -83,7 +83,7 @@ describe('Places (e2e)', () => {
         '/v1/geocode/autocomplete',
         expect.objectContaining({
           type: 'amenity',
-          filter: 'rect:12.5,55.6,12.6,55.7',
+          filter: 'circle:12.55,55.65,50000',
         }),
       );
     });
