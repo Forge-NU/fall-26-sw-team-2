@@ -101,6 +101,12 @@ export function SettingsView() {
             disabled={busy}
             onPress={() => router.push('/profile/edit')}
           />
+          <SettingsRow
+            icon="circle-minus"
+            label="Blocked accounts"
+            disabled={busy}
+            onPress={() => router.push({ pathname: '/profile/blocked' })}
+          />
         </SettingsSection>
         <SettingsSection title="About">
           <SettingsRow

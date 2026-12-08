@@ -98,10 +98,14 @@ export class UsersController {
 
   @Get('users/id/:id')
   @UseGuards(ClerkAuthGuard)
-  async findById(@Param('id') id: string): Promise<UserResponse> {
+  async findById(
+    @CurrentUser() viewerId: string,
+    @Param('id') id: string,
+  ): Promise<UserResponse> {
     const user = await this.usersService.findById(id);
 
-    if (!user) {
+    // A block either way hides the profile (#176 SAFE-1)
+    if (!user || (await this.usersService.isBlockedWith(viewerId, user.id))) {
       throw new NotFoundException('User not found');
     }
 
@@ -114,10 +118,11 @@ export class UsersController {
   @Get('users/:username')
   @UseGuards(ClerkAuthGuard)
   async findByUsername(
+    @CurrentUser() viewerId: string,
     @Param('username') username: string,
   ): Promise<UserResponse> {
     const user = await this.usersService.findByUsername(username);
-    if (!user) {
+    if (!user || (await this.usersService.isBlockedWith(viewerId, user.id))) {
       throw new NotFoundException('User not found');
     }
     return {
@@ -129,9 +134,10 @@ export class UsersController {
   @Get('users')
   @UseGuards(ClerkAuthGuard)
   async listUsers(
+    @CurrentUser() viewerId: string,
     @Query() query: PaginationQueryDto,
   ): Promise<PaginatedResponse<UserSummary>> {
-    const result = await this.usersService.listUsers(query);
+    const result = await this.usersService.listUsers(viewerId, query);
 
     return {
       items: await Promise.all(

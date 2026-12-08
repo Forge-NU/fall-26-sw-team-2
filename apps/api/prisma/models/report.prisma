@@ -1,0 +1,42 @@
+enum ReportTargetType {
+  post
+  comment
+  story
+  user
+
+  @@map("report_target_type")
+}
+
+enum ReportReason {
+  spam
+  harassment
+  hate
+  nudity
+  violence
+  self_harm
+  impersonation
+  other
+
+  @@map("report_reason")
+}
+
+// Reports (#176 SAFE-1). The team reviews them and removes content or accounts
+// with the moderation script (docs/process/moderation.md). targetId isn't a
+// foreign key, so a report outlives the thing it's about.
+model Report {
+  id         String           @id @default(uuid()) @db.Uuid
+  reporterId String           @map("reporter_id")
+  targetType ReportTargetType @map("target_type")
+  targetId   String           @map("target_id")
+  reason     ReportReason
+  details    String?          @db.VarChar(500)
+  createdAt  DateTime         @default(now()) @map("created_at")
+  resolvedAt DateTime?        @map("resolved_at")
+
+  reporter User @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@index([resolvedAt, createdAt])
+  @@index([targetType, targetId])
+  @@index([reporterId])
+  @@map("reports")
+}

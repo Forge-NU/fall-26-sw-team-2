@@ -14,6 +14,7 @@ import { ScreenHeader } from '@/components/ui/screen-header';
 import { TabBar } from '@/components/ui/tab-bar';
 import { Spacing } from '@/constants/theme';
 import { useInfiniteList } from '@/hooks/use-infinite-list';
+import { useSafetyMenu } from '@/hooks/use-safety-menu';
 import { useCurrentUser } from '@/lib/current-user';
 import { uniqueById } from '@/lib/follow-cache';
 import { BackHeader } from './back-header';
@@ -65,8 +66,11 @@ export function ProfileView({ userId: routeUserId }: { userId?: string }) {
     enabled: tab === 'posts',
   });
 
+  const openSafetyMenu = useSafetyMenu();
+  const profile = profileQuery.data;
+
   // Your own profile: only the gear, which opens Settings (sign out lives
-  // there). Someone else's: only Back, until report and block come.
+  // there). Someone else's: Back, and ⋯ for Report and Block (#176 SAFE-1).
   const topBar = (
     <View style={styles.gutter}>
       {isOwn ? (
@@ -81,7 +85,24 @@ export function ProfileView({ userId: routeUserId }: { userId?: string }) {
           }
         />
       ) : (
-        <BackHeader />
+        <BackHeader
+          right={
+            profile ? (
+              <IconButton
+                icon="ellipsis"
+                accessibilityLabel="More options"
+                color="neutral500"
+                onPress={() =>
+                  openSafetyMenu({
+                    type: 'user',
+                    id: profile.id,
+                    owner: { id: profile.id, username: profile.username },
+                  })
+                }
+              />
+            ) : null
+          }
+        />
       )}
     </View>
   );

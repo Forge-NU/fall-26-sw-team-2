@@ -42,6 +42,7 @@ import type {
   PlanningTripResponse,
   TripResponse,
 } from 'shared-types';
+import { notBlockedWith } from '../common/blocks';
 
 // Trip order for posts: by date, then the order they were added.
 export const TRIP_POSTS = keyset<
@@ -160,7 +161,7 @@ export class TripsService {
     ids: string[],
   ): Promise<Map<string, TripResponse>> {
     const trips = await this.prisma.trip.findMany({
-      where: { id: { in: ids } },
+      where: { id: { in: ids }, owner: notBlockedWith(viewerId) },
       include: tripInclude(viewerId),
     });
     const visible = trips.filter((trip) =>

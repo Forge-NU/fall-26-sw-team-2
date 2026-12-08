@@ -48,6 +48,7 @@ describe('Follow HTTP routes', () => {
     { followerId: string; followingId: string; createdAt: Date }
   >();
   const prisma = {
+    block: { findFirst: jest.fn().mockResolvedValue(null) },
     user: {
       findUnique: jest.fn(
         ({ where }: { where: { id?: string; username?: string } }) =>
