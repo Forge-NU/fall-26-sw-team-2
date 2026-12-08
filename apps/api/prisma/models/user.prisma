@@ -31,4 +31,9 @@ model User {
 
   // Custom pins they dropped (#94 LOC-2)
   pins        Location[]
+
+  // Report and block (#176 SAFE-1)
+  blocksMade     Block[]  @relation("BlockSource")
+  blocksReceived Block[]  @relation("BlockTarget")
+  reports        Report[] @relation("ReportReporter")
 }

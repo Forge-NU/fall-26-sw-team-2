@@ -16,6 +16,9 @@ export const queryKeys = {
   myProfile: ['me', 'profile'] as const,
   profile: (userId: string) => ['users', userId, 'profile'] as const,
   followStatus: (userId: string) => ['users', userId, 'follow-status'] as const,
+  // Report and block (#176 SAFE-1)
+  blockStatus: (userId: string) => ['users', userId, 'block-status'] as const,
+  blockedUsers: ['me', 'blocks'] as const,
   followList: (userId: string, list: 'followers' | 'following') => ['users', userId, list] as const,
   storiesFeed: ['stories', 'feed'] as const,
   // One feed tab's pages (#27 FEED-2), and every tab together

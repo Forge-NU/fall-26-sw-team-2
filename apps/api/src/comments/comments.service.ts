@@ -21,6 +21,11 @@ import {
 } from '../trips/trip-rules';
 import type { CommentResponse, PaginatedResponse } from 'shared-types';
 import { CreateCommentDto } from './dto/create-comment.dto';
+import {
+  assertNotBlocked,
+  isBlockedEitherWay,
+  notBlockedWith,
+} from '../common/blocks';
 
 const commentInclude = {
   author: { select: userSummarySelect },
@@ -82,7 +87,10 @@ export class CommentsService {
           authorId: true,
         },
       });
-      if (!parent) {
+      if (
+        !parent ||
+        (await isBlockedEitherWay(this.prisma, userId, parent.authorId))
+      ) {
         throw new NotFoundException('Comment not found');
       }
       if (parent.postId !== postId) {
@@ -139,6 +147,7 @@ export class CommentsService {
     await this.assertCanViewPost(viewerId, postId, 'read');
 
     return this.page(
+      viewerId,
       { postId, parentCommentId: null },
       `comments:${postId}`,
       query,
@@ -159,6 +168,7 @@ export class CommentsService {
     }
 
     return this.page(
+      viewerId,
       { parentCommentId: commentId },
       `replies:${commentId}`,
       query,
@@ -166,6 +176,7 @@ export class CommentsService {
   }
 
   private async page(
+    viewerId: string,
     where: Prisma.CommentWhereInput,
     list: string,
     query: PaginationQueryDto,
@@ -175,6 +186,8 @@ export class CommentsService {
       where: {
         ...where,
         ...COMMENTS.after(COMMENTS.decode(query.cursor, list)),
+        // Comments by anyone blocked either way are hidden (#176 SAFE-1)
+        author: notBlockedWith(viewerId),
       },
       orderBy: COMMENTS.orderBy,
       include: commentInclude,
@@ -234,6 +247,8 @@ export class CommentsService {
     });
     if (access === 'read') assertCanSee(viewerId, post?.trip, 'Post');
     else assertCanEngage(viewerId, post?.trip, 'Post');
+    // A block either way with the post's author hides it (#176 SAFE-1)
+    await assertNotBlocked(this.prisma, viewerId, post.trip.ownerId, 'Post');
   }
 
   private async toResponse(

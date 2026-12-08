@@ -19,6 +19,7 @@ import type {
   PaginatedResponse,
   UnreadCountResponse,
 } from 'shared-types';
+import { notBlockedWith } from '../common/blocks';
 
 // The inbox, newest first
 const INBOX = keyset<
@@ -92,6 +93,8 @@ export class NotificationsService {
       where: {
         recipientId: userId,
         ...INBOX.after(INBOX.decode(query.cursor, list)),
+        // Nothing from anyone blocked either way (#176 SAFE-1)
+        actor: notBlockedWith(userId),
       },
       include: notificationInclude(userId),
       orderBy: INBOX.orderBy,
@@ -108,7 +111,11 @@ export class NotificationsService {
   async unreadCount(userId: string): Promise<UnreadCountResponse> {
     // Uses the partial index on recipient_id WHERE read_at IS NULL
     const count = await this.prisma.notification.count({
-      where: { recipientId: userId, readAt: null },
+      where: {
+        recipientId: userId,
+        readAt: null,
+        actor: notBlockedWith(userId),
+      },
     });
     return { count };
   }

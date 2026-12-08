@@ -101,24 +101,26 @@ export function SettingsView() {
             disabled={busy}
             onPress={() => router.push('/profile/edit')}
           />
+          <SettingsRow
+            icon="circle-minus"
+            label="Blocked accounts"
+            disabled={busy}
+            onPress={() => router.push({ pathname: '/profile/blocked' })}
+          />
         </SettingsSection>
         <SettingsSection title="About">
-          {TermsUrl ? (
-            <SettingsRow
-              icon="file-text"
-              label="Terms of service"
-              disabled={busy}
-              onPress={() => void openInAppBrowser(TermsUrl!)}
-            />
-          ) : null}
-          {PrivacyUrl ? (
-            <SettingsRow
-              icon="shield-check"
-              label="Privacy policy"
-              disabled={busy}
-              onPress={() => void openInAppBrowser(PrivacyUrl!)}
-            />
-          ) : null}
+          <SettingsRow
+            icon="file-text"
+            label="Terms of service"
+            disabled={busy}
+            onPress={() => void openInAppBrowser(TermsUrl)}
+          />
+          <SettingsRow
+            icon="shield-check"
+            label="Privacy policy"
+            disabled={busy}
+            onPress={() => void openInAppBrowser(PrivacyUrl)}
+          />
           <SettingsRow icon="info" label="Version" value={appVersionLabel()} disabled={busy} />
         </SettingsSection>
         <SettingsSection>

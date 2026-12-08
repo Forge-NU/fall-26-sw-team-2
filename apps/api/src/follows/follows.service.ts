@@ -14,6 +14,7 @@ import {
 } from '../common/pagination';
 import type { FollowCounts, FollowListPage, FollowStatus } from 'shared-types';
 import { Prisma } from '../generated/prisma/client';
+import { assertNotBlocked, notBlockedWith } from '../common/blocks';
 
 // Followers and following, in user id order
 const FOLLOW_LIST = keyset<
@@ -48,6 +49,7 @@ export class FollowsService {
     const users = await this.prisma.user.findMany({
       where: {
         ...FOLLOW_LIST.after(after),
+        ...notBlockedWith(viewerId),
         ...(direction === 'followers'
           ? { following: { some: { followingId: userId } } }
           : { followers: { some: { followerId: userId } } }),
@@ -95,6 +97,7 @@ export class FollowsService {
     if (!targetUser) {
       throw new NotFoundException('User not found');
     }
+    await assertNotBlocked(this.prisma, followerId, followingId);
 
     const key = { followerId, followingId };
     try {

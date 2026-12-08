@@ -19,6 +19,7 @@ import { FeedModule } from './feed/feed.module';
 import { MapModule } from './map/map.module';
 import { PlacesModule } from './places/places.module';
 import { BucketModule } from './bucket/bucket.module';
+import { SafetyModule } from './safety/safety.module';
 import { RateLimitModule } from './common/throttling/rate-limit.module';
 
 @Module({
@@ -42,6 +43,7 @@ import { RateLimitModule } from './common/throttling/rate-limit.module';
     MapModule,
     PlacesModule,
     BucketModule,
+    SafetyModule,
   ],
   controllers: [AppController],
   providers: [AppService],

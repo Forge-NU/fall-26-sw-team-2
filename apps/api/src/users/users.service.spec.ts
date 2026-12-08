@@ -9,6 +9,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { UsersService } from './users.service';
 import { decodeCursor, encodeCursor } from '../common/pagination';
+import { notBlockedWith } from '../common/blocks';
 
 const mockGetClerkUser = jest.fn<Promise<unknown>, [string]>();
 
@@ -732,12 +733,12 @@ describe('UsersService', () => {
 
       mockPrismaService.user.findMany.mockResolvedValue(mockUsers);
 
-      const result = await service.listUsers({ limit: 20 });
+      const result = await service.listUsers('viewer_1', { limit: 20 });
 
       expect(result.items).toEqual(mockUsers);
       expect(result.nextCursor).toBeNull();
       expect(mockPrismaService.user.findMany).toHaveBeenCalledWith({
-        where: {},
+        where: { username: { not: null }, ...notBlockedWith('viewer_1') },
         take: 21,
         orderBy: [{ id: 'asc' }],
       });
@@ -750,7 +751,7 @@ describe('UsersService', () => {
 
       mockPrismaService.user.findMany.mockResolvedValue(mockUsers);
 
-      const result = await service.listUsers({
+      const result = await service.listUsers('viewer_1', {
         cursor: encodeCursor('users', ['user_123']),
         limit: 20,
       });
@@ -758,7 +759,11 @@ describe('UsersService', () => {
       expect(result.items).toEqual(mockUsers);
       expect(result.nextCursor).toBeNull();
       expect(mockPrismaService.user.findMany).toHaveBeenCalledWith({
-        where: { OR: [{ id: { gt: 'user_123' } }] },
+        where: {
+          OR: [{ id: { gt: 'user_123' } }],
+          username: { not: null },
+          ...notBlockedWith('viewer_1'),
+        },
         take: 21,
         orderBy: [{ id: 'asc' }],
       });
@@ -772,7 +777,7 @@ describe('UsersService', () => {
 
       mockPrismaService.user.findMany.mockResolvedValue(mockUsers);
 
-      const result = await service.listUsers({ limit: 20 });
+      const result = await service.listUsers('viewer_1', { limit: 20 });
 
       expect(result.items).toHaveLength(20);
       expect(decodeCursor(result.nextCursor!, 'users', ['string'])).toEqual([
@@ -783,7 +788,7 @@ describe('UsersService', () => {
     it('returns empty list when no users exist', async () => {
       mockPrismaService.user.findMany.mockResolvedValue([]);
 
-      const result = await service.listUsers({ limit: 20 });
+      const result = await service.listUsers('viewer_1', { limit: 20 });
 
       expect(result.items).toEqual([]);
       expect(result.nextCursor).toBeNull();
