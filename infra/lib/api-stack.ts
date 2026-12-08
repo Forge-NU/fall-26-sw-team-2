@@ -1,11 +1,11 @@
 import * as path from 'path';
 import { CfnOutput, Duration, RemovalPolicy, Stack, StackProps } from 'aws-cdk-lib';
-import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
-import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
+import * as apigwv2 from 'aws-cdk-lib/aws-apigatewayv2';
+import * as apigwv2Integrations from 'aws-cdk-lib/aws-apigatewayv2-integrations';
+import * as servicediscovery from 'aws-cdk-lib/aws-servicediscovery';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import { Platform } from 'aws-cdk-lib/aws-ecr-assets';
 import * as ecs from 'aws-cdk-lib/aws-ecs';
-import * as elbv2 from 'aws-cdk-lib/aws-elasticloadbalancingv2';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as rds from 'aws-cdk-lib/aws-rds';
@@ -35,8 +35,15 @@ export interface ApiStackProps extends StackProps {
   readonly corsOriginPattern?: string;
 }
 
-// The stateless half of staging: the API on Fargate behind a load balancer and
-// CloudFront, plus the hourly stories cleanup. CI deploys this stack on every
+// Requests per second the HTTP API passes to the single API task, and the burst
+// it absorbs. Past these, API Gateway answers 429 before the task sees anything.
+// The API's own per-user limits (SEC-1) sit under these.
+export const API_THROTTLE_RATE = 50;
+export const API_THROTTLE_BURST = 100;
+
+// The stateless half of staging: the API on Fargate behind an API Gateway HTTP
+// API (#216 INF-2, which replaced the load balancer and CloudFront to halve the
+// monthly cost), plus the hourly stories cleanup. CI deploys this stack on every
 // merge to main; each deploy builds the image from apps/api/Dockerfile.
 export class ApiStack extends Stack {
   constructor(scope: Construct, id: string, props: ApiStackProps) {
@@ -44,6 +51,13 @@ export class ApiStack extends Stack {
     const { vpc, database, mediaBucket, databaseSecret, clerkSecret, geoapifySecret } = props;
 
     const cluster = new ecs.Cluster(this, 'Cluster', { vpc });
+    // API Gateway finds the running task through Cloud Map: the task registers its
+    // private IP and port here, and the VPC link connects to it.
+    const namespace = new servicediscovery.PrivateDnsNamespace(this, 'Namespace', {
+      vpc,
+      name: 'yuji.internal',
+      description: 'Yuji staging service discovery',
+    });
 
     // Shared by the API service and the cleanup task, and the only thing the
     // database accepts connections from.
@@ -116,6 +130,22 @@ export class ApiStack extends Stack {
       },
       secrets: { ...databaseEnv, ...clerkEnv, ...geoapifyEnv },
       portMappings: [{ containerPort: API_CONTAINER_PORT }],
+      // With no load balancer, this is what tells ECS a new task is up, so a task
+      // whose migration failed never gets healthy and the deploy rolls back. The
+      // image has no curl; Node's fetch does the same job. startPeriod covers the
+      // migrations that run before the server listens.
+      healthCheck: {
+        command: [
+          'CMD',
+          'node',
+          '-e',
+          `fetch('http://127.0.0.1:${API_CONTAINER_PORT}${HEALTH_CHECK_PATH}').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))`,
+        ],
+        interval: Duration.seconds(30),
+        timeout: Duration.seconds(5),
+        retries: 3,
+        startPeriod: Duration.seconds(90),
+      },
     });
     // Uploads, reads and account deletion (docs/architecture/media-uploads.md).
     apiTask.addToTaskRolePolicy(
@@ -144,63 +174,66 @@ export class ApiStack extends Stack {
       vpcSubnets: { subnetType: ec2.SubnetType.PUBLIC },
       securityGroups: [apiSecurityGroup],
       circuitBreaker: { enable: true, rollback: true },
-      healthCheckGracePeriod: Duration.seconds(90),
       enableExecuteCommand: true,
+      // SRV records carry the port, which API Gateway needs to reach the task
+      cloudMapOptions: {
+        cloudMapNamespace: namespace,
+        name: 'api',
+        dnsRecordType: servicediscovery.DnsRecordType.SRV,
+        dnsTtl: Duration.seconds(10),
+        container: apiTask.defaultContainer,
+        containerPort: API_CONTAINER_PORT,
+      },
     });
 
-    // ---- Load balancer, reachable only through CloudFront ----
+    // ---- HTTP API, the only way in ----
 
-    const loadBalancerSecurityGroup = new ec2.SecurityGroup(this, 'LoadBalancerSecurityGroup', {
+    // The VPC link's network interfaces are the only thing the task accepts
+    // traffic from. The task has a public IP for outbound calls (there's no NAT),
+    // but nothing on the internet can reach it directly.
+    const vpcLinkSecurityGroup = new ec2.SecurityGroup(this, 'VpcLinkSecurityGroup', {
       vpc,
-      description: 'Yuji API load balancer, accepts traffic only from CloudFront',
+      description: 'Yuji API Gateway VPC link',
       allowAllOutbound: false,
     });
-    // The prefix list ID differs per region, so it's looked up at synth time and
-    // cached in cdk.context.json (commit that file).
-    const cloudFrontOriginFacing = ec2.PrefixList.fromLookup(this, 'CloudFrontOriginFacing', {
-      prefixListName: 'com.amazonaws.global.cloudfront.origin-facing',
-    });
-    loadBalancerSecurityGroup.addIngressRule(
-      ec2.Peer.prefixList(cloudFrontOriginFacing.prefixListId),
-      ec2.Port.tcp(80),
-      'HTTP from CloudFront origin-facing servers',
+    vpcLinkSecurityGroup.addEgressRule(
+      apiSecurityGroup,
+      ec2.Port.tcp(API_CONTAINER_PORT),
+      'To the API tasks',
     );
-
-    const loadBalancer = new elbv2.ApplicationLoadBalancer(this, 'LoadBalancer', {
+    apiSecurityGroup.addIngressRule(
+      vpcLinkSecurityGroup,
+      ec2.Port.tcp(API_CONTAINER_PORT),
+      'From the API Gateway VPC link',
+    );
+    const vpcLink = new apigwv2.VpcLink(this, 'VpcLink', {
       vpc,
-      internetFacing: true,
-      securityGroup: loadBalancerSecurityGroup,
-      vpcSubnets: { subnetType: ec2.SubnetType.PUBLIC },
-    });
-    const listener = loadBalancer.addListener('Http', { port: 80, open: false });
-    listener.addTargets('Api', {
-      port: API_CONTAINER_PORT,
-      protocol: elbv2.ApplicationProtocol.HTTP,
-      targets: [service],
-      healthCheck: {
-        path: HEALTH_CHECK_PATH,
-        healthyHttpCodes: '200',
-        interval: Duration.seconds(30),
-      },
-      deregistrationDelay: Duration.seconds(30),
+      subnets: { subnetType: ec2.SubnetType.PUBLIC },
+      securityGroups: [vpcLinkSecurityGroup],
     });
 
-    // HTTPS for the app without owning a domain. Nothing is cached, and every
-    // viewer header except Host (so Authorization and the Clerk webhook's svix-*
-    // headers) reaches the API.
-    const distribution = new cloudfront.Distribution(this, 'Cdn', {
-      comment: 'Yuji staging API',
-      priceClass: cloudfront.PriceClass.PRICE_CLASS_100,
-      defaultBehavior: {
-        origin: new origins.LoadBalancerV2Origin(loadBalancer, {
-          protocolPolicy: cloudfront.OriginProtocolPolicy.HTTP_ONLY,
-          readTimeout: Duration.seconds(60),
-        }),
-        viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.HTTPS_ONLY,
-        allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
-        cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
-        originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
-      },
+    // HTTPS on an execute-api URL, no domain needed. Every path and method goes to
+    // the task with its headers (Authorization, the Clerk webhook's svix-*), and
+    // the API does its own CORS. Requests time out at API Gateway's 30 seconds.
+    const httpApi = new apigwv2.HttpApi(this, 'HttpApi', {
+      apiName: 'yuji-staging-api',
+      description: 'Yuji staging API',
+      createDefaultStage: false,
+    });
+    httpApi.addRoutes({
+      path: '/{proxy+}',
+      methods: [apigwv2.HttpMethod.ANY],
+      integration: new apigwv2Integrations.HttpServiceDiscoveryIntegration(
+        'Api',
+        service.cloudMapService!,
+        { vpcLink },
+      ),
+    });
+    new apigwv2.HttpStage(this, 'DefaultStage', {
+      httpApi,
+      stageName: '$default',
+      autoDeploy: true,
+      throttle: { rateLimit: API_THROTTLE_RATE, burstLimit: API_THROTTLE_BURST },
     });
 
     // ---- Hourly stories cleanup (docs/architecture/stories.md) ----
@@ -248,7 +281,9 @@ export class ApiStack extends Stack {
       }),
     });
 
-    new CfnOutput(this, 'ApiUrl', { value: `https://${distribution.distributionDomainName}` });
+    // deploy-api.yml and the app read this name. The $default stage serves at the
+    // endpoint's root, with no trailing slash.
+    new CfnOutput(this, 'ApiUrl', { value: httpApi.apiEndpoint });
     new CfnOutput(this, 'ClusterName', { value: cluster.clusterName });
     new CfnOutput(this, 'ServiceName', { value: service.serviceName });
     new CfnOutput(this, 'CleanupTaskDefinitionArn', { value: cleanupTask.taskDefinitionArn });

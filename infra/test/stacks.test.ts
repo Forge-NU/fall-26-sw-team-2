@@ -124,17 +124,48 @@ describe('YujiStagingApi', () => {
     });
   });
 
-  it('health checks /api/health', () => {
-    api.hasResourceProperties('AWS::ElasticLoadBalancingV2::TargetGroup', {
-      HealthCheckPath: '/api/health',
+  it('health checks /api/health inside the container', () => {
+    const taskDefinitions = Object.values(api.findResources('AWS::ECS::TaskDefinition'));
+    const apiContainer = taskDefinitions
+      .flatMap((t) => t.Properties.ContainerDefinitions)
+      .find((c: { Name: string }) => c.Name === 'api');
+    const command: string[] = apiContainer.HealthCheck.Command;
+    assert.equal(command[0], 'CMD');
+    assert.match(command.join(' '), /\/api\/health/);
+  });
+
+  // #216 INF-2: API Gateway in front instead of a load balancer and CloudFront
+  it('has no load balancer or CloudFront distribution', () => {
+    api.resourceCountIs('AWS::ElasticLoadBalancingV2::LoadBalancer', 0);
+    api.resourceCountIs('AWS::CloudFront::Distribution', 0);
+  });
+
+  it('sends every request to the task through a VPC link and Cloud Map', () => {
+    api.hasResourceProperties('AWS::ApiGatewayV2::Api', { ProtocolType: 'HTTP' });
+    api.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: 'ANY /{proxy+}' });
+    api.hasResourceProperties('AWS::ApiGatewayV2::Integration', {
+      ConnectionType: 'VPC_LINK',
+      IntegrationType: 'HTTP_PROXY',
+    });
+    api.hasResourceProperties('AWS::ECS::Service', {
+      ServiceRegistries: [Match.objectLike({ ContainerName: 'api', ContainerPort: 3000 })],
     });
   });
 
-  it('only accepts load balancer traffic from CloudFront', () => {
-    api.hasResourceProperties('AWS::EC2::SecurityGroupIngress', {
-      FromPort: 80,
-      SourcePrefixListId: Match.anyValue(),
+  it('throttles the whole API before it reaches the task', () => {
+    api.hasResourceProperties('AWS::ApiGatewayV2::Stage', {
+      StageName: '$default',
+      AutoDeploy: true,
+      DefaultRouteSettings: { ThrottlingRateLimit: 50, ThrottlingBurstLimit: 100 },
     });
+  });
+
+  it('only lets the VPC link reach the task, and nothing from the internet', () => {
+    const appPort = Object.values(
+      api.findResources('AWS::EC2::SecurityGroupIngress', { Properties: { FromPort: 3000 } }),
+    );
+    assert.equal(appPort.length, 1);
+    assert.ok(appPort[0].Properties.SourceSecurityGroupId, 'rule should reference a security group');
     const openInline = api.findResources('AWS::EC2::SecurityGroup', {
       Properties: { SecurityGroupIngress: Match.arrayWith([Match.objectLike({ CidrIp: '0.0.0.0/0' })]) },
     });
@@ -145,16 +176,8 @@ describe('YujiStagingApi', () => {
     assert.deepEqual(Object.keys(openIngress), []);
   });
 
-  it('serves HTTPS only and forwards viewer headers without caching', () => {
-    api.hasResourceProperties('AWS::CloudFront::Distribution', {
-      DistributionConfig: Match.objectLike({
-        DefaultCacheBehavior: Match.objectLike({
-          ViewerProtocolPolicy: 'https-only',
-          CachePolicyId: '4135ea2d-6df8-44a3-9df3-4b5a84be39ad', // CachingDisabled
-          OriginRequestPolicyId: 'b689b0a8-53d0-40ab-baf2-68738e2966ac', // AllViewerExceptHostHeader
-        }),
-      }),
-    });
+  it('keeps the ApiUrl output the deploy workflow reads', () => {
+    api.hasOutput('ApiUrl', {});
   });
 
   it('limits the API task role to the users/ prefix of the bucket', () => {
