@@ -70,6 +70,11 @@ deploy sets the service back to 1 task.
 - **Rolling back:** revert the PR. The revert's deploy puts the old code back. A
   migration that already ran stays applied, so a revert that needs the old schema needs
   a new migration.
+- **Backups:** RDS keeps 1 day of automatic backups, the most the account's free plan
+  allows. Staging holds real data, so take a manual snapshot before anything risky (a
+  migration that drops or rewrites data, a data stack deploy, the day before a demo):
+  `aws rds create-db-snapshot --db-instance-identifier <id> --db-snapshot-identifier yuji-staging-<what>-<date> --profile yuji`
+  (the id is in the RDS console). Manual snapshots stay until you delete them.
 - **Changing infrastructure:** edit `infra/lib/`, run `npm test -w infra`, then
   `npx cdk diff --profile yuji` from `infra/`. Changes to `YujiStagingApi` deploy on
   merge. Changes to `YujiStagingData` or `YujiCi` need a hand deploy after merging. Renaming a
