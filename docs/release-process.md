@@ -64,8 +64,9 @@ TestFlight builds are planned for later. They need the Apple Developer Program
 3. Set the app's `EXPO_PUBLIC_*` variables for the `preview` environment on expo.dev
    (Project → Environment variables), or with `eas env:create` run from `apps/mobile`.
    Both are set: `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY`, and `EXPO_PUBLIC_API_URL` pointing
-   at staging (`https://d20gwnp53wixzg.cloudfront.net`, without `/api`, since the app
-   adds that itself). If staging's address changes, update it here too.
+   at staging, the `ApiUrl` output of `YujiStagingApi` (an `execute-api` address since
+   #216 INF-2), without `/api`, since the app adds that itself. If staging's address
+   changes, update it there too, and cut a new TestFlight build: the URL is built in.
    
 4. Set `EXPO_PUBLIC_API_URL` for the `preview` environment on expo.dev (Project →
    Environment variables) to the staging API, the `ApiUrl` output of `YujiStagingApi`

@@ -8,9 +8,9 @@ use. Everything is defined with the AWS CDK in [`infra/`](../../infra), and merg
 ## What's running
 
 ```
-phone / Expo Go ──HTTPS──▶ CloudFront ──HTTP──▶ load balancer ──▶ Fargate task (API)
-                                                                      │        │
-                                                     S3 media bucket ◀┘        └▶ RDS Postgres
+phone / Expo Go ──HTTPS──▶ API Gateway (HTTP API) ──VPC link──▶ Fargate task (API)
+                                                                       │        │
+                                                      S3 media bucket ◀┘        └▶ RDS Postgres
 EventBridge Scheduler (hourly) ──▶ Fargate task (stories cleanup) ──▶ same bucket and database
 ```
 
@@ -19,15 +19,20 @@ The stacks (`infra/lib/`):
 | Stack | What's in it | Deployed by |
 |---|---|---|
 | `YujiStagingData` | VPC, media bucket `yuji-media-<account>`, Postgres (`db.t4g.micro`), the database, Clerk and Geoapify secrets | Hand only. It has termination protection. |
-| `YujiStagingApi` | ECS cluster and service, load balancer, CloudFront, the hourly cleanup schedule | CI on every merge to `main` |
+| `YujiStagingApi` | ECS cluster and service, the HTTP API with its VPC link and Cloud Map namespace, the hourly cleanup schedule | CI on every merge to `main` |
 | `YujiCi` | `yuji-github-deploy`, the IAM user GitHub Actions deploys as. It can only assume CDK's deploy roles. | Hand only |
 | `YujiBudget` (optional) | A monthly cost alert email. Not deployed on staging, where the budget was made in the console. | Hand only, with `-c yuji:budgetEmail=...` |
 
-- **The API URL** is the `ApiUrl` output of `YujiStagingApi`, an `https://….cloudfront.net` address.
-  CloudFront gives us HTTPS without owning a domain, and caches nothing.
-- **There's no NAT gateway.** The API tasks run in public subnets with public IPs, but
-  their security group only accepts traffic from the load balancer, and the load
-  balancer only accepts CloudFront. The database is in isolated subnets with no internet
+- **The API URL** is the `ApiUrl` output of `YujiStagingApi`, an
+  `https://<id>.execute-api.us-east-2.amazonaws.com` address. API Gateway gives us HTTPS
+  without owning a domain. It sends every request to the task through a VPC link, finding
+  the task through Cloud Map (`api.yuji.internal`). Until #216 INF-2 this was a load
+  balancer behind CloudFront, which cost about twice as much.
+- **Limits:** API Gateway passes at most 50 requests a second (bursts of 100) to the task
+  and answers 429 past that. The API also limits each user per route (SEC-1). Requests
+  time out after 30 seconds, and bodies are capped at 10 MB (uploads go straight to S3).
+- **There's no NAT gateway.** The API tasks run in public subnets with public IPs (for
+  outbound calls), but their security group only accepts traffic from the VPC link. The database is in isolated subnets with no internet
   route, and only the API's security group can reach it.
 - **Secrets** come from Secrets Manager into the task as environment variables. Nothing
   secret is in the repo or in plain text in the task definition. The image's entrypoint
@@ -44,18 +49,18 @@ Rough us-east-2 prices at demo-level traffic:
 
 | Piece | ≈ per month |
 |---|---|
-| Load balancer | $18–22 |
 | Postgres `db.t4g.micro`, 20 GB | $14 |
 | Fargate, 0.25 vCPU / 0.5 GB, always on | $8 |
-| Public IPv4 addresses (load balancer and task) | $11 |
+| Public IPv4 address (task) | $4 |
 | Secrets Manager (2 secrets) | $1 |
-| CloudFront, S3, ECR, logs, cleanup task | ~$1–2 |
-| **Total** | **≈ $50** |
+| API Gateway (about $1 per million requests), Cloud Map's private DNS zone | ~$1 |
+| S3, ECR, logs, cleanup task | ~$1–2 |
+| **Total** | **≈ $28** |
 
 To pause between demos: scale the service to 0
 (`aws ecs update-service --cluster <ClusterName> --service <ServiceName> --desired-count 0`)
 and stop the database in the RDS console. A stopped database starts itself again after
-7 days, and the load balancer and IP addresses keep charging while paused. The next CI
+7 days, and the task's IP address stops charging while there's no task. The next CI
 deploy sets the service back to 1 task.
 
 ## Day to day
@@ -97,8 +102,8 @@ reached.
 4. **Check the Postgres version** RDS offers, and update `POSTGRES_FULL_VERSION` in
    `infra/lib/config.ts` (and the docker-compose and CI images) if 18.6 isn't listed:
    `aws rds describe-db-engine-versions --engine postgres --query "DBEngineVersions[?starts_with(EngineVersion,'18')].EngineVersion" --profile yuji`
-5. **Synth once and commit `infra/cdk.context.json`**, which caches the CloudFront
-   prefix list lookup so CI can synth without AWS credentials: `npx cdk synth --profile yuji`.
+5. **Synth once and commit `infra/cdk.context.json`**, which caches the availability
+   zone lookup so CI can synth without AWS credentials: `npx cdk synth --profile yuji`.
 6. **Deploy the data and CI stacks:**
    `npx cdk deploy YujiStagingData YujiCi --profile yuji`.
    Then create a monthly cost budget with email alerts. We made ours ($40) from the
