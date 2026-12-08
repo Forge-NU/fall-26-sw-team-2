@@ -9,6 +9,7 @@ import type { App } from 'supertest/types';
 import type { CreateUploadResponse } from 'shared-types';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
 import { StorageService } from '../storage/storage.service';
+import { RateLimitModule } from '../common/throttling/rate-limit.module';
 import { MediaController } from './media.controller';
 import { MAX_PHOTO_BYTES } from './media-limits';
 import { MediaService } from './media.service';
@@ -27,6 +28,7 @@ describe('POST /media/uploads', () => {
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
+      imports: [RateLimitModule],
       controllers: [MediaController],
       providers: [MediaService, { provide: StorageService, useValue: storage }],
     })

@@ -7,6 +7,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
+import { UserThrottlerGuard } from '../common/throttling/user-throttler.guard';
+import { PerMinute, SEARCH_PER_MINUTE } from '../common/throttling/throttle';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { MapService } from './map.service';
 import {
@@ -20,7 +22,8 @@ import {
 // The map and location pages (MAP-2 #46, docs/architecture/map.md).
 // POST /api/locations/resolve stays in LocationsController.
 @Controller()
-@UseGuards(ClerkAuthGuard)
+@UseGuards(ClerkAuthGuard, UserThrottlerGuard)
+@PerMinute(SEARCH_PER_MINUTE)
 export class MapController {
   constructor(private readonly mapService: MapService) {}
 

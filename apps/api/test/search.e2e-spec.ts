@@ -15,6 +15,7 @@ import { refreshLocationRatings } from '../src/locations/location-ratings';
 import { PostsService } from '../src/posts/posts.service';
 import { TripsService } from '../src/trips/trips.service';
 import { SearchService } from '../src/search/search.service';
+import { RateLimitModule } from '../src/common/throttling/rate-limit.module';
 import { SearchPage, SearchPreview, SearchType } from 'shared-types';
 
 jest.mock('../src/auth/clerk.client', () => ({
@@ -128,7 +129,9 @@ describeDatabase('Advanced search HTTP + PostgreSQL', () => {
       })),
     });
     await prisma.$transaction((tx) => refreshLocationRatings(tx, locations));
-    const module = await Test.createTestingModule({ imports: [SearchModule] })
+    const module = await Test.createTestingModule({
+      imports: [SearchModule, RateLimitModule],
+    })
       .overrideProvider(PrismaService)
       .useValue(prisma)
       .overrideProvider(StorageService)

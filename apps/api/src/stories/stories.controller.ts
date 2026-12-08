@@ -11,16 +11,19 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
+import { UserThrottlerGuard } from '../common/throttling/user-throttler.guard';
+import { PerMinute, WRITES_PER_MINUTE } from '../common/throttling/throttle';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { PaginationQueryDto } from '../common/pagination';
 import { StoriesService } from './stories.service';
 import { CreateStoryDto } from './dto/create-story.dto';
 
 @Controller()
-@UseGuards(ClerkAuthGuard)
+@UseGuards(ClerkAuthGuard, UserThrottlerGuard)
 export class StoriesController {
   constructor(private readonly storiesService: StoriesService) {}
 
+  @PerMinute(WRITES_PER_MINUTE)
   @Post('stories')
   create(@CurrentUser() userId: string, @Body() dto: CreateStoryDto) {
     return this.storiesService.create(userId, dto);

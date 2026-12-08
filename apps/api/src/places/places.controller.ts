@@ -5,6 +5,8 @@ import type {
   ProviderPlace,
 } from 'shared-types';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
+import { UserThrottlerGuard } from '../common/throttling/user-throttler.guard';
+import { PerMinute, PLACES_PER_MINUTE } from '../common/throttling/throttle';
 import {
   GeocodeQueryDto,
   PlaceAutocompleteQueryDto,
@@ -15,7 +17,8 @@ import { PlacesService } from './places.service';
 
 // Signed in only, so the Geoapify quota is spent on Yuji's users (LOC-4 #217)
 @Controller('places')
-@UseGuards(ClerkAuthGuard)
+@UseGuards(ClerkAuthGuard, UserThrottlerGuard)
+@PerMinute(PLACES_PER_MINUTE)
 export class PlacesController {
   constructor(private readonly placesService: PlacesService) {}
 

@@ -12,6 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
+import { UserThrottlerGuard } from '../common/throttling/user-throttler.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { PaginationQueryDto } from '../common/pagination';
 import { TripsService } from './trips.service';
@@ -21,7 +22,7 @@ import { UpdateTripDto } from './dto/update-trip.dto';
 import { ActiveTripsQueryDto } from './dto/active-trips-query.dto';
 
 @Controller()
-@UseGuards(ClerkAuthGuard)
+@UseGuards(ClerkAuthGuard, UserThrottlerGuard)
 export class TripsController {
   constructor(
     private readonly tripsService: TripsService,
