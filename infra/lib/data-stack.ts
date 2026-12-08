@@ -86,7 +86,9 @@ export class DataStack extends Stack {
       allocatedStorage: 20,
       storageType: rds.StorageType.GP3,
       storageEncrypted: true,
-      backupRetention: Duration.days(1),
+      // A week of point-in-time restores. Backup storage up to the database's size
+      // is free, so this costs nothing at staging's size.
+      backupRetention: Duration.days(7),
       autoMinorVersionUpgrade: true,
       enablePerformanceInsights: false,
       deletionProtection: true,

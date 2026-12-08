@@ -26,9 +26,13 @@ permissions:
   contents: read
 
 jobs:
-  # Until the deploy user's key is in the repo secrets, skip instead of failing.
+  # Until the deploy user's key is in the staging environment's secrets, skip
+  # instead of failing.
   check:
     runs-on: ubuntu-latest
+    # The AWS key lives in the `staging` environment, which only main can use, so a
+    # workflow on any other branch can't read it (the key can deploy anything).
+    environment: staging
     outputs:
       ready: ${{ steps.key.outputs.ready }}
     steps:
@@ -45,6 +49,7 @@ jobs:
   deploy:
     needs: check
     if: needs.check.outputs.ready == 'true'
+    environment: staging
     # ARM runner, so the arm64 image builds natively (free for public repos).
     runs-on: ubuntu-24.04-arm
     steps:

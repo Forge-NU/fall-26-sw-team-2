@@ -58,15 +58,17 @@ jobs:
           node-version-file: .nvmrc
           cache: 'npm'
 
+      # npm workspaces: one lockfile at the root installs every app. This runs
+      # before the Expo token is set up, so install scripts from a PR's
+      # dependencies never see it.
+      - name: Install dependencies
+        run: npm ci
+
       - name: Setup EAS
         uses: expo/expo-github-action@v9
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
-
-      # npm workspaces: one lockfile at the root installs every app.
-      - name: Install dependencies
-        run: npm ci
 
       - name: Publish the update
         id: preview
