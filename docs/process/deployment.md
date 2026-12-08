@@ -70,6 +70,11 @@ deploy sets the service back to 1 task.
 - **Rolling back:** revert the PR. The revert's deploy puts the old code back. A
   migration that already ran stays applied, so a revert that needs the old schema needs
   a new migration.
+- **Backups:** RDS keeps 1 day of automatic backups, the most the account's free plan
+  allows. Staging holds real data, so take a manual snapshot before anything risky (a
+  migration that drops or rewrites data, a data stack deploy, the day before a demo):
+  `aws rds create-db-snapshot --db-instance-identifier <id> --db-snapshot-identifier yuji-staging-<what>-<date> --profile yuji`
+  (the id is in the RDS console). Manual snapshots stay until you delete them.
 - **Changing infrastructure:** edit `infra/lib/`, run `npm test -w infra`, then
   `npx cdk diff --profile yuji` from `infra/`. Changes to `YujiStagingApi` deploy on
   merge. Changes to `YujiStagingData` or `YujiCi` need a hand deploy after merging. Renaming a
@@ -124,10 +129,13 @@ reached.
 10. **Let CI deploy.** GitHub OIDC would avoid a stored key, but the project's AWS-managed
     guardrails deny creating identity providers, so CI uses the `yuji-github-deploy` IAM user.
     In the IAM console, open **Users → yuji-github-deploy → Security credentials → Create
-    access key** (use case: "Third-party service"). In the GitHub repo, Settings → Secrets
-    and variables → Actions → **Secrets**, add `AWS_DEPLOY_ACCESS_KEY_ID` and
-    `AWS_DEPLOY_SECRET_ACCESS_KEY`. Don't save the key anywhere else. Until the secrets are
-    set, the Deploy API workflow skips itself.
+    access key** (use case: "Third-party service"). In the GitHub repo, Settings →
+    Environments → **staging** (deployments limited to `main`), add the environment secrets
+    `AWS_DEPLOY_ACCESS_KEY_ID` and `AWS_DEPLOY_SECRET_ACCESS_KEY`, or from a terminal:
+    `gh secret set AWS_DEPLOY_ACCESS_KEY_ID --env staging` (it prompts for the value).
+    Don't add them as repository secrets: those reach workflows on every branch, and this
+    key can change anything in the account. Don't save the key anywhere else. Until the
+    secrets are set, the Deploy API workflow skips itself.
 11. **Point the app at it.** Set `EXPO_PUBLIC_API_URL` to the `ApiUrl` for the `preview`
     environment on expo.dev, and in your own `apps/mobile/.env` to try it locally.
 
@@ -145,8 +153,8 @@ PRs.
 ### The CI access key
 
 The `yuji-github-deploy` key is long-lived, so rotate it every few months and whenever
-someone with access to the repo secrets leaves: create a second key, update both GitHub
-secrets, check that a deploy works, then deactivate and delete the old key in IAM. If it
+someone with admin access to the repo leaves: create a second key, update both `staging`
+environment secrets, check that a deploy works, then deactivate and delete the old key in IAM. If it
 leaks, deactivate it in IAM right away. All it can do is run CDK deploys, but a CDK deploy
 can change anything in the account.
 
