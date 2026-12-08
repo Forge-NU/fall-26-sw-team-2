@@ -4,6 +4,7 @@ import { Prisma } from '../generated/prisma/client';
 import { FollowsService } from './follows.service';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { StorageService } from '../storage/storage.service';
+import { notBlockedWith } from '../common/blocks';
 
 const storage = {
   getReadUrl: (key: string) => Promise.resolve(`signed:${key}`),
@@ -18,6 +19,7 @@ describe('FollowsService', () => {
     };
     const setup = () => {
       const prisma = {
+        block: { findFirst: jest.fn().mockResolvedValue(null) },
         user: { findUnique: jest.fn().mockResolvedValue({ id: 'bob' }) },
         follow: {
           upsert: jest.fn().mockResolvedValue(relation),
@@ -134,6 +136,7 @@ describe('FollowsService', () => {
     });
     const setup = () => {
       const prisma = {
+        block: { findFirst: jest.fn().mockResolvedValue(null) },
         user: {
           findUnique: jest.fn().mockResolvedValue({ id: 'target' }),
           findMany: jest.fn(),
@@ -172,10 +175,12 @@ describe('FollowsService', () => {
         expect(first.items[0]).not.toHaveProperty('followers');
         expect(prisma.user.findMany).toHaveBeenCalledWith(
           expect.objectContaining({
-            where:
-              direction === 'followers'
+            where: {
+              ...(direction === 'followers'
                 ? { following: { some: { followingId: 'target' } } }
-                : { followers: { some: { followerId: 'target' } } },
+                : { followers: { some: { followerId: 'target' } } }),
+              ...notBlockedWith('viewer'),
+            },
             take: 3,
             select: {
               id: true,
@@ -208,6 +213,7 @@ describe('FollowsService', () => {
               ...(direction === 'followers'
                 ? { following: { some: { followingId: 'target' } } }
                 : { followers: { some: { followerId: 'target' } } }),
+              ...notBlockedWith('viewer'),
             },
             orderBy: [{ id: 'asc' }],
           }),
@@ -251,6 +257,7 @@ describe('FollowsService', () => {
 
   it('rejects self-follow without writing to the database', async () => {
     const prisma = {
+      block: { findFirst: jest.fn().mockResolvedValue(null) },
       user: {
         findUnique: jest.fn(),
       },

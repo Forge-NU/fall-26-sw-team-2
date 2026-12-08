@@ -4,12 +4,10 @@ import * as WebBrowser from 'expo-web-browser';
 
 import { showToast } from '@/lib/toast';
 
-// TODO(#171): the Terms of service and Privacy policy pages aren't published yet.
-// Until they are, release builds hide those rows rather than link to a fake page,
-// and dev builds use a placeholder so the rows can still be tried.
-const Placeholder = __DEV__ ? 'https://example.com' : null;
-export const TermsUrl: string | null = Placeholder && `${Placeholder}/terms`;
-export const PrivacyUrl: string | null = Placeholder && `${Placeholder}/privacy`;
+// Published from site/ by .github/workflows/pages.yml
+const LegalSite = 'https://forge-nu.github.io/fall-26-sw-team-2';
+export const TermsUrl = `${LegalSite}/terms.html`;
+export const PrivacyUrl = `${LegalSite}/privacy.html`;
 
 // openBrowserAsync rejects while another browser is opening, so a quick double tap
 // would show an error even though the page opened

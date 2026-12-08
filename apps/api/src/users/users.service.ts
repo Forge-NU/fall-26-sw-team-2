@@ -41,6 +41,7 @@ const USERS = keyset<
   Prisma.UserOrderByWithRelationInput
 >([{ field: 'id', direction: 'asc', type: 'string' }]);
 
+import { isBlockedEitherWay, notBlockedWith } from '../common/blocks';
 @Injectable()
 export class UsersService {
   constructor(
@@ -210,10 +211,20 @@ export class UsersService {
     await purgeUserMedia(this.prisma, this.storage, id);
   }
 
-  async listUsers(query: PaginationQueryDto) {
+  /** Whether either user has blocked the other (#176 SAFE-1) */
+  isBlockedWith(viewerId: string, otherId: string): Promise<boolean> {
+    return isBlockedEitherWay(this.prisma, viewerId, otherId);
+  }
+
+  // Only people who finished onboarding, and no one blocked either way
+  async listUsers(viewerId: string, query: PaginationQueryDto) {
     const limit = pageLimit(query);
     const users = await this.prisma.user.findMany({
-      where: USERS.after(USERS.decode(query.cursor, 'users')),
+      where: {
+        ...USERS.after(USERS.decode(query.cursor, 'users')),
+        username: { not: null },
+        ...notBlockedWith(viewerId),
+      },
       orderBy: USERS.orderBy,
       take: limit + 1,
     });

@@ -1,5 +1,6 @@
 import { Prisma } from '../generated/prisma/client';
 import type { LocationCategory, MapAudience } from 'shared-types';
+import { notBlockedSql, notBlockedWith } from '../common/blocks';
 
 // Which posts count on the map and on a location's pages (MAP-2 #46, rules in
 // docs/architecture/map.md). The pins query is raw SQL and the location pages
@@ -31,6 +32,8 @@ export function mapFilterSql(viewerId: string, filter: MapFilter): Prisma.Sql {
     showsOwnDrafts(viewerId, filter)
       ? Prisma.sql`(t.status = 'published' OR t.owner_id = ${viewerId})`
       : Prisma.sql`t.status = 'published'`,
+    // Nobody blocked either way (#176 SAFE-1)
+    notBlockedSql(viewerId, Prisma.sql`t.owner_id`),
   ];
   if (filter.audience === 'friends') {
     conditions.push(
@@ -59,6 +62,7 @@ export function mapTripWhere(
     showsOwnDrafts(viewerId, filter)
       ? { OR: [{ status: 'published' }, { ownerId: viewerId }] }
       : { status: 'published' },
+    { owner: notBlockedWith(viewerId) },
   ];
   if (filter.audience === 'friends') {
     conditions.push({

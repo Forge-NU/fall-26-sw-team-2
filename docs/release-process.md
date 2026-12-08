@@ -51,8 +51,45 @@ replaces it within a couple of minutes.
 - **Until `EXPO_TOKEN` is set**, the workflow skips itself with a notice instead of
   failing.
 
-TestFlight builds are planned for later. They need the Apple Developer Program
-($99/year), even without publishing to the App Store.
+## TestFlight builds
+
+TestFlight builds are real native builds signed with the team's Apple Developer
+account. They use the `testflight` profile in `eas.json`: store distribution, the EAS
+`preview` environment (so they point at staging, like the previews), and their own
+`testflight` update channel. The version stays `0.0.1`; EAS counts the build number up
+remotely.
+
+**Cut a build** (run from `apps/mobile`):
+
+```bash
+npx eas-cli@latest build -p ios --profile testflight
+npx eas-cli@latest submit -p ios --profile testflight --latest
+```
+
+The first build asks you to sign in with the Apple ID on the developer account and lets
+EAS create the distribution certificate and provisioning profile. EAS stores them; none
+of it is committed. `eas submit` uploads the build to App Store Connect, where it shows
+up under TestFlight after processing (about 15–30 minutes). `ios.config.usesNonExemptEncryption`
+is `false` in `app.json`, so builds don't stop at "Missing Compliance".
+
+**Ship a JavaScript-only fix without a new build:** publish an EAS Update to the build's
+channel. It reaches installed builds with the same runtime version (`appVersion`, so
+every `0.0.1` build) on their next launch or two.
+
+```bash
+npx eas-cli@latest update --channel testflight --environment preview --message "Fix ..."
+```
+
+A change that adds or upgrades native code (a new library with native modules, an
+`app.json` plugin or permission change) needs a new build instead.
+
+**Testers**
+- Internal testers (the team): add each person in App Store Connect → Users and
+  Access, then to the internal group under TestFlight. They can install as soon as a
+  build is processed. There's no review.
+- External testers (a public link): the first build in an external group goes through
+  Beta App Review, usually within a day. It needs the test information filled in
+  (beta description, feedback email, privacy policy URL) and a reviewer demo account.
 
 ## One-time setup
 

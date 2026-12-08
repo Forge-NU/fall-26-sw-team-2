@@ -10,6 +10,7 @@ import { StorageService } from '../storage/storage.service';
 import { parseDateOnly } from '../common/dates';
 import { decodeCursor, encodeCursor } from '../common/pagination';
 import { TripsService } from './trips.service';
+import { notBlockedWith } from '../common/blocks';
 
 const owner = {
   id: 'user_owner',
@@ -52,6 +53,7 @@ describe('TripsService', () => {
   let service: TripsService;
 
   const prisma = {
+    block: { findFirst: jest.fn().mockResolvedValue(null) },
     trip: {
       create: jest.fn(),
       findUnique: jest.fn(),
@@ -214,6 +216,7 @@ describe('TripsService', () => {
                 '33333333-3333-4333-8333-333333333333',
               ],
             },
+            owner: notBlockedWith('user_other'),
           },
         }),
       );
@@ -628,7 +631,7 @@ describe('TripsService', () => {
     // drafts the viewer owns or is a collaborator on
     const visibleTo = (viewerId: string) => ({
       OR: [
-        { status: 'published' },
+        { status: 'published', owner: notBlockedWith(viewerId) },
         { ownerId: viewerId },
         { members: { some: { userId: viewerId } } },
       ],
@@ -790,7 +793,7 @@ describe('TripsService', () => {
             userId: 'user_saver',
             trip: {
               OR: [
-                { status: 'published' },
+                { status: 'published', owner: notBlockedWith('user_saver') },
                 { ownerId: 'user_saver' },
                 { members: { some: { userId: 'user_saver' } } },
               ],

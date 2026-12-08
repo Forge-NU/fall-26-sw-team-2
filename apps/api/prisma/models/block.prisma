@@ -1,0 +1,17 @@
+// Blocks (#176 SAFE-1). A block works both ways: neither person sees the
+// other's trips, posts, stories, comments or profile, and they can't follow,
+// comment on or invite each other. Blocking drops follows in both directions.
+//
+// Added in the migration: a check that blocker_id <> blocked_id.
+model Block {
+  blockerId String   @map("blocker_id")
+  blockedId String   @map("blocked_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  blocker User @relation("BlockSource", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("BlockTarget", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId, blockerId])
+  @@map("blocks")
+}

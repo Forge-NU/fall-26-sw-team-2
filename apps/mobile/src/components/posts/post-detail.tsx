@@ -10,10 +10,13 @@ import { UserRow } from '@/components/content/user-row';
 import { Icon } from '@/components/icon';
 import { LocationSave } from '@/components/saved/place-save-provider';
 import { AppText } from '@/components/ui/app-text';
+import { IconButton } from '@/components/ui/icon-button';
 import { StarRating } from '@/components/ui/star-rating';
 import { ContentTokens } from '@/constants/content-tokens';
 import { Spacing, Theme } from '@/constants/theme';
 import { useOpenProfile } from '@/hooks/use-open-profile';
+import { useSafetyMenu } from '@/hooks/use-safety-menu';
+import { useCurrentUser } from '@/lib/current-user';
 import { useTrip } from '@/hooks/use-trips';
 import { sharePost } from '@/lib/share-post';
 import { formatDate } from '@/utils/local-date';
@@ -44,6 +47,9 @@ export function PostDetail({ post, onCommentPress, fromTrip = false }: PostDetai
   // The trip page's query, so going there next is instant
   const trip = useTrip(post.tripId);
   const openProfile = useOpenProfile();
+  const currentUser = useCurrentUser();
+  const openSafetyMenu = useSafetyMenu();
+  const isOwn = post.author.id === currentUser.id;
 
   const stats = postStats(post, {
     onCommentsPress: onCommentPress,
@@ -80,6 +86,20 @@ export function PostDetail({ post, onCommentPress, fromTrip = false }: PostDetai
         <View style={[styles.side, styles.end]}>
           <StatRow items={right} />
           {canShare ? <ShareAction label="Share post" onPress={() => sharePost(post)} /> : null}
+          {isOwn ? null : (
+            <IconButton
+              icon="ellipsis"
+              accessibilityLabel="More options"
+              color="neutral500"
+              onPress={() =>
+                openSafetyMenu({
+                  type: 'post',
+                  id: post.id,
+                  owner: { id: post.author.id, username: post.author.username },
+                })
+              }
+            />
+          )}
         </View>
       </View>
 

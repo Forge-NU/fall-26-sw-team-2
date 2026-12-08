@@ -58,6 +58,7 @@ export type { MapAudience, MapFilterQuery, MapPinsQuery, MapBounds, MapPlacePin,
 export type { StoryResponse, StoryTrip, StoryGroup, StoriesFeedResponse, TripStoriesResponse, CreateStoryRequest } from './stories.js';
 export type { FollowListUser, FollowListPage, FollowStatus, FollowCounts } from './follows.js';
 export type { FeedType, FeedWheelPost, FeedItem, FeedResponse } from './feed.js';
+export type { ReportTargetType, ReportReason, CreateReportRequest, BlockStatus, BlockedUser, BlockedUsersResponse } from './safety.js';
 export type { TripRole, TripMemberResponse, TripMembersResponse, PlanningTripResponse, TripInviteStatus, TripInviteResponse, TripInvitesResponse, CreateTripInviteRequest, NotificationType, NotificationTrip, NotificationInvite, NotificationResponse, UnreadCountResponse, SavedPlaceResponse, PlaceSaveStatusResponse, BucketItemResponse, CreateBucketItemRequest, UpdateBucketItemRequest, PlaceSavedInTrip, PlaceSavedInResponse } from './collaboration.js';
 
 /**

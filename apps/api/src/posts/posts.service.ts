@@ -37,6 +37,7 @@ import type {
   PaginatedResponse,
   PostResponse,
 } from 'shared-types';
+import { notBlockedWith } from '../common/blocks';
 
 // The most posts in a feed card's wheel (#26 FEED-1, redesign)
 export const WHEEL_POSTS = 5;
@@ -196,7 +197,7 @@ export class PostsService {
     ids: string[],
   ): Promise<Map<string, PostResponse>> {
     const posts = await this.prisma.post.findMany({
-      where: { id: { in: ids } },
+      where: { id: { in: ids }, trip: { owner: notBlockedWith(viewerId) } },
       include: postInclude(viewerId),
     });
     const visible = posts.filter((post) =>

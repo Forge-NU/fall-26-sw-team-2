@@ -15,6 +15,7 @@ import { StoryTokens } from '@/constants/story-tokens';
 import { Palette, Radii, Spacing } from '@/constants/theme';
 import { useDeleteStory } from '@/hooks/use-stories';
 import { useOpenProfile } from '@/hooks/use-open-profile';
+import { useSafetyMenu } from '@/hooks/use-safety-menu';
 import { useCurrentUser } from '@/lib/current-user';
 import { markStorySeen } from '@/lib/story-seen';
 import { flattenGroups, stepStory, storyAfterLeaving, storyAge, storyOwnerName, storyPlaceName } from '@/lib/stories';
@@ -52,6 +53,15 @@ export function StoryViewer({
   const { width } = useWindowDimensions();
   const user = useCurrentUser();
   const openProfile = useOpenProfile();
+  // The menu shows over the paused viewer. Picking a reason or confirming a
+  // block closes the viewer (the toast shows under this modal otherwise);
+  // backing out resumes the story.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const openSafetyMenu = useSafetyMenu({
+    onBlocked: () => {},
+    onChoice: onClose,
+    onCancel: () => setMenuOpen(false),
+  });
   const deleteStory = useDeleteStory();
 
   const stories = flattenGroups(groups);
@@ -65,7 +75,7 @@ export function StoryViewer({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   // Past the last loaded story: 'loading' the next page of users, then 'loaded'
   const [atEnd, setAtEnd] = useState<'no' | 'loading' | 'loaded'>('no');
-  const paused = held || confirmingDelete || atEnd !== 'no' || loadedId !== storyId;
+  const paused = held || confirmingDelete || menuOpen || atEnd !== 'no' || loadedId !== storyId;
 
   const nextId = stepStory(stories, storyId, 1)?.id ?? null;
 
@@ -250,7 +260,24 @@ export function StoryViewer({
               style={styles.iconButton}>
               <Icon name="trash" size={22} color="white" />
             </Pressable>
-          ) : null}
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Report or block"
+              hitSlop={Spacing.two}
+              onPress={() => {
+                const target = {
+                  type: 'story' as const,
+                  id: story.id,
+                  owner: { id: story.owner.id, username: story.owner.username },
+                };
+                setMenuOpen(true);
+                openSafetyMenu(target);
+              }}
+              style={styles.iconButton}>
+              <Icon name="ellipsis" size={22} color="white" />
+            </Pressable>
+          )}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Close stories"
