@@ -103,22 +103,18 @@ export function SettingsView() {
           />
         </SettingsSection>
         <SettingsSection title="About">
-          {TermsUrl ? (
-            <SettingsRow
-              icon="file-text"
-              label="Terms of service"
-              disabled={busy}
-              onPress={() => void openInAppBrowser(TermsUrl!)}
-            />
-          ) : null}
-          {PrivacyUrl ? (
-            <SettingsRow
-              icon="shield-check"
-              label="Privacy policy"
-              disabled={busy}
-              onPress={() => void openInAppBrowser(PrivacyUrl!)}
-            />
-          ) : null}
+          <SettingsRow
+            icon="file-text"
+            label="Terms of service"
+            disabled={busy}
+            onPress={() => void openInAppBrowser(TermsUrl)}
+          />
+          <SettingsRow
+            icon="shield-check"
+            label="Privacy policy"
+            disabled={busy}
+            onPress={() => void openInAppBrowser(PrivacyUrl)}
+          />
           <SettingsRow icon="info" label="Version" value={appVersionLabel()} disabled={busy} />
         </SettingsSection>
         <SettingsSection>
