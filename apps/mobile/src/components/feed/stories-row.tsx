@@ -7,6 +7,7 @@ import { Spacing } from '@/constants/theme';
 import { useStoriesFeed } from '@/hooks/use-stories';
 import { useStoryUploads } from '@/hooks/use-story-uploads';
 import { useCurrentUser } from '@/lib/current-user';
+import { displayName } from '@/lib/display-name';
 import { isGroupSeen, useSeenStories } from '@/lib/story-seen';
 import { showFailedStoryActions } from '@/lib/story-upload-actions';
 import { storyOwnerName } from '@/lib/stories';
@@ -33,7 +34,7 @@ export function StoriesRow() {
       renderItem={({ item }) => <PersonBubble group={item} seen={isGroupSeen(item, seen)} />}
       ListHeaderComponent={
         <View style={styles.row}>
-          <OwnBubble ownGroup={ownGroup} avatarUrl={user.avatarUrl} />
+          <OwnBubble ownGroup={ownGroup} avatarUrl={user.avatarUrl} name={displayName(user)} />
           {isPending ? [0, 1, 2].map((key) => <StoryBubbleSkeleton key={key} />) : null}
         </View>
       }
@@ -59,7 +60,15 @@ function newStory() {
 // counts them); the next shows once one is retried or discarded. Otherwise
 // tapping opens your stories, or the composer if you have none, and the +
 // starts a new one, also while one is posting.
-function OwnBubble({ ownGroup, avatarUrl }: { ownGroup: StoryGroup | undefined; avatarUrl: string | null }) {
+function OwnBubble({
+  ownGroup,
+  avatarUrl,
+  name,
+}: {
+  ownGroup: StoryGroup | undefined;
+  avatarUrl: string | null;
+  name: string;
+}) {
   const uploads = useStoryUploads();
   const failed = uploads.filter((upload) => upload.status === 'failed');
   const posting = uploads.filter((upload) => upload.status !== 'failed');
@@ -100,6 +109,7 @@ function OwnBubble({ ownGroup, avatarUrl }: { ownGroup: StoryGroup | undefined; 
       state="own"
       label="Your story"
       photoUri={avatarUrl}
+      name={name}
       accessibilityLabel={
         count > 0 ? `Your story, ${count} ${count === 1 ? 'photo' : 'photos'}` : 'Your story. Add a story.'
       }
@@ -117,6 +127,7 @@ function PersonBubble({ group, seen }: { group: StoryGroup; seen: boolean }) {
       state={seen ? 'seen' : 'unseen'}
       label={group.owner.firstName || name}
       photoUri={group.owner.avatarUrl}
+      name={displayName(group.owner)}
       accessibilityLabel={`${name}'s story, ${count} ${count === 1 ? 'photo' : 'photos'}${seen ? ', seen' : ''}`}
       onPress={() => openStories(group.owner.id)}
     />

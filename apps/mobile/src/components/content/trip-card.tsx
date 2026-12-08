@@ -73,7 +73,7 @@ export function TripCard({
         disabled={!onUserPress}
         onPress={onUserPress}
         style={styles.author}>
-        <Avatar name={ownerName} uri={trip.owner.avatarUrl} size="medium" />
+        <Avatar name={ownerName} uri={trip.owner.avatarUrl} size="row" />
         <View style={styles.nameRow}>
           <AppText variant="headline" numberOfLines={1} style={styles.name}>
             {ownerName}
@@ -177,7 +177,7 @@ function CompactTripCard({ trip, ownerName, onPress }: { trip: TripResponse; own
 
 /** A grey card in TripCard's shape, while the feed loads. */
 export function TripCardSkeleton() {
-  const avatar = AvatarTokens.sizes.medium.diameter;
+  const avatar = AvatarTokens.sizes.row.diameter;
   return (
     <View style={[styles.card, styles.skeleton]} accessibilityLabel="Loading trip">
       <View style={styles.author}>
