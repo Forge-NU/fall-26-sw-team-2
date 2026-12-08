@@ -1,5 +1,6 @@
 import {
   BadGatewayException,
+  Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { GeoapifyBadRequestError, GeoapifyClient } from './geoapify.client';
@@ -67,5 +68,56 @@ describe('GeoapifyClient', () => {
     await expect(
       new GeoapifyClient().get('/v2/places', {}),
     ).rejects.toBeInstanceOf(BadGatewayException);
+  });
+
+  describe('daily limit', () => {
+    const originalLimit = process.env.GEOAPIFY_DAILY_LIMIT;
+
+    beforeEach(() => {
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+      jest.setSystemTime(new Date('2026-12-10T23:59:00Z'));
+      process.env.GEOAPIFY_DAILY_LIMIT = '2';
+      fetchMock.mockResolvedValue(ok({ results: [] }));
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+      jest.restoreAllMocks();
+      if (originalLimit === undefined) delete process.env.GEOAPIFY_DAILY_LIMIT;
+      else process.env.GEOAPIFY_DAILY_LIMIT = originalLimit;
+    });
+
+    it('is unavailable past the limit, without calling Geoapify, until the next UTC day', async () => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const client = new GeoapifyClient();
+      await client.get('/v2/places', { a: '1' });
+      await client.get('/v2/places', { a: '2' });
+      // Cached: free, so it doesn't count
+      await client.get('/v2/places', { a: '1' });
+
+      await expect(client.get('/v2/places', { a: '3' })).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+      await expect(client.get('/v2/places', { a: '4' })).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      // Warned once for the day, not per request
+      expect(warn).toHaveBeenCalledTimes(1);
+
+      jest.setSystemTime(new Date('2026-12-11T00:00:01Z'));
+      await client.get('/v2/places', { a: '3' });
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
+
+    it('defaults to 2500 when the env var is blank or invalid', async () => {
+      process.env.GEOAPIFY_DAILY_LIMIT = '';
+      const client = new GeoapifyClient();
+      for (let i = 0; i < 3; i++) {
+        await client.get('/v2/places', { a: String(i) });
+      }
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
   });
 });

@@ -20,9 +20,11 @@ import { MapModule } from './map/map.module';
 import { PlacesModule } from './places/places.module';
 import { BucketModule } from './bucket/bucket.module';
 import { SafetyModule } from './safety/safety.module';
+import { RateLimitModule } from './common/throttling/rate-limit.module';
 
 @Module({
   imports: [
+    RateLimitModule,
     UsersModule,
     FollowsModule,
     TripsModule,

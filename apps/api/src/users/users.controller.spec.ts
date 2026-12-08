@@ -4,6 +4,7 @@ import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 import { FollowsService } from '../follows/follows.service';
 import { StorageService } from '../storage/storage.service';
+import { RateLimitModule } from '../common/throttling/rate-limit.module';
 
 describe('UsersController', () => {
   let controller: UsersController;
@@ -49,6 +50,7 @@ describe('UsersController', () => {
     });
 
     const module: TestingModule = await Test.createTestingModule({
+      imports: [RateLimitModule],
       controllers: [UsersController],
       providers: [
         { provide: FollowsService, useValue: mockFollowsService },

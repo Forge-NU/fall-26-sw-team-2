@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
+import { UserThrottlerGuard } from '../common/throttling/user-throttler.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { UpdateMeDto } from './dto/update-me.dto';
 import { CreateProfileDto } from './dto/create-profile.dto';
@@ -37,7 +38,7 @@ export class UsersController {
   ) {}
 
   @Get('me')
-  @UseGuards(ClerkAuthGuard)
+  @UseGuards(ClerkAuthGuard, UserThrottlerGuard)
   async getMe(@CurrentUser() userId: string): Promise<UserResponse> {
     const user = await this.usersService.findById(userId);
 
@@ -52,7 +53,7 @@ export class UsersController {
   }
 
   @Post('me/profile')
-  @UseGuards(ClerkAuthGuard)
+  @UseGuards(ClerkAuthGuard, UserThrottlerGuard)
   async createProfile(
     @CurrentUser() userId: string,
     @Body() dto: CreateProfileDto,
@@ -66,7 +67,7 @@ export class UsersController {
   }
 
   @Patch('me')
-  @UseGuards(ClerkAuthGuard)
+  @UseGuards(ClerkAuthGuard, UserThrottlerGuard)
   async updateMe(
     @CurrentUser() userId: string,
     @Body() dto: UpdateMeDto,
@@ -81,13 +82,13 @@ export class UsersController {
 
   @Delete('me')
   @HttpCode(204)
-  @UseGuards(ClerkAuthGuard)
+  @UseGuards(ClerkAuthGuard, UserThrottlerGuard)
   async deleteMe(@CurrentUser() userId: string): Promise<void> {
     await this.usersService.deleteAccount(userId);
   }
 
   @Get('users/username-availability')
-  @UseGuards(ClerkAuthGuard)
+  @UseGuards(ClerkAuthGuard, UserThrottlerGuard)
   async checkUsername(
     @Query() query: UsernameAvailabilityDto,
   ): Promise<UsernameAvailabilityResponse> {
@@ -97,7 +98,7 @@ export class UsersController {
   }
 
   @Get('users/id/:id')
-  @UseGuards(ClerkAuthGuard)
+  @UseGuards(ClerkAuthGuard, UserThrottlerGuard)
   async findById(
     @CurrentUser() viewerId: string,
     @Param('id') id: string,
@@ -116,7 +117,7 @@ export class UsersController {
   }
 
   @Get('users/:username')
-  @UseGuards(ClerkAuthGuard)
+  @UseGuards(ClerkAuthGuard, UserThrottlerGuard)
   async findByUsername(
     @CurrentUser() viewerId: string,
     @Param('username') username: string,
@@ -132,7 +133,7 @@ export class UsersController {
   }
 
   @Get('users')
-  @UseGuards(ClerkAuthGuard)
+  @UseGuards(ClerkAuthGuard, UserThrottlerGuard)
   async listUsers(
     @CurrentUser() viewerId: string,
     @Query() query: PaginationQueryDto,

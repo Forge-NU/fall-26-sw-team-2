@@ -12,6 +12,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
+import { UserThrottlerGuard } from '../common/throttling/user-throttler.guard';
+import { PerMinute, WRITES_PER_MINUTE } from '../common/throttling/throttle';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { PaginationQueryDto } from '../common/pagination';
 import { PostsService } from './posts.service';
@@ -19,10 +21,11 @@ import { CreatePostDto } from './dto/create-post.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
 
 @Controller()
-@UseGuards(ClerkAuthGuard)
+@UseGuards(ClerkAuthGuard, UserThrottlerGuard)
 export class PostsController {
   constructor(private readonly postsService: PostsService) {}
 
+  @PerMinute(WRITES_PER_MINUTE)
   @Post('posts')
   create(@CurrentUser() userId: string, @Body() dto: CreatePostDto) {
     return this.postsService.create(userId, dto);

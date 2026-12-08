@@ -14,6 +14,8 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
+import { UserThrottlerGuard } from '../common/throttling/user-throttler.guard';
+import { PerMinute, WRITES_PER_MINUTE } from '../common/throttling/throttle';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { PaginationQueryDto } from '../common/pagination';
 import { BucketService } from './bucket.service';
@@ -25,7 +27,7 @@ import {
 // Trip buckets (#136 BUCKET-1). Endpoints and errors:
 // docs/architecture/shared-trips.md.
 @Controller()
-@UseGuards(ClerkAuthGuard)
+@UseGuards(ClerkAuthGuard, UserThrottlerGuard)
 export class BucketController {
   constructor(private readonly bucketService: BucketService) {}
 
@@ -39,6 +41,7 @@ export class BucketController {
   }
 
   // 201 with the new item, or 200 with the one already there for the place
+  @PerMinute(WRITES_PER_MINUTE)
   @Post('trips/:id/bucket')
   async add(
     @CurrentUser() userId: string,

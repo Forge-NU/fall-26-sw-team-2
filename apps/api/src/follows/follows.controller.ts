@@ -11,6 +11,8 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
+import { UserThrottlerGuard } from '../common/throttling/user-throttler.guard';
+import { PerMinute, WRITES_PER_MINUTE } from '../common/throttling/throttle';
 import { FollowsService } from './follows.service';
 import { PaginationQueryDto } from '../common/pagination';
 
@@ -19,7 +21,7 @@ type AuthedRequest = Request & {
 };
 
 @Controller('users')
-@UseGuards(ClerkAuthGuard)
+@UseGuards(ClerkAuthGuard, UserThrottlerGuard)
 export class FollowsController {
   constructor(private readonly followsService: FollowsService) {}
 
@@ -51,6 +53,7 @@ export class FollowsController {
     );
   }
 
+  @PerMinute(WRITES_PER_MINUTE)
   @Post(':userId/follow')
   follow(@Req() request: AuthedRequest, @Param('userId') userId: string) {
     return this.followsService.follow(request.user.userId, userId);

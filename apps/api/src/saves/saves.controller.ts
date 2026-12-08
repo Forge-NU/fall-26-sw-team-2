@@ -10,6 +10,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
+import { UserThrottlerGuard } from '../common/throttling/user-throttler.guard';
+import { PerMinute, WRITES_PER_MINUTE } from '../common/throttling/throttle';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { PaginationQueryDto } from '../common/pagination';
 import { SavesService } from './saves.service';
@@ -17,10 +19,11 @@ import { SavesService } from './saves.service';
 // GET /api/me/saved/trips and /api/me/saved/posts are in TripsController and
 // PostsController.
 @Controller()
-@UseGuards(ClerkAuthGuard)
+@UseGuards(ClerkAuthGuard, UserThrottlerGuard)
 export class SavesController {
   constructor(private readonly savesService: SavesService) {}
 
+  @PerMinute(WRITES_PER_MINUTE)
   @Post('locations/:id/save')
   @HttpCode(200)
   savePlace(
@@ -46,6 +49,7 @@ export class SavesController {
     return this.savesService.listSavedPlaces(userId, query);
   }
 
+  @PerMinute(WRITES_PER_MINUTE)
   @Post('trips/:id/save')
   @HttpCode(200)
   saveTrip(
@@ -63,6 +67,7 @@ export class SavesController {
     return this.savesService.unsaveTrip(userId, id);
   }
 
+  @PerMinute(WRITES_PER_MINUTE)
   @Post('posts/:id/save')
   @HttpCode(200)
   savePost(

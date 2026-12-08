@@ -8,6 +8,7 @@ import { UsersController } from '../src/users/users.controller';
 import { UsersService } from '../src/users/users.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { StorageService } from '../src/storage/storage.service';
+import { RateLimitModule } from '../src/common/throttling/rate-limit.module';
 
 // Exercise the real guard without Clerk network calls or credentials.
 jest.mock('../src/auth/clerk.client', () => ({
@@ -116,6 +117,7 @@ describe('Follow HTTP routes', () => {
 
   beforeAll(async () => {
     const module = await Test.createTestingModule({
+      imports: [RateLimitModule],
       controllers: [FollowsController, UsersController],
       providers: [
         FollowsService,

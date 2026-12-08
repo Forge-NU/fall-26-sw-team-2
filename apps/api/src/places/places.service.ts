@@ -48,11 +48,24 @@ const hasBox = (q: Partial<Box>): q is Box =>
   q.east !== undefined &&
   q.north !== undefined;
 
+// A map box snaps outward to a 0.01° grid (about 1 km), so small pans ask for
+// the same box and hit the cache. Outward keeps the whole viewport covered.
+// The epsilon keeps float noise (38.73 * 100 = 3873.0000000000005) from
+// growing the box by a step.
+const GRID = 100;
+const floorToGrid = (n: number) => Math.floor(n * GRID + 1e-9) / GRID;
+const ceilToGrid = (n: number) => Math.ceil(n * GRID - 1e-9) / GRID;
+
 // Geoapify's rect filter can't cross the antimeridian
 const rect = ({ west, south, east, north }: Box) =>
   west > east
     ? null
-    : `rect:${[west, south, east, north].map(round).join(',')}`;
+    : `rect:${[
+        floorToGrid(west),
+        floorToGrid(south),
+        ceilToGrid(east),
+        ceilToGrid(north),
+      ].join(',')}`;
 
 /**
  * Place search for the app (LOC-4 #217). The app never calls a map provider:
