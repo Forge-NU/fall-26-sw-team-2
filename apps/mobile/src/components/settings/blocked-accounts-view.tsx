@@ -28,12 +28,14 @@ export function BlockedAccountsView() {
           blocked.isPending ? undefined : blocked.isError ? (
             <LoadError what="blocked accounts" onRetry={() => void blocked.refetch()} />
           ) : (
-            <EmptyState
-              variant="badge"
-              icon="people-outline"
-              title="No blocked accounts"
-              description="People you block show up here. You can unblock them any time."
-            />
+            <View style={styles.empty}>
+              <EmptyState
+                variant="badge"
+                icon="people-outline"
+                title="No blocked accounts"
+                description="People you block show up here. You can unblock them any time."
+              />
+            </View>
           )
         }
         refreshing={blocked.isRefetching}
@@ -75,5 +77,7 @@ function Separator() {
 
 const styles = StyleSheet.create({
   content: { paddingBottom: Spacing.four, flexGrow: 1 },
+  // EmptyState has a max width, so center it in the screen
+  empty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   separator: { height: Spacing.three },
 });

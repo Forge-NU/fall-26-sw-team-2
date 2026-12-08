@@ -53,8 +53,15 @@ export function StoryViewer({
   const { width } = useWindowDimensions();
   const user = useCurrentUser();
   const openProfile = useOpenProfile();
-  // The viewer closes before the menu opens, so it stays closed after a block
-  const openSafetyMenu = useSafetyMenu({ onBlocked: () => {} });
+  // The menu shows over the paused viewer. Picking a reason or confirming a
+  // block closes the viewer (the toast shows under this modal otherwise);
+  // backing out resumes the story.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const openSafetyMenu = useSafetyMenu({
+    onBlocked: () => {},
+    onChoice: onClose,
+    onCancel: () => setMenuOpen(false),
+  });
   const deleteStory = useDeleteStory();
 
   const stories = flattenGroups(groups);
@@ -68,7 +75,7 @@ export function StoryViewer({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   // Past the last loaded story: 'loading' the next page of users, then 'loaded'
   const [atEnd, setAtEnd] = useState<'no' | 'loading' | 'loaded'>('no');
-  const paused = held || confirmingDelete || atEnd !== 'no' || loadedId !== storyId;
+  const paused = held || confirmingDelete || menuOpen || atEnd !== 'no' || loadedId !== storyId;
 
   const nextId = stepStory(stories, storyId, 1)?.id ?? null;
 
@@ -264,7 +271,7 @@ export function StoryViewer({
                   id: story.id,
                   owner: { id: story.owner.id, username: story.owner.username },
                 };
-                onClose();
+                setMenuOpen(true);
                 openSafetyMenu(target);
               }}
               style={styles.iconButton}>

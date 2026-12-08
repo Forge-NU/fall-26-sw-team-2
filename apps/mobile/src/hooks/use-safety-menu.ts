@@ -39,33 +39,49 @@ export type SafetyTarget = {
 type Options = {
   /** After a block, e.g. leave the blocked person's profile. Defaults to going back. */
   onBlocked?: () => void;
+  /** The person picked a report reason or confirmed the block */
+  onChoice?: () => void;
+  /** The person backed out at any step */
+  onCancel?: () => void;
 };
 
-function pick(title: string, options: string[], destructive: number | undefined, onPick: (index: number) => void) {
+function pick(
+  title: string,
+  options: string[],
+  destructive: number | undefined,
+  onPick: (index: number) => void,
+  onCancel?: () => void,
+) {
   if (Platform.OS === 'ios') {
     ActionSheetIOS.showActionSheetWithOptions(
       { title, options: [...options, 'Cancel'], cancelButtonIndex: options.length, destructiveButtonIndex: destructive },
       (index) => {
         if (index < options.length) onPick(index);
+        else onCancel?.();
       },
     );
     return;
   }
-  Alert.alert(title, undefined, [
-    ...options.map((text, index) => ({
-      text,
-      style: index === destructive ? ('destructive' as const) : ('default' as const),
-      onPress: () => onPick(index),
-    })),
-    { text: 'Cancel', style: 'cancel' as const },
-  ]);
+  Alert.alert(
+    title,
+    undefined,
+    [
+      ...options.map((text, index) => ({
+        text,
+        style: index === destructive ? ('destructive' as const) : ('default' as const),
+        onPress: () => onPick(index),
+      })),
+      { text: 'Cancel', style: 'cancel' as const, onPress: onCancel },
+    ],
+    { onDismiss: onCancel },
+  );
 }
 
 /**
  * Opens the Report / Block menu for someone else's post, comment, story or
  * profile. Callers don't show it on your own things.
  */
-export function useSafetyMenu({ onBlocked }: Options = {}) {
+export function useSafetyMenu({ onBlocked, onChoice, onCancel }: Options = {}) {
   const queryClient = useQueryClient();
 
   const report = useCallback((target: SafetyTarget) => {
@@ -74,14 +90,16 @@ export function useSafetyMenu({ onBlocked }: Options = {}) {
       REASONS.map((r) => r.label),
       undefined,
       (index) => {
+        onChoice?.();
         reportContent({ targetType: target.type, targetId: target.id, reason: REASONS[index].value })
           .then(() =>
             showToast({ message: "Thanks for letting us know. We'll review it within 24 hours.", variant: 'success' }),
           )
           .catch(() => showToast({ message: "Couldn't send the report. Try again.", variant: 'error' }));
       },
+      onCancel,
     );
-  }, []);
+  }, [onCancel, onChoice]);
 
   const block = useCallback(
     (owner: SafetyTarget['owner']) => {
@@ -90,19 +108,22 @@ export function useSafetyMenu({ onBlocked }: Options = {}) {
         `Block ${name}?`,
         "They won't be able to see your trips, posts, stories or profile, or follow, comment on or invite you. They won't be told.",
         [
-          { text: 'Cancel', style: 'cancel' },
+          { text: 'Cancel', style: 'cancel', onPress: onCancel },
           {
             text: 'Block',
             style: 'destructive',
             onPress: () => {
+              onChoice?.();
               blockUser(owner.id)
-                .then(async () => {
+                .then(() => {
                   showToast({ message: `Blocked ${name}`, variant: 'success' });
-                  // Their content is in many lists (feed, stories, comments,
-                  // search, the map), so refresh everything rather than miss one
-                  await queryClient.invalidateQueries();
+                  // Leave right away; waiting for every refetch first left the
+                  // screen sitting there for seconds
                   if (onBlocked) onBlocked();
                   else if (router.canGoBack()) router.back();
+                  // Their content is in many lists (feed, stories, comments,
+                  // search, the map), so refresh everything rather than miss one
+                  void queryClient.invalidateQueries();
                 })
                 .catch(() => showToast({ message: "Couldn't block. Try again.", variant: 'error' }));
             },
@@ -110,17 +131,23 @@ export function useSafetyMenu({ onBlocked }: Options = {}) {
         ],
       );
     },
-    [onBlocked, queryClient],
+    [onBlocked, onCancel, onChoice, queryClient],
   );
 
   return useCallback(
     (target: SafetyTarget) => {
       const name = target.owner.username ? `@${target.owner.username}` : 'account';
-      pick('', [`Report ${NOUN[target.type]}`, `Block ${name}`], 1, (index) => {
-        if (index === 0) report(target);
-        else block(target.owner);
-      });
+      pick(
+        '',
+        [`Report ${NOUN[target.type]}`, `Block ${name}`],
+        1,
+        (index) => {
+          if (index === 0) report(target);
+          else block(target.owner);
+        },
+        onCancel,
+      );
     },
-    [block, report],
+    [block, onCancel, report],
   );
 }
