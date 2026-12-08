@@ -12,11 +12,11 @@ import { tripScreenError } from '@/components/trips/trip-error-state';
 import { TripPhotoSheet, tripPhotos } from '@/components/trips/trip-photo-sheet';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
-import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
 import { Media } from '@/components/ui/media';
 import { Screen } from '@/components/ui/screen';
 import { ScreenHeader } from '@/components/ui/screen-header';
+import { SheetTitleRow } from '@/components/ui/sheet-button';
 import { useToast } from '@/components/ui/toast-provider';
 import { MaxContentWidth, Radii, Spacing, Theme } from '@/constants/theme';
 import { IconSizes } from '@/constants/icon-tokens';
@@ -204,13 +204,7 @@ function EditTripForm({ trip, posts, onClose }: { trip: TripResponse; posts: Pos
           onRequestClose={() => setPickingPlace(false)}>
           <SafeAreaView edges={Platform.OS === 'ios' ? ['bottom'] : ['top', 'bottom']} style={styles.sheet}>
             <View style={styles.sheetContent}>
-              <ScreenHeader
-                largeTitle
-                title="Where to?"
-                right={
-                  <IconButton icon="x" variant="surface" accessibilityLabel="Close" onPress={() => setPickingPlace(false)} />
-                }
-              />
+              <SheetTitleRow title="Where to?" onClose={() => setPickingPlace(false)} />
               <PlaceSearchList
                 onPick={({ location, suggestion }) => {
                   // The name stays; only where the trip is changes

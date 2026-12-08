@@ -9,9 +9,8 @@ import { PlaceSearchList, type PickedTripPlace } from '@/components/trips/place-
 import { RangeCalendar, RangeSummary } from '@/components/trips/range-calendar';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
-import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
-import { ScreenHeader } from '@/components/ui/screen-header';
+import { SheetButton, SheetTitleRow } from '@/components/ui/sheet-button';
 import { useToast } from '@/components/ui/toast-provider';
 import { MaxContentWidth, Spacing, Theme } from '@/constants/theme';
 import { IconSizes } from '@/constants/icon-tokens';
@@ -55,11 +54,7 @@ export function NewTripFlow({ onCreated, onClose }: NewTripFlowProps) {
   if (!place) {
     return (
       <View style={styles.content}>
-        <ScreenHeader
-          largeTitle
-          title="Where to?"
-          right={<IconButton icon="x" variant="surface" accessibilityLabel="Close" onPress={onClose} />}
-        />
+        <SheetTitleRow title="Where to?" onClose={onClose} />
         <PlaceSearchList onPick={pickPlace} />
       </View>
     );
@@ -99,8 +94,8 @@ export function NewTripFlow({ onCreated, onClose }: NewTripFlowProps) {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.content}>
       <View style={styles.nav}>
-        <IconButton icon="chevron-left" variant="surface" accessibilityLabel="Back to places" onPress={() => setPlace(null)} />
-        <IconButton icon="x" variant="surface" accessibilityLabel="Close" onPress={onClose} />
+        <SheetButton icon="chevron-left" accessibilityLabel="Back to places" onPress={() => setPlace(null)} />
+        <SheetButton icon="x" accessibilityLabel="Close" onPress={onClose} />
       </View>
 
       <ScrollView contentContainerStyle={styles.when} keyboardShouldPersistTaps="handled">

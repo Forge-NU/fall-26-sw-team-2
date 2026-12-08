@@ -17,14 +17,13 @@ import { Icon } from '@/components/icon';
 import { DropPinSheet } from '@/components/location/drop-pin-sheet';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
-import { IconButton } from '@/components/ui/icon-button';
+import { SheetTitleRow } from '@/components/ui/sheet-button';
 import { SearchField } from '@/components/ui/search-field';
 import { useToast } from '@/components/ui/toast-provider';
 import { MIN_PLACE_QUERY, usePlaceSearch } from '@/hooks/use-place-search';
 import { useSearchArea } from '@/hooks/use-search-area';
 import { InputTokens } from '@/constants/input-tokens';
-import { SheetTokens } from '@/constants/sheet-tokens';
-import { MaxContentWidth, Radii, Spacing, Theme } from '@/constants/theme';
+import { MaxContentWidth, Spacing, Theme } from '@/constants/theme';
 import { IconSizes } from '@/constants/icon-tokens';
 import {
   CUSTOM_LOCATION_MAX,
@@ -178,22 +177,7 @@ function LocationSearchSheet({ trip, onPick, onClose }: LocationSearchSheetProps
       ) : null}
       <SafeAreaView edges={Platform.OS === 'ios' ? ['bottom'] : ['top', 'bottom']} style={styles.sheet}>
         <View style={styles.sheetContent}>
-          {/* The Bottom sheet shell's title row (CREATE-11a): Title, then the round close */}
-          <View style={styles.heading}>
-            <AppText variant="title" accessibilityRole="header" style={styles.headingTitle}>
-              Add location
-            </AppText>
-            <IconButton
-              icon="x"
-              iconSize={SheetTokens.close.glyph}
-              color="neutral500"
-              accessibilityLabel="Close"
-              onPress={onClose}
-              // A 32 point bg/subtle circle, with the 44 point tap area kept
-              hitSlop={(SheetTokens.close.target - SheetTokens.close.button) / 2}
-              style={styles.close}
-            />
-          </View>
+          <SheetTitleRow title="Add location" onClose={onClose} />
           <SearchField
             autoFocus
             value={query}
@@ -365,15 +349,4 @@ const styles = StyleSheet.create({
   separator: { height: StyleSheet.hairlineWidth, backgroundColor: Theme.colors.border },
   hint: { paddingVertical: Spacing.three, textAlign: 'center' },
   pressed: { opacity: 0.6 },
-  heading: { flexDirection: 'row', alignItems: 'center', gap: Spacing.twelve },
-  headingTitle: { flex: 1 },
-  close: {
-    width: SheetTokens.close.button,
-    height: SheetTokens.close.button,
-    minWidth: SheetTokens.close.button,
-    minHeight: SheetTokens.close.button,
-    padding: 0,
-    borderRadius: Radii.full,
-    backgroundColor: SheetTokens.close.background,
-  },
 });

@@ -7,7 +7,7 @@ import { AppText } from '@/components/ui/app-text';
 import { SheetTokens } from '@/constants/sheet-tokens';
 import { Radii, Spacing, Theme } from '@/constants/theme';
 import { ToastProvider } from '@/components/ui/toast-provider';
-import { IconButton } from '@/components/ui/icon-button';
+import { SheetButton } from '@/components/ui/sheet-button';
 
 type BottomSheetProps = {
   visible: boolean;
@@ -71,16 +71,7 @@ export function BottomSheet({
                 </AppText>
               )}
             </View>
-            <IconButton
-              icon="x"
-              iconSize={SheetTokens.close.glyph}
-              color="neutral500"
-              accessibilityLabel="Close"
-              onPress={onClose}
-              // A 32 point circle (bg/subtle, or white on a grouped sheet), with the 44 point tap area kept
-              hitSlop={(SheetTokens.close.target - SheetTokens.close.button) / 2}
-              style={[styles.close, grouped && styles.groupedClose]}
-            />
+            <SheetButton icon="x" accessibilityLabel="Close" onPress={onClose} onGray={grouped} />
           </View>
           {children}
         </Animated.View>
@@ -130,19 +121,7 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: Spacing.one,
   },
-  close: {
-    width: SheetTokens.close.button,
-    height: SheetTokens.close.button,
-    minWidth: SheetTokens.close.button,
-    minHeight: SheetTokens.close.button,
-    padding: 0,
-    borderRadius: Radii.full,
-    backgroundColor: SheetTokens.close.background,
-  },
   groupedSheet: {
     backgroundColor: SheetTokens.grouped.background,
-  },
-  groupedClose: {
-    backgroundColor: SheetTokens.background,
   },
 });
