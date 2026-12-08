@@ -8,7 +8,10 @@
     "scheme": "mobile",
     "userInterfaceStyle": "light",
     "ios": {
-      "bundleIdentifier": "com.forgenu.yuji"
+      "bundleIdentifier": "com.forgenu.yuji",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
