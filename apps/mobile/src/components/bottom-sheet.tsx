@@ -15,7 +15,6 @@ type BottomSheetProps = {
   title: string;
   /** Optional line under the title. */
   subtitle?: string;
-  closeSize?: number;
   gap?: number;
   /** iOS only: called once the sheet has finished closing. */
   onDismiss?: () => void;
@@ -35,7 +34,6 @@ export function BottomSheet({
   onClose,
   title,
   subtitle,
-  closeSize = Spacing.four,
   gap = Spacing.three,
   onDismiss,
   grouped = false,
@@ -64,29 +62,25 @@ export function BottomSheet({
           </View>
           <View style={styles.heading}>
             <View style={styles.headingText}>
-              <AppText variant={grouped ? 'title' : 'heading'} accessibilityRole="header">
+              <AppText variant="title" accessibilityRole="header">
                 {title}
               </AppText>
               {subtitle && (
-                <AppText variant="caption" color="placeholderGray">
+                <AppText variant="subhead" color="textSecondary">
                   {subtitle}
                 </AppText>
               )}
             </View>
-            {grouped ? (
-              <IconButton
-                icon="x"
-                iconSize={SheetTokens.grouped.closeGlyph}
-                color="neutral500"
-                accessibilityLabel="Close"
-                onPress={onClose}
-                // A 32 point white circle, with the 44 point tap area kept
-                hitSlop={(SheetTokens.grouped.closeTarget - SheetTokens.grouped.closeButton) / 2}
-                style={styles.groupedClose}
-              />
-            ) : (
-              <IconButton icon="x" iconSize={closeSize} accessibilityLabel="Close" onPress={onClose} style={styles.close} />
-            )}
+            <IconButton
+              icon="x"
+              iconSize={SheetTokens.close.glyph}
+              color="neutral500"
+              accessibilityLabel="Close"
+              onPress={onClose}
+              // A 32 point circle (bg/subtle, or white on a grouped sheet), with the 44 point tap area kept
+              hitSlop={(SheetTokens.close.target - SheetTokens.close.button) / 2}
+              style={[styles.close, grouped && styles.groupedClose]}
+            />
           </View>
           {children}
         </Animated.View>
@@ -125,29 +119,30 @@ const styles = StyleSheet.create({
     borderRadius: Radii.circle,
     backgroundColor: SheetTokens.handle.color,
   },
+  // The Bottom sheet shell's title row: 8 above, 16 below, 12 between
   heading: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
+    alignItems: 'flex-start',
+    gap: Spacing.twelve,
+    paddingTop: Spacing.two,
   },
   headingText: {
     flex: 1,
     gap: Spacing.one,
   },
-  // Lines the icon up with the sheet's edge instead of the button's padding
   close: {
-    marginRight: -Spacing.two,
+    width: SheetTokens.close.button,
+    height: SheetTokens.close.button,
+    minWidth: SheetTokens.close.button,
+    minHeight: SheetTokens.close.button,
+    padding: 0,
+    borderRadius: Radii.full,
+    backgroundColor: SheetTokens.close.background,
   },
   groupedSheet: {
     backgroundColor: SheetTokens.grouped.background,
   },
   groupedClose: {
-    width: SheetTokens.grouped.closeButton,
-    height: SheetTokens.grouped.closeButton,
-    minWidth: SheetTokens.grouped.closeButton,
-    minHeight: SheetTokens.grouped.closeButton,
-    padding: 0,
-    borderRadius: Radii.full,
     backgroundColor: SheetTokens.background,
   },
 });
