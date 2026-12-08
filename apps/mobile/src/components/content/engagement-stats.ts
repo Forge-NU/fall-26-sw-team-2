@@ -6,11 +6,14 @@ import type { Stat } from "./stat-row";
  * Like, comment and save buttons with their counts, for PostCard and post
  * detail. Without `onCommentsPress` the comment count isn't shown. With
  * `onLikesPress` the like count opens who liked it and the heart still likes.
+ * None when the viewer can't use them (`canInteract`): a collaborator on a
+ * trip that isn't published yet, where the API turns them all down.
  */
 export function postStats(
   post: PostResponse,
   { onCommentsPress, onLikesPress }: { onCommentsPress?: () => void; onLikesPress?: () => void } = {},
 ): Stat[] {
+  if (!post.canInteract) return [];
   return [
     {
       key: "likes",

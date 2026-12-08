@@ -78,4 +78,6 @@ export function refreshAfterFollow(userId: string) {
   // gains or loses this person's trips. It refetches in the background
   // while the feed tab is loaded, so it's current when you go back to it.
   void queryClient.invalidateQueries({ queryKey: queryKeys.feeds });
+  // The stories row above the feed is from who you follow too
+  void queryClient.invalidateQueries({ queryKey: queryKeys.storiesFeed });
 }

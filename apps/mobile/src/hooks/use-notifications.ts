@@ -115,15 +115,18 @@ export function useAnswerInvite() {
       }
       showToast({ message: getErrorMessage(error), variant: 'error' });
     },
-    onSuccess: (_invite, { answer }) => {
+    // A decline changes nothing you can see but the row, which already shows it
+    onSuccess: (invite, { answer }) => {
       if (answer !== 'accepted') return;
       // You're on a new trip, so its page changes (['trips'] covers every trip
-      // and its posts), and it joins your trip lists: the profile grid and the
-      // post composer's picker (userTrips covers both), and the story
-      // composer's active trips. Same lists as creating a trip (use-trips.ts).
+      // and its posts), and so does its people line. It joins your trip lists:
+      // the profile grid and the post composer's picker (userTrips covers
+      // both), the story composer's active trips, and Planning in Saved.
       void queryClient.invalidateQueries({ queryKey: ['trips'] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.tripMembers(invite.tripId), exact: true });
       void queryClient.invalidateQueries({ queryKey: queryKeys.userTrips(user.id) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.activeTrips });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.planningTrips });
     },
   });
 }

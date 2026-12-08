@@ -173,3 +173,12 @@ test('removeTripEverywhere leaves unrelated data as it is', () => {
   assert.equal(removeTripEverywhere(data, 't1'), data);
   assert.equal(removeTripEverywhere(undefined, 't1'), undefined);
 });
+
+test('postStats shows likes, comments and saves only when the viewer can use them', async () => {
+  const { postStats } = await import('../src/components/content/engagement-stats.ts');
+  const post = { id: 'p1', likeCount: 2, commentCount: 1, saveCount: 0, likedByMe: false, savedByMe: false, canInteract: true };
+  const open = () => {};
+  assert.deepEqual(postStats(post, { onCommentsPress: open }).map((stat) => stat.key), ['likes', 'comments', 'saves']);
+  // A collaborator on a trip that isn't published yet: the API turns them all down
+  assert.deepEqual(postStats({ ...post, canInteract: false }, { onCommentsPress: open }), []);
+});

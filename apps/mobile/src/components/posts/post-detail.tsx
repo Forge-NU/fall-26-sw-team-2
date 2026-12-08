@@ -57,6 +57,9 @@ export function PostDetail({ post, onCommentPress, fromTrip = false }: PostDetai
   });
   const left = stats.filter((stat) => LEFT_STATS.has(stat.key));
   const right = stats.filter((stat) => !LEFT_STATS.has(stat.key));
+  // Like the trip page: a link into a draft opens "not found" for anyone else,
+  // so only posts on published trips share
+  const canShare = trip.data?.status === 'published';
 
   const openTrip = () =>
     // Pushes the trip page, open at this post, when there's nothing to go back
@@ -82,7 +85,7 @@ export function PostDetail({ post, onCommentPress, fromTrip = false }: PostDetai
         </View>
         <View style={[styles.side, styles.end]}>
           <StatRow items={right} />
-          <ShareAction label="Share post" onPress={() => sharePost(post)} />
+          {canShare ? <ShareAction label="Share post" onPress={() => sharePost(post)} /> : null}
           {isOwn ? null : (
             <IconButton
               icon="ellipsis"

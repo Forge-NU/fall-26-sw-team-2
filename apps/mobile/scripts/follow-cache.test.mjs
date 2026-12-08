@@ -65,3 +65,22 @@ test('setFollowingInPreview flips the person in the "All" preview and leaves oth
   assert.equal(setFollowingInPreview(next, 'a', true).people[0].followerCount, 4);
   assert.equal(setFollowingInPreview(undefined, 'a', true), undefined);
 });
+
+test('refreshAfterFollow refreshes the feed and the stories row above it', async () => {
+  const { refreshAfterFollow } = await import('../src/lib/follow-state.ts');
+  const { queryClient } = await import('../src/lib/query-client.ts');
+  const { queryKeys } = await import('../src/api/query-keys.ts');
+  const invalidated = [];
+  const original = queryClient.invalidateQueries;
+  queryClient.invalidateQueries = (filters) => {
+    if (filters?.queryKey) invalidated.push(JSON.stringify(filters.queryKey));
+    return Promise.resolve();
+  };
+  try {
+    refreshAfterFollow('u1');
+  } finally {
+    queryClient.invalidateQueries = original;
+  }
+  assert.ok(invalidated.includes(JSON.stringify(queryKeys.feeds)));
+  assert.ok(invalidated.includes(JSON.stringify(queryKeys.storiesFeed)));
+});
