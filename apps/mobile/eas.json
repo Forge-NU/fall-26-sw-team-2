@@ -27,11 +27,22 @@
       "autoIncrement": true,
       "channel": "pr-preview"
     },
+    "testflight": {
+      "distribution": "store",
+      "environment": "preview",
+      "autoIncrement": true,
+      "channel": "testflight"
+    },
     "production": {
       "distribution": "store",
       "environment": "production",
       "autoIncrement": true,
       "channel": "production"
+    }
+  },
+  "submit": {
+    "testflight": {
+      "ios": {}
     }
   }
 }
