@@ -10,6 +10,7 @@ import { AvatarTokens } from '@/constants/avatar-tokens';
 import { Spacing, Theme, Typography } from '@/constants/theme';
 import { useInfiniteList } from '@/hooks/use-infinite-list';
 import { useOpenProfile } from '@/hooks/use-open-profile';
+import { useSafetyMenu } from '@/hooks/use-safety-menu';
 import { commentKeys, formatTimeAgo } from '@/lib/comment-cache';
 import { uniqueById } from '@/lib/engagement-cache';
 import { displayName } from '@/lib/display-name';
@@ -91,6 +92,9 @@ function CommentRow({
   const mine = author.id === myId;
   const openProfile = useOpenProfile();
   const openAuthor = () => openProfile(author.id);
+  // Report or block the author (#176 SAFE-1). Blocking refreshes every list,
+  // so the sheet's comments drop theirs; it doesn't navigate away.
+  const openSafetyMenu = useSafetyMenu({ onBlocked: () => {} });
   return (
     <View style={styles.row}>
       {/* The name below is the one VoiceOver stop for their profile */}
@@ -126,11 +130,24 @@ function CommentRow({
             onPress={() => onReply(comment)}
             style={styles.rowAction}
           />
-          {mine && (
+          {mine ? (
             <TextAction
               label="Delete"
               accessibilityLabel="Delete your comment"
               onPress={() => onDelete(comment)}
+              style={styles.rowAction}
+            />
+          ) : (
+            <TextAction
+              label="Report"
+              accessibilityLabel={`Report or block @${author.username}`}
+              onPress={() =>
+                openSafetyMenu({
+                  type: 'comment',
+                  id: comment.id,
+                  owner: { id: author.id, username: author.username },
+                })
+              }
               style={styles.rowAction}
             />
           )}

@@ -6,6 +6,7 @@ import {
 import { Prisma, Trip } from '../generated/prisma/client';
 import { daysBetween, parseDateOnly, todayUtc } from '../common/dates';
 import type { TripRole } from 'shared-types';
+import { notBlockedWith } from '../common/blocks';
 
 // Shared trip rules from DOC-1 (#33). Feed, map, search, profiles and stories
 // should use these instead of rewriting them.
@@ -37,7 +38,8 @@ export type TripAccess = Pick<Trip, 'ownerId' | 'status'> & {
 export function visibleTripWhere(viewerId: string): Prisma.TripWhereInput {
   return {
     OR: [
-      { status: 'published' },
+      // Someone else's published trip, unless either blocked the other (#176)
+      { status: 'published', owner: notBlockedWith(viewerId) },
       { ownerId: viewerId },
       { members: { some: { userId: viewerId } } },
     ],
@@ -62,7 +64,12 @@ export function roleOnTrip(
 export function publishedOrOwnTripWhere(
   viewerId: string,
 ): Prisma.TripWhereInput {
-  return { OR: [{ status: 'published' }, { ownerId: viewerId }] };
+  return {
+    OR: [
+      { status: 'published', owner: notBlockedWith(viewerId) },
+      { ownerId: viewerId },
+    ],
+  };
 }
 
 export function isPublishedOrOwnTrip(

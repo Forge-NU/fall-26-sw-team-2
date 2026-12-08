@@ -12,6 +12,7 @@ import { StorageService } from '../storage/storage.service';
 import { encodeCursor } from '../common/pagination';
 import { CommentsService } from './comments.service';
 import { CreateCommentDto } from './dto/create-comment.dto';
+import { notBlockedWith } from '../common/blocks';
 
 const postId = '22222222-2222-4222-8222-222222222222';
 const otherPostId = '44444444-4444-4444-8444-444444444444';
@@ -54,6 +55,7 @@ describe('CommentsService', () => {
   let service: CommentsService;
 
   const prisma = {
+    block: { findFirst: jest.fn().mockResolvedValue(null) },
     post: { findUnique: jest.fn() },
     comment: {
       create: jest.fn(),
@@ -262,7 +264,11 @@ describe('CommentsService', () => {
 
       expect(prisma.comment.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { postId, parentCommentId: null },
+          where: {
+            postId,
+            parentCommentId: null,
+            author: notBlockedWith(viewerId),
+          },
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
           take: 21,
         }),
@@ -321,7 +327,10 @@ describe('CommentsService', () => {
 
       expect(prisma.comment.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { parentCommentId: topId },
+          where: {
+            parentCommentId: topId,
+            author: notBlockedWith(viewerId),
+          },
           orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         }),
       );

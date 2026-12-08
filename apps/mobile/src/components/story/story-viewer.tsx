@@ -15,6 +15,7 @@ import { StoryTokens } from '@/constants/story-tokens';
 import { Palette, Radii, Spacing } from '@/constants/theme';
 import { useDeleteStory } from '@/hooks/use-stories';
 import { useOpenProfile } from '@/hooks/use-open-profile';
+import { useSafetyMenu } from '@/hooks/use-safety-menu';
 import { useCurrentUser } from '@/lib/current-user';
 import { markStorySeen } from '@/lib/story-seen';
 import { flattenGroups, stepStory, storyAfterLeaving, storyAge, storyOwnerName, storyPlaceName } from '@/lib/stories';
@@ -52,6 +53,8 @@ export function StoryViewer({
   const { width } = useWindowDimensions();
   const user = useCurrentUser();
   const openProfile = useOpenProfile();
+  // The viewer closes before the menu opens, so it stays closed after a block
+  const openSafetyMenu = useSafetyMenu({ onBlocked: () => {} });
   const deleteStory = useDeleteStory();
 
   const stories = flattenGroups(groups);
@@ -250,7 +253,24 @@ export function StoryViewer({
               style={styles.iconButton}>
               <Icon name="trash" size={22} color="white" />
             </Pressable>
-          ) : null}
+          ) : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Report or block"
+              hitSlop={Spacing.two}
+              onPress={() => {
+                const target = {
+                  type: 'story' as const,
+                  id: story.id,
+                  owner: { id: story.owner.id, username: story.owner.username },
+                };
+                onClose();
+                openSafetyMenu(target);
+              }}
+              style={styles.iconButton}>
+              <Icon name="ellipsis" size={22} color="white" />
+            </Pressable>
+          )}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Close stories"

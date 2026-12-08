@@ -13,6 +13,7 @@ import { StorageService } from '../storage/storage.service';
 import { lockTripForShare, lockTripForUpdate } from '../trips/trip-locks';
 import { MAX_TRIP_PEOPLE } from '../trips/trip-rules';
 import type { TripInviteResponse, TripInvitesResponse } from 'shared-types';
+import { isBlockedEitherWay } from '../common/blocks';
 
 const inviteInclude = {
   inviter: { select: userSummarySelect },
@@ -52,7 +53,10 @@ export class InvitesService {
         where: { username: username.toLowerCase() },
         select: { id: true },
       });
-      if (!invitee) throw new NotFoundException('User not found');
+      // Blocked either way looks like no such user (#176 SAFE-1)
+      if (!invitee || (await isBlockedEitherWay(tx, viewerId, invitee.id))) {
+        throw new NotFoundException('User not found');
+      }
       if (invitee.id === viewerId) {
         throw new BadRequestException("You can't invite yourself");
       }

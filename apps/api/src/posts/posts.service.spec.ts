@@ -11,6 +11,7 @@ import { parseDateOnly } from '../common/dates';
 import { decodeCursor, encodeCursor } from '../common/pagination';
 import { PostsService } from './posts.service';
 import { CreatePostDto } from './dto/create-post.dto';
+import { notBlockedWith } from '../common/blocks';
 
 const ownerId = 'user_owner';
 const tripId = '11111111-1111-4111-8111-111111111111';
@@ -87,6 +88,7 @@ describe('PostsService', () => {
   let service: PostsService;
 
   const prisma = {
+    block: { findFirst: jest.fn().mockResolvedValue(null) },
     user: { findUnique: jest.fn() },
     trip: { findUnique: jest.fn(), findFirst: jest.fn(), update: jest.fn() },
     post: {
@@ -891,7 +893,7 @@ describe('PostsService', () => {
       trip: {
         ownerId,
         OR: [
-          { status: 'published' },
+          { status: 'published', owner: notBlockedWith(viewerId) },
           { ownerId: viewerId },
           { members: { some: { userId: viewerId } } },
         ],
@@ -1036,7 +1038,7 @@ describe('PostsService', () => {
             post: {
               trip: {
                 OR: [
-                  { status: 'published' },
+                  { status: 'published', owner: notBlockedWith('user_saver') },
                   { ownerId: 'user_saver' },
                   { members: { some: { userId: 'user_saver' } } },
                 ],

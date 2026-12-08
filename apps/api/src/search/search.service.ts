@@ -26,6 +26,7 @@ import {
 } from '../locations/locations.service';
 import { toUserSummary, userSummarySelect } from '../common/user-summary';
 import { StorageService } from '../storage/storage.service';
+import { notBlockedWith } from '../common/blocks';
 
 const TYPES = ['people', 'places', 'trips', 'posts'] as const;
 type RankedRow = { id: string; key: string };
@@ -117,7 +118,7 @@ export class SearchService {
     ids: string[],
   ): Promise<Map<string, SearchPerson>> {
     const users = await this.prisma.user.findMany({
-      where: { id: { in: ids } },
+      where: { id: { in: ids }, ...notBlockedWith(viewerId) },
       select: {
         ...userSummarySelect,
         _count: { select: { followers: true, following: true } },

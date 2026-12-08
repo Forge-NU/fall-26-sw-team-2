@@ -11,6 +11,7 @@ describe('UsersController', () => {
 
   const mockUsersService = {
     findById: jest.fn(),
+    isBlockedWith: jest.fn().mockResolvedValue(false),
     createProfile: jest.fn(),
     update: jest.fn(),
     deleteAccount: jest.fn(),
@@ -200,7 +201,9 @@ describe('UsersController', () => {
     it('returns a user profile by ID', async () => {
       mockUsersService.findById.mockResolvedValue(mockUser);
 
-      await expect(controller.findById('user_123')).resolves.toEqual({
+      await expect(
+        controller.findById('viewer_1', 'user_123'),
+      ).resolves.toEqual({
         followerCount: 3,
         followingCount: 2,
         ...toResponse(mockUser),
@@ -212,9 +215,9 @@ describe('UsersController', () => {
     it('throws NotFoundException when the user does not exist', async () => {
       mockUsersService.findById.mockResolvedValue(null);
 
-      await expect(controller.findById('missing')).rejects.toBeInstanceOf(
-        NotFoundException,
-      );
+      await expect(
+        controller.findById('viewer_1', 'missing'),
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 
@@ -230,12 +233,12 @@ describe('UsersController', () => {
         nextCursor: 'dXNlcl80NTY=',
       });
 
-      await expect(controller.listUsers({})).resolves.toEqual({
+      await expect(controller.listUsers('viewer_1', {})).resolves.toEqual({
         items: mockUsers.map(toResponse),
         nextCursor: 'dXNlcl80NTY=',
       });
 
-      expect(mockUsersService.listUsers).toHaveBeenCalledWith({});
+      expect(mockUsersService.listUsers).toHaveBeenCalledWith('viewer_1', {});
     });
 
     it('returns empty list when no users exist', async () => {
@@ -244,12 +247,12 @@ describe('UsersController', () => {
         nextCursor: null,
       });
 
-      await expect(controller.listUsers({})).resolves.toEqual({
+      await expect(controller.listUsers('viewer_1', {})).resolves.toEqual({
         items: [],
         nextCursor: null,
       });
 
-      expect(mockUsersService.listUsers).toHaveBeenCalledWith({});
+      expect(mockUsersService.listUsers).toHaveBeenCalledWith('viewer_1', {});
     });
 
     it('passes pagination params to service', async () => {
@@ -263,9 +266,12 @@ describe('UsersController', () => {
         limit: 10,
       };
 
-      await controller.listUsers(pagination);
+      await controller.listUsers('viewer_1', pagination);
 
-      expect(mockUsersService.listUsers).toHaveBeenCalledWith(pagination);
+      expect(mockUsersService.listUsers).toHaveBeenCalledWith(
+        'viewer_1',
+        pagination,
+      );
     });
   });
 });

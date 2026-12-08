@@ -19,6 +19,7 @@ import { FeedModule } from './feed/feed.module';
 import { MapModule } from './map/map.module';
 import { PlacesModule } from './places/places.module';
 import { BucketModule } from './bucket/bucket.module';
+import { SafetyModule } from './safety/safety.module';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { BucketModule } from './bucket/bucket.module';
     MapModule,
     PlacesModule,
     BucketModule,
+    SafetyModule,
   ],
   controllers: [AppController],
   providers: [AppService],
