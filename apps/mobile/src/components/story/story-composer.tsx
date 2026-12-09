@@ -42,12 +42,7 @@ export function StoryComposer({ onDismiss, onPosted }: { onDismiss: () => void; 
 
   async function pickPhoto(source: 'camera' | 'library') {
     const result = await composer.pickPhoto(source);
-    if (result === 'denied') {
-      Alert.alert(
-        source === 'camera' ? 'Camera access is off' : 'Photo access is off',
-        'Turn it on for Yuji in Settings to add a photo.',
-      );
-    } else if (result === 'failed') {
+    if (result === 'failed') {
       Alert.alert("Couldn't use that photo", 'Try another one.');
     }
   }

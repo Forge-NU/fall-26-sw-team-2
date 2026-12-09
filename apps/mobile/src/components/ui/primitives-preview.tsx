@@ -1,6 +1,7 @@
 import { ActionRow } from '@/components/ui/action-row';
 import { AvatarStack } from '@/components/ui/avatar-stack';
 import { SwipeRow } from '@/components/ui/swipe-row';
+import { OfflineBanner } from '@/components/ui/offline-banner';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -186,6 +187,9 @@ export function PrimitivesPreview() {
       <Message type="error" text="We could not sign you in." />
       <Message type="success" text="A new code is on its way." />
       <Message type="info" text="This bucket is full. It holds up to 200 places, so remove one to add another." />
+
+      <AppText variant="title">Offline banner</AppText>
+      <OfflineBanner />
 
       <AppText variant="title">App icon</AppText>
       <YujiAppIcon />

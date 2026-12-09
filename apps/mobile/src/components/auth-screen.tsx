@@ -2,12 +2,15 @@ import { useSignIn, useSignUp } from '@clerk/expo';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { SocialSignIn } from '@/components/auth/social-sign-in';
+import { TermsLine } from '@/components/auth/terms-line';
 import { AuthLayout } from '@/components/auth-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Message } from '@/components/ui/message';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { AuthTokens } from '@/constants/auth-tokens';
+import { clerkErrorMessage, missingRequirementsMessage } from '@/lib/clerk-error';
 
 type AuthMode = 'sign-in' | 'sign-up';
 // form: identifier + password. verify: a code to confirm a new account or a
@@ -20,15 +23,6 @@ const MODES = [
   { key: 'sign-in', label: 'Sign in' },
   { key: 'sign-up', label: 'Create account' },
 ] as const;
-
-// Clerk API errors carry a readable longMessage per problem; prefer that over
-// the generic top-level message.
-function clerkErrorMessage(cause: unknown, fallback: string) {
-  const errors = (cause as { errors?: { longMessage?: string; message?: string }[] })?.errors;
-  const first = errors?.[0];
-  if (first) return first.longMessage ?? first.message ?? fallback;
-  return cause instanceof Error ? cause.message : fallback;
-}
 
 const digitsOnly = (value: string) => value.replace(/\D/g, '').slice(0, AuthTokens.codeLength);
 
@@ -112,12 +106,7 @@ export default function AuthScreen() {
       if (mode === 'sign-up') {
         const result = await signUp.verifications.verifyEmailCode({ code: entered });
         if (result.error) throw result.error;
-        if (signUp.status === 'missing_requirements') {
-          // The app collects an email and a password. If the Clerk
-          // instance requires more (e.g. a name), turn that off under
-          // User & authentication in the Clerk Dashboard.
-          throw new Error(`Clerk also requires: ${signUp.missingFields.join(', ')}. Turn these off in the Clerk Dashboard (User & authentication).`);
-        }
+        if (signUp.status === 'missing_requirements') throw new Error(missingRequirementsMessage(signUp.missingFields));
         if (signUp.status !== 'complete') throw new Error('The account still needs a verification step.');
         const finalized = await signUp.finalize();
         if (finalized.error) throw finalized.error;
@@ -168,6 +157,10 @@ export default function AuthScreen() {
     run(async () => {
       const created = await signIn.create({ identifier: identifier.trim() });
       if (created.error) throw created.error;
+      // ACCT-5: an account made with Apple or Google has no password to reset
+      if (!signIn.supportedFirstFactors.some((factor) => factor.strategy === 'reset_password_email_code')) {
+        throw new Error('This account signs in with Apple or Google, so it has no password to reset. Use Continue with Apple or Continue with Google instead.');
+      }
       const sent = await signIn.resetPasswordEmailCode.sendCode();
       if (sent.error) throw sent.error;
       setPassword('');
@@ -358,9 +351,19 @@ export default function AuthScreen() {
             disabled={!formReady}
             style={styles.fullWidth}
           />
-          {mode === 'sign-in' && (
+          {mode === 'sign-in' ? (
             <Button variant="tertiary" size="small" title="Forgot password?" onPress={() => goTo('forgot')} />
-          )}
+          ) : null}
+          <SocialSignIn
+            disabled={busy}
+            onStart={() => {
+              setError(null);
+              setNotice(null);
+            }}
+            onError={setError}
+          />
+          {/* Apple and Google make an account on first use, so the line shows in both modes */}
+          <TermsLine action={mode === 'sign-up' ? 'creating an account' : 'continuing'} />
         </>
       }
     />

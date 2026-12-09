@@ -1,4 +1,6 @@
 type ToggleSyncOptions<Result> = {
+  /** Stop callbacks for an account that signed out while a request waited. */
+  isActive?: () => boolean;
   /** Sends the value to the server */
   send: (value: boolean) => Promise<Result>;
   /** What the server says the value is after `send` */
@@ -37,12 +39,14 @@ export function createToggleSync<Result>(options: ToggleSyncOptions<Result>): To
     for (;;) {
       try {
         const result = await options.send(wanted);
+        if (options.isActive && !options.isActive()) break;
         confirmed = options.read(result);
         if (wanted === confirmed) {
           options.settle(result);
           break;
         }
       } catch (error) {
+        if (options.isActive && !options.isActive()) break;
         wanted = confirmed;
         options.fail(error, confirmed);
         break;
@@ -53,6 +57,7 @@ export function createToggleSync<Result>(options: ToggleSyncOptions<Result>): To
 
   return {
     toggle(current) {
+      if (options.isActive && !options.isActive()) return;
       if (!inFlight) confirmed = current;
       wanted = inFlight ? !wanted : !current;
       options.show(wanted);
