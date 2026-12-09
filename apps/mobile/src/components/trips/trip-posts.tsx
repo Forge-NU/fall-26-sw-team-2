@@ -20,6 +20,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Spacing, Theme } from '@/constants/theme';
 import { TripPageTokens } from '@/constants/trip-page-tokens';
 import { dayAnchor, dayAtOffset, readingLine } from '@/lib/trip-page';
+import { useListEntrance } from '@/hooks/use-list-entrance';
 
 const T = TripPageTokens;
 // Scroll targets land this far down: under the stuck chip bar, with a little room
@@ -100,6 +101,8 @@ export function TripPosts({
 
   // Nothing to scroll through, so no day chips either
   const nothingPosted = posts.length === 0 && stories.length === 0;
+  // The page mounts with its posts already loaded
+  const entrance = useListEntrance(true);
 
   const select = (day: string) => {
     if (day === currentRef.current) return;
@@ -226,6 +229,7 @@ export function TripPosts({
               posts={posts}
               stories={stories}
               onAnchorLayout={onAnchorLayout}
+              entrance={entrance}
             />
           </View>
         )}

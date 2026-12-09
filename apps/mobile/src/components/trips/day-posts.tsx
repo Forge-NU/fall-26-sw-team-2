@@ -1,6 +1,7 @@
 import { LocationSave } from '@/components/saved/place-save-provider';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
+import Animated from 'react-native-reanimated';
 import type { LocationResponse, PostResponse, StoryResponse } from 'shared-types';
 
 import { MediaCarousel, type Photo } from '@/components/content/media-carousel';
@@ -9,6 +10,7 @@ import { DayStories } from '@/components/trips/day-stories';
 import { AppText } from '@/components/ui/app-text';
 import { StarRating } from '@/components/ui/star-rating';
 import { TripPageTokens } from '@/constants/trip-page-tokens';
+import type { ListEntrance } from '@/hooks/use-list-entrance';
 import { groupByPlace, postPlaceName } from '@/lib/post-location';
 import { ratingLabel } from '@/lib/rating';
 import { storiesOnDay } from '@/lib/stories';
@@ -32,16 +34,19 @@ type DayPostsProps = {
   posts: PostResponse[];
   stories: StoryResponse[];
   onAnchorLayout: AnchorLayout;
+  /** The days rise in one after another the first time the page shows */
+  entrance?: ListEntrance;
 };
 
 // Every day of the trip, one after another (TRIP-02). Back-to-back posts at the
 // same place share one heading. Posts with no location (#143 POST-4) get none.
-export function DayPosts({ tripId, startDate, days, posts, stories, onAnchorLayout }: DayPostsProps) {
+export function DayPosts({ tripId, startDate, days, posts, stories, onAnchorLayout, entrance }: DayPostsProps) {
   return (
     <View style={styles.days}>
-      {days.map((day) => (
+      {days.map((day, index) => (
         <DaySection
           key={day}
+          entering={entrance?.entering(index)}
           tripId={tripId}
           day={day}
           dayNumber={tripDayNumber(startDate, day)}
@@ -61,18 +66,20 @@ type DaySectionProps = {
   posts: PostResponse[];
   stories: StoryResponse[];
   onAnchorLayout: AnchorLayout;
+  entering?: ReturnType<ListEntrance['entering']>;
 };
 
 // Its headings and posts are direct children, so each one's position is a
 // single offset from the top of the day.
-function DaySection({ tripId, day, dayNumber, posts, stories, onAnchorLayout }: DaySectionProps) {
+function DaySection({ tripId, day, dayNumber, posts, stories, onAnchorLayout, entering }: DaySectionProps) {
   const dayKey = dayAnchor(day);
   const report = (key: string) => (event: LayoutChangeEvent) =>
     onAnchorLayout(key, event.nativeEvent.layout.y, dayKey);
   const groups = groupByPlace(posts);
 
   return (
-    <View onLayout={(event) => onAnchorLayout(dayKey, event.nativeEvent.layout.y, null)}>
+    // The entrance only moves it while it plays, never its layout, so the anchors stay put
+    <Animated.View entering={entering} onLayout={(event) => onAnchorLayout(dayKey, event.nativeEvent.layout.y, null)}>
       <AppText variant="title" accessibilityRole="header">
         Day {dayNumber} · {formatWeekdayDate(day)}
       </AppText>
@@ -107,7 +114,7 @@ function DaySection({ tripId, day, dayNumber, posts, stories, onAnchorLayout }: 
           )),
         ];
       })}
-    </View>
+    </Animated.View>
   );
 }
 
