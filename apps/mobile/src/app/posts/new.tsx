@@ -34,6 +34,7 @@ import { isSameRatablePlace } from '@/lib/rating';
 import { charCount } from '@/lib/trip-form';
 import { formatWeekdayDate, todayLocalIso, tripDayNumber, tripDays } from '@/utils/local-date';
 import { Icon } from '@/components/icon';
+import { success } from '@/lib/haptics';
 
 // place: a place picked on the map (MAP-3 #47), see lib/composer-place.ts
 type Params = { tripId?: string; visitedOn?: string; draftId?: string; place?: string };
@@ -190,6 +191,7 @@ export default function NewPostScreen() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.trip(trip.id) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.userTrips(user.id) });
     void queryClient.invalidateQueries({ queryKey: queryKeys.userPosts(user.id) });
+    success();
     showToast({ message: 'Post added', variant: 'success' });
     close();
   };
