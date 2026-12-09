@@ -13,6 +13,8 @@ import {
   type SaveTarget,
 } from '@/lib/engagement-cache';
 import { refreshAfterFollow, showFollow } from '@/lib/follow-state';
+import { captureActionSession } from '@/lib/online-actions';
+import { onSessionUserChange } from '@/lib/session';
 import { queryClient } from '@/lib/query-client';
 import { showToast } from '@/lib/toast';
 import { createToggleSync, type ToggleSync } from '@/lib/toggle-sync';
@@ -22,11 +24,12 @@ import { createToggleSync, type ToggleSync } from '@/lib/toggle-sync';
 // are never blocked: see createToggleSync for how they reach the server.
 
 const syncs = new Map<string, ToggleSync>();
+onSessionUserChange(() => syncs.clear());
 
-function getSync(key: string, create: () => ToggleSync): ToggleSync {
+function getSync(key: string, create: (isActive: () => boolean) => ToggleSync): ToggleSync {
   let sync = syncs.get(key);
   if (!sync) {
-    sync = create();
+    sync = create(captureActionSession());
     syncs.set(key, sync);
   }
   return sync;
@@ -46,9 +49,10 @@ function patch(target: SaveTarget, id: string, update: (item: never) => unknown)
  * cancelled: a cancelled fetch puts back the data from before it started.
  */
 function show(target: SaveTarget, id: string, update: (item: never) => unknown) {
+  const active = captureActionSession();
   patch(target, id, update);
   const holds = (query: Query) => containsTarget(query.state.data, target, id);
-  void queryClient.cancelQueries({ predicate: holds }).then(() => patch(target, id, update));
+  void queryClient.cancelQueries({ predicate: holds }).then(() => { if (active()) patch(target, id, update); });
 }
 
 function fail(error: unknown, target: SaveTarget, id: string) {
@@ -64,8 +68,9 @@ function fail(error: unknown, target: SaveTarget, id: string) {
 /** Likes or unlikes the post. Tapping again undoes it. */
 export function toggleLike(post: Pick<PostResponse, 'id' | 'likedByMe'>) {
   const { id } = post;
-  getSync(`like:${id}`, () =>
+  getSync(`like:${id}`, (isActive) =>
     createToggleSync({
+      isActive,
       send: (liked) => (liked ? likePost(id) : unlikePost(id)),
       read: (result) => result.liked,
       show: (liked) => show('post', id, (item: PostResponse) => withLike(item, liked)),
@@ -88,8 +93,9 @@ export function toggleLike(post: Pick<PostResponse, 'id' | 'likedByMe'>) {
 /** Saves or unsaves the post or trip. Tapping again undoes it. */
 export function toggleSave(target: SaveTarget, item: Pick<PostResponse | TripResponse, 'id' | 'savedByMe'>) {
   const { id } = item;
-  getSync(`save:${target}:${id}`, () =>
+  getSync(`save:${target}:${id}`, (isActive) =>
     createToggleSync({
+      isActive,
       send: (saved) => (saved ? saveItem(target, id) : unsaveItem(target, id)),
       read: (result) => result.saved,
       show: (saved) => show(target, id, (cached: PostResponse) => withSave(cached, saved)),
@@ -115,8 +121,9 @@ export function adjustCommentCount(postId: string, delta: number) {
 /** Follows or unfollows someone from a likes list. */
 export function toggleFollow(user: Pick<PostLikerResponse, 'id' | 'isFollowing'>) {
   const { id } = user;
-  getSync(`follow:${id}`, () =>
+  getSync(`follow:${id}`, (isActive) =>
     createToggleSync({
+      isActive,
       send: async (follow) => {
         await (follow ? followUser(id) : unfollowUser(id));
         return follow;
