@@ -12,7 +12,8 @@ import { SettingsRow, SettingsSection } from '@/components/ui/settings-row';
 import { Spacing } from '@/constants/theme';
 import { PrivacyUrl, TermsUrl, appVersionLabel, openInAppBrowser } from '@/lib/app-info';
 import { confirmAction } from '@/lib/confirm';
-import { useSignOut } from '@/lib/current-user';
+import { askAppleForDeletionCode } from '@/lib/apple-deletion';
+import { useSignOut, useSignedInWithApple } from '@/lib/current-user';
 import { showToast } from '@/lib/toast';
 
 // Shared so a Settings screen opened again mid-delete still sees it running
@@ -21,6 +22,7 @@ const DeleteAccountKey = ['me', 'delete'];
 /** Settings (PROF-09a): your account, About, Sign out and Delete account. */
 export function SettingsView() {
   const signOut = useSignOut();
+  const signedInWithApple = useSignedInWithApple();
 
   const signingOut = useMutation({
     // This screen shows its own toasts
@@ -34,7 +36,7 @@ export function SettingsView() {
     mutationKey: DeleteAccountKey,
     // This screen shows its own toasts
     meta: { toast: false },
-    mutationFn: deleteMe,
+    mutationFn: (appleAuthorizationCode?: string) => deleteMe(appleAuthorizationCode),
     onSuccess: async () => {
       showToast({ message: 'Account deleted', variant: 'success' });
       // Sign out ends the Clerk session and clears the query cache, so AuthGate
@@ -77,12 +79,23 @@ export function SettingsView() {
     confirmAction({
       title: 'Delete your account?',
       message:
-        "Your profile, posts, stories, likes, saves and comments are deleted for good. Trips you own are deleted for everyone on them, including collaborators. You can't undo this.",
+        "Your profile, posts, stories, likes, saves and comments are deleted for good. Trips you own are deleted for everyone on them, including collaborators. You can't undo this." +
+        (signedInWithApple ? ' Apple asks you to confirm next, so Yuji can be disconnected from your Apple Account too.' : ''),
       confirmLabel: 'Delete',
       destructive: true,
       // The alert closes on its own; the row shows the request running
-      onConfirm: () => deleteAccount.mutate(),
+      onConfirm: () => (signedInWithApple ? void deleteWithApple() : deleteAccount.mutate(undefined)),
     });
+  }
+
+  // #256 ACCT-6: a one-time code from Apple lets the API revoke Yuji's Apple sign-in
+  async function deleteWithApple() {
+    const apple = await askAppleForDeletionCode();
+    if (apple.cancelled) {
+      showToast({ message: "Your account wasn't deleted" });
+      return;
+    }
+    deleteAccount.mutate(apple.code);
   }
 
   return (

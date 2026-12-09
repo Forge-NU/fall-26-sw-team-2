@@ -155,6 +155,30 @@ Running tasks read secrets when they start, so after changing a value, force a n
 deployment (step 9's command). Don't put secret values in `infra/`, workflow files or
 PRs.
 
+### Sign in with Apple revocation (not set up yet)
+
+When someone who signed in with Apple deletes their account, the app asks Apple for a
+one-time code and the API uses it to revoke Yuji's Apple sign-in (#256 ACCT-6, Apple
+guideline 5.1.1(v)). That needs the team's Sign in with Apple key, which only exists
+once the Apple Developer account is active. Until the API has it, deleting still works
+and the log says `Sign in with Apple not revoked for <id>: not-configured`.
+
+To turn it on:
+1. In Apple Developer, **Certificates, Identifiers & Profiles → Keys → +**: tick
+   **Sign in with Apple**, configure it for the primary App ID `com.forgenu.yuji`, and
+   download the `.p8` (Apple only lets you download it once). Note the **Key ID** and the
+   **Team ID** (top right of the page).
+2. Add a `yuji/staging/apple` secret with `APPLE_TEAM_ID`, `APPLE_SIGN_IN_KEY_ID` and
+   `APPLE_SIGN_IN_PRIVATE_KEY` (the `.p8` file's whole text) to the data stack, the same
+   way as `yuji/staging/geoapify` (`GEOAPIFY_SECRET_KEYS` in `infra/lib/config.ts`, the
+   secret in `data-stack.ts`, the `ecs.Secret` mapping in `api-stack.ts`). Deploy
+   `YujiStagingData` by hand and fill the values in the console **before** merging the
+   API stack change, as in step 7.
+3. Optional: `APPLE_CLIENT_ID` if the bundle ID ever changes (default `com.forgenu.yuji`).
+4. Check it: sign up with Apple on a TestFlight build, delete the account, and the API
+   log should say `Revoked Sign in with Apple for <id>`. Yuji then disappears from the
+   phone's **Settings → your name → Sign in with Apple**.
+
 ### The CI access key
 
 The `yuji-github-deploy` key is long-lived, so rotate it every few months and whenever

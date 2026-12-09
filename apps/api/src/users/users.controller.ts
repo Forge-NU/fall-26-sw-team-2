@@ -16,6 +16,7 @@ import { ClerkAuthGuard } from '../auth/clerk-auth.guard';
 import { UserThrottlerGuard } from '../common/throttling/user-throttler.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { UpdateMeDto } from './dto/update-me.dto';
+import { DeleteMeDto } from './dto/delete-me.dto';
 import { CreateProfileDto } from './dto/create-profile.dto';
 import { FollowsService } from '../follows/follows.service';
 import type {
@@ -83,8 +84,14 @@ export class UsersController {
   @Delete('me')
   @HttpCode(204)
   @UseGuards(ClerkAuthGuard, UserThrottlerGuard)
-  async deleteMe(@CurrentUser() userId: string): Promise<void> {
-    await this.usersService.deleteAccount(userId);
+  async deleteMe(
+    @CurrentUser() userId: string,
+    // A DELETE usually has no body
+    @Body() dto: DeleteMeDto | undefined,
+  ): Promise<void> {
+    await this.usersService.deleteAccount(userId, {
+      appleAuthorizationCode: dto?.appleAuthorizationCode,
+    });
   }
 
   @Get('users/username-availability')

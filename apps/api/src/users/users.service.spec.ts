@@ -32,6 +32,21 @@ jest.mock('../auth/clerk.client', () => ({
   },
 }));
 
+const mockRevokeApple = jest.fn<Promise<string>, [unknown]>(() =>
+  Promise.resolve('revoked'),
+);
+
+jest.mock('./apple-revoke', () => ({
+  ...jest.requireActual<typeof import('./apple-revoke')>('./apple-revoke'),
+  appleRevokeConfig: () => ({
+    teamId: 'TEAM',
+    keyId: 'KEY',
+    privateKey: 'pem',
+    clientId: 'com.forgenu.yuji',
+  }),
+  revokeAppleSignIn: (args: unknown) => mockRevokeApple(args),
+}));
+
 describe('UsersService', () => {
   let service: UsersService;
 
@@ -449,6 +464,56 @@ describe('UsersService', () => {
       await expect(
         service.update('user_123', { username: 'newname' }),
       ).rejects.toThrow(error);
+    });
+  });
+
+  describe('deleteAccount with Sign in with Apple (#256 ACCT-6)', () => {
+    beforeEach(() => {
+      mockPrismaService.user.findUnique.mockResolvedValue(mockUser);
+      mockPrismaService.user.deleteMany.mockResolvedValue({ count: 1 });
+      mockRevokeApple.mockClear();
+      mockRevokeApple.mockResolvedValue('revoked');
+    });
+
+    it('revokes with the linked Apple account ids before deleting Clerk', async () => {
+      mockGetClerkUser.mockResolvedValue({
+        externalAccounts: [
+          { provider: 'oauth_apple', providerUserId: 'apple-sub' },
+          { provider: 'oauth_google', providerUserId: 'google-sub' },
+        ],
+      });
+
+      await service.deleteAccount('user_123', {
+        appleAuthorizationCode: 'code-1',
+      });
+
+      expect(mockRevokeApple).toHaveBeenCalledWith(
+        expect.objectContaining({
+          authorizationCode: 'code-1',
+          appleUserIds: ['apple-sub'],
+        }),
+      );
+      expect(mockRevokeApple.mock.invocationCallOrder[0]).toBeLessThan(
+        mockDeleteClerkUser.mock.invocationCallOrder.at(-1)!,
+      );
+      expect(mockDeleteClerkUser).toHaveBeenCalledWith('user_123');
+    });
+
+    it('still deletes the account when revoking fails', async () => {
+      mockGetClerkUser.mockRejectedValue(new Error('Clerk is down'));
+
+      await service.deleteAccount('user_123', {
+        appleAuthorizationCode: 'code-1',
+      });
+
+      expect(mockRevokeApple).not.toHaveBeenCalled();
+      expect(mockDeleteClerkUser).toHaveBeenCalledWith('user_123');
+    });
+
+    it('skips Apple entirely without a code', async () => {
+      await service.deleteAccount('user_123');
+
+      expect(mockRevokeApple).not.toHaveBeenCalled();
     });
   });
 

@@ -160,9 +160,21 @@ describe('UsersController', () => {
     it('deletes the current user account', async () => {
       mockUsersService.deleteAccount.mockResolvedValue(undefined);
 
-      await expect(controller.deleteMe(userId)).resolves.toBeUndefined();
+      await expect(controller.deleteMe(userId, {})).resolves.toBeUndefined();
 
-      expect(mockUsersService.deleteAccount).toHaveBeenCalledWith('user_123');
+      expect(mockUsersService.deleteAccount).toHaveBeenCalledWith('user_123', {
+        appleAuthorizationCode: undefined,
+      });
+    });
+
+    it('passes on a Sign in with Apple code (#256 ACCT-6)', async () => {
+      mockUsersService.deleteAccount.mockResolvedValue(undefined);
+
+      await controller.deleteMe(userId, { appleAuthorizationCode: 'code-1' });
+
+      expect(mockUsersService.deleteAccount).toHaveBeenCalledWith('user_123', {
+        appleAuthorizationCode: 'code-1',
+      });
     });
 
     it('propagates errors from account deletion', async () => {
@@ -170,7 +182,7 @@ describe('UsersController', () => {
         new NotFoundException('User not found'),
       );
 
-      await expect(controller.deleteMe(userId)).rejects.toBeInstanceOf(
+      await expect(controller.deleteMe(userId, {})).rejects.toBeInstanceOf(
         NotFoundException,
       );
     });
