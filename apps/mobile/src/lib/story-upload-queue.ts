@@ -12,6 +12,7 @@ import { queryClient } from '@/lib/query-client';
 import { onSessionUserChange } from '@/lib/session';
 import { isRetryableError, RETRY_DELAYS_MS, sleep } from '@/lib/retry';
 import { toCreateStoryRequest, type StoryDraft } from '@/lib/story-draft';
+import { success } from '@/lib/haptics';
 import { showToast } from '@/lib/toast';
 import { todayLocalIso } from '@/utils/local-date';
 
@@ -106,6 +107,7 @@ async function run(id: string) {
         await attemptOnce(job.draft, state, () => progress.get(id) === state);
         remove(id);
         refreshStories(job.draft);
+        success();
         showToast({ message: 'Story posted', variant: 'success' });
         return;
       } catch (error) {

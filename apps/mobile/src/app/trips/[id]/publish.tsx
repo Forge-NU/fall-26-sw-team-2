@@ -14,6 +14,7 @@ import { useToast } from '@/components/ui/toast-provider';
 import { Theme } from '@/constants/theme';
 import { TripPageTokens } from '@/constants/trip-page-tokens';
 import { usePublishTrip, useTrip, useTripPosts } from '@/hooks/use-trips';
+import { success } from '@/lib/haptics';
 import { countPlaces } from '@/lib/post-location';
 import { TRIP_ERROR_FALLBACKS } from '@/lib/trips';
 import { tripDayCount } from '@/utils/local-date';
@@ -105,6 +106,7 @@ export default function PublishTripScreen() {
             onPress={() =>
               publish.mutate(undefined, {
                 onSuccess: () => {
+                  success();
                   showToast({ message: 'Trip published', variant: 'success' });
                   router.back();
                 },

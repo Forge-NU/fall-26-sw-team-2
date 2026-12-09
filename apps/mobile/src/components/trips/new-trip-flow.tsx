@@ -15,6 +15,7 @@ import { useToast } from '@/components/ui/toast-provider';
 import { MaxContentWidth, Spacing, Theme } from '@/constants/theme';
 import { IconSizes } from '@/constants/icon-tokens';
 import { useCreateTrip } from '@/hooks/use-trips';
+import { success } from '@/lib/haptics';
 import {
   charCount,
   nextRange,
@@ -79,6 +80,7 @@ export function NewTripFlow({ onCreated, onClose }: NewTripFlowProps) {
       toCreateTripRequest({ title, destination, locationId: place.location.id, ...range }),
       {
         onSuccess: (trip) => {
+          success();
           showToast({ message: 'Trip created', variant: 'success' });
           onCreated(trip);
         },
