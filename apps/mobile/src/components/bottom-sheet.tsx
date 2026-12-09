@@ -1,14 +1,9 @@
-import { BottomSheet as NativeSheet, Group, Host, RNHostView } from '@expo/ui/swift-ui';
-import {
-  presentationBackground,
-  presentationCornerRadius,
-  presentationDragIndicator,
-} from '@expo/ui/swift-ui/modifiers';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { SlideInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { NativeSheet } from '@/components/native-sheet';
 import { AppText } from '@/components/ui/app-text';
 import { SheetTokens } from '@/constants/sheet-tokens';
 import { Radii, Spacing, Theme } from '@/constants/theme';
@@ -79,6 +74,14 @@ export function BottomSheet({
       sheetOpened();
     }
   }, [visible]);
+  // Modal's onDismiss only fires on iOS, so elsewhere the sheet counts as
+  // closed as soon as it's hidden
+  useEffect(() => {
+    if (Platform.OS !== 'ios' && !visible && counted.current) {
+      counted.current = false;
+      sheetDismissed();
+    }
+  }, [visible]);
   // A sheet unmounted while up still counts as closed
   useEffect(
     () => () => {
@@ -98,28 +101,9 @@ export function BottomSheet({
       </View>
     );
     return (
-      // The sheet has no anchor on screen, so its host takes up no space
-      <Host style={styles.host}>
-        <NativeSheet
-          isPresented={visible && hostReady}
-          onIsPresentedChange={(presented) => {
-            if (!presented) onClose();
-          }}
-          onDismiss={finished}
-          fitToContents>
-          <Group
-            modifiers={[
-              presentationDragIndicator('visible'),
-              presentationCornerRadius(SheetTokens.radius),
-              presentationBackground(grouped ? SheetTokens.grouped.background : SheetTokens.background),
-            ]}>
-            {/* Width from the sheet, height from the content */}
-            <RNHostView matchContents={{ vertical: true }}>
-              {toastHost ? <ToastProvider contained>{body}</ToastProvider> : body}
-            </RNHostView>
-          </Group>
-        </NativeSheet>
-      </Host>
+      <NativeSheet presented={visible && hostReady} grouped={grouped} onClose={onClose} onDismiss={finished}>
+        {toastHost ? <ToastProvider contained>{body}</ToastProvider> : body}
+      </NativeSheet>
     );
   }
 
@@ -174,7 +158,6 @@ function Heading({ title, subtitle, grouped, onClose }: { title: string; subtitl
 }
 
 const styles = StyleSheet.create({
-  host: { position: 'absolute', width: 0, height: 0 },
   // The system draws the grabber, corners and background; this is the padding inside.
   // The system grabber sits in the top 20 points, so the title starts below it
   // The system sheet keeps its content clear of the home indicator itself
