@@ -1,6 +1,7 @@
 // Picks one photo from the camera or library. Run it through preparePhoto
 // before uploading.
 import * as ImagePicker from 'expo-image-picker';
+import { showPermissionAlert } from '@/lib/permission-alert';
 
 export type PickedPhoto = {
   uri: string;
@@ -29,13 +30,13 @@ function pickerOptions({ square = false }: PickPhotoOptions): ImagePicker.ImageP
 
 export async function takePhoto(options: PickPhotoOptions = {}): Promise<PickPhotoResult> {
   const permission = await ImagePicker.requestCameraPermissionsAsync();
-  if (!permission.granted) return { status: 'denied' };
+  if (!permission.granted) { showPermissionAlert('camera'); return { status: 'denied' }; }
   return toResult(await ImagePicker.launchCameraAsync(pickerOptions(options)));
 }
 
 export async function choosePhoto(options: PickPhotoOptions = {}): Promise<PickPhotoResult> {
   const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!permission.granted) return { status: 'denied' };
+  if (!permission.granted) { showPermissionAlert('photos'); return { status: 'denied' }; }
   return toResult(await ImagePicker.launchImageLibraryAsync(pickerOptions(options)));
 }
 

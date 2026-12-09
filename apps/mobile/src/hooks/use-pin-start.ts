@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import * as Location from 'expo-location';
 import { useEffect, useState } from 'react';
 
+import { showPermissionAlert } from '@/lib/permission-alert';
 import { geocodePlace } from '@/api/locations';
 import { queryKeys } from '@/api/query-keys';
 import { fetchAllTripPosts } from '@/hooks/use-trips';
@@ -14,7 +15,7 @@ const LAST_KNOWN_MAX_AGE_MS = 5 * 60 * 1000;
 
 async function devicePosition(): Promise<LatLng | null> {
   const { status } = await Location.requestForegroundPermissionsAsync();
-  if (status !== Location.PermissionStatus.GRANTED) return null;
+  if (status !== Location.PermissionStatus.GRANTED) { showPermissionAlert('location'); return null; }
 
   const recent = await Location.getLastKnownPositionAsync({ maxAge: LAST_KNOWN_MAX_AGE_MS });
   if (recent) return recent.coords;

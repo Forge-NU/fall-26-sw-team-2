@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Animated, Keyboard, Linking, Platform, StyleSheet, TextInput, View } from 'react-native';
+import { Animated, Keyboard, Platform, StyleSheet, TextInput, View } from 'react-native';
 import MapView, { type Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type {
@@ -33,7 +33,7 @@ import { useMapPins, useTravelerPins } from '@/hooks/use-map-pins';
 import { usePlaceSearch } from '@/hooks/use-place-search';
 import { useOpenProfile } from '@/hooks/use-open-profile';
 import { useSearch } from '@/hooks/use-search';
-import { confirmAction } from '@/lib/confirm';
+import { showPermissionAlert } from '@/lib/permission-alert';
 import { encodeComposerPlace } from '@/lib/composer-place';
 import { useCurrentUser } from '@/lib/current-user';
 import {
@@ -246,7 +246,7 @@ export default function ExploreScreen({
       try {
         const { status } = await Location.requestForegroundPermissionsAsync();
         if (cancelled) return;
-        if (status !== 'granted') return;
+        if (status !== 'granted') { showPermissionAlert('location'); return; }
         setLocationOn(true);
         // The last known fix is instant; a fresh one can take a few seconds.
         const pos =
@@ -393,13 +393,7 @@ export default function ExploreScreen({
     openUserProfile(userId);
   };
 
-  const locationIsOff = () =>
-    confirmAction({
-      title: 'Location is off',
-      confirmLabel: 'Open Settings',
-      cancelLabel: 'Not now',
-      onConfirm: () => void Linking.openSettings(),
-    });
+  const locationIsOff = () => showPermissionAlert('location');
 
   // Near me
   const locate = async () => {
