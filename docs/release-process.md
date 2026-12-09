@@ -111,13 +111,16 @@ the demo account's inbox.
    password in the team's password manager, never in the repo or an issue.
 2. **Fill it in** so every screen the reviewer opens has something: a profile photo, a
    published trip with a few posts (with places), and a story.
-3. **Let it skip Device Trust.** Prefer exempting just this user: Clerk users have a
-   `bypass_client_trust` flag (Clerk's MCP `update_user` tool can set it, per Clerk's
-   2026-11-12 changelog; check the Backend API users reference for the field before
-   relying on it). If that isn't available on our plan, turn Device Trust off for the
-   instance: Clerk Dashboard → **Protect** → **Sign-in security** → **Device Trust** row →
-   settings → turn off **Enable** → **Save**. That drops the new-device email for every
-   user, so note the change in the PR or issue that ships the build.
+3. **Let it skip Device Trust.** Prefer exempting just this user, with Clerk's per-user
+   `bypass_client_trust` flag. With the development instance's secret key in
+   `apps/api/.env`:
+   `npm run device-trust:dev -w apps/api -- <demo email> on`
+   (`show` prints the setting, `off` undoes it). The script reads the user back after
+   setting it and fails if the flag didn't stick, since Clerk's API reference doesn't list
+   it yet. If it fails, turn Device Trust off for the whole instance instead: Clerk
+   Dashboard → **Protect** → **Sign-in security** → **Device Trust** row → settings → turn
+   off **Enable** → **Save**. That drops the new-device email for every user, so note the
+   change in the PR or issue that ships the build.
 4. **Check it like a reviewer:** erase a simulator (Device → Erase All Content and
    Settings), install the build, sign in with the demo account. It must go straight to
    the feed with no code screen.
