@@ -22,6 +22,7 @@ import { uniqueById } from '@/lib/follow-cache';
 import { BackHeader } from './back-header';
 import { ProfileHeader, ProfileHeaderSkeleton } from './profile-header';
 import { TripRow, TripRowSkeleton } from './trip-row';
+import { usePullRefresh } from '@/hooks/use-pull-refresh';
 
 type ProfileTab = 'trips' | 'posts';
 
@@ -138,12 +139,14 @@ export function ProfileView({ userId: routeUserId }: { userId?: string }) {
     </View>
   );
 
-  const refresh = () => {
-    void profileQuery.refetch();
-    if (!isOwn) void followStatus.refetch();
-    void (tab === 'posts' ? posts : trips).refetch();
-  };
-  const refreshing = profileQuery.isRefetching;
+  // The spinner follows the user's pull, not a background refresh (DATA-1)
+  const { refreshing, onRefresh: refresh } = usePullRefresh(() =>
+    Promise.all([
+      profileQuery.refetch(),
+      isOwn ? null : followStatus.refetch(),
+      (tab === 'posts' ? posts : trips).refetch(),
+    ]),
+  );
 
   return (
     <Screen

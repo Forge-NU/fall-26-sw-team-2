@@ -1,33 +1,32 @@
 // STAND-IN for APP-1 (#30): uses React Query directly until its data layer lands.
 import { useMutation, useQuery } from '@tanstack/react-query';
-import type { CreateTripRequest, PostResponse, TripResponse, UpdateTripRequest } from 'shared-types';
+import type { CreateTripRequest, TripResponse, UpdateTripRequest } from 'shared-types';
 
-import { getTripPosts } from '@/api/posts';
+import { fetchAllTripPosts } from '@/api/posts';
 import { listUserTrips } from '@/api/profiles';
 import { queryKeys } from '@/api/query-keys';
 import { createTrip, deleteTrip, getTrip, publishTrip, updateTrip } from '@/api/trips';
 import { useInfiniteList } from '@/hooks/use-infinite-list';
 import { useCurrentUser } from '@/lib/current-user';
-import { forgetDeletedTrip, storeTrip } from '@/lib/trip-cache';
+import { findCachedTrip, forgetDeletedTrip, storeTrip } from '@/lib/trip-cache';
 
 // `enabled: false` for a screen that only sometimes needs the trip, like the
-// post composer when the trip isn't in the loaded pages (#152)
-export function useTrip(id: string, { enabled = true }: { enabled?: boolean } = {}) {
-  return useQuery({ queryKey: queryKeys.trip(id), queryFn: () => getTrip(id), enabled });
+// post composer when the trip isn't in the loaded pages (#152). `fromCache`
+// shows a copy another screen already has while the trip loads (DATA-1): for
+// the trip page, not forms, which should start from the server's copy.
+export function useTrip(
+  id: string,
+  { enabled = true, fromCache = false }: { enabled?: boolean; fromCache?: boolean } = {},
+) {
+  return useQuery({
+    queryKey: queryKeys.trip(id),
+    queryFn: () => getTrip(id),
+    enabled,
+    placeholderData: fromCache ? () => findCachedTrip(id) : undefined,
+  });
 }
 
-// Every page of a trip's posts. Shared by useTripPosts and anything that reads
-// the same cache entry with queryClient.fetchQuery.
-export async function fetchAllTripPosts(tripId: string): Promise<PostResponse[]> {
-  const items: PostResponse[] = [];
-  let cursor: string | null = null;
-  do {
-    const page = await getTripPosts(tripId, cursor);
-    items.push(...page.items);
-    cursor = page.nextCursor;
-  } while (cursor);
-  return items;
-}
+export { fetchAllTripPosts } from '@/api/posts';
 
 // The trip page groups posts by day, so it loads every page up front
 export function useTripPosts(tripId: string) {

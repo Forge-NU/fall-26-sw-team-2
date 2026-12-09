@@ -20,6 +20,7 @@ import { AvatarTokens } from '@/constants/avatar-tokens';
 import { StoryTokens } from '@/constants/story-tokens';
 import { Colors, Spacing } from '@/constants/theme';
 import { Typography } from '@/constants/typography';
+import { imageSource } from '@/lib/image-source';
 
 const { bubble } = StoryTokens;
 const colors = Colors.light;
@@ -68,7 +69,7 @@ export function StoryBubble({
         {state === 'posting' ? <SpinningArc /> : null}
         <View style={styles.avatar}>
           {photoUri ? (
-            <Image source={{ uri: photoUri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+            <Image source={imageSource(photoUri)} style={StyleSheet.absoluteFill} contentFit="cover" />
           ) : initialsOf(name) ? (
             <Text accessible={false} numberOfLines={1} style={styles.initials}>
               {initialsOf(name)}

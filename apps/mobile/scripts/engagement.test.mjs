@@ -182,3 +182,13 @@ test('postStats shows likes, comments and saves only when the viewer can use the
   // A collaborator on a trip that isn't published yet: the API turns them all down
   assert.deepEqual(postStats({ ...post, canInteract: false }, { onCommentsPress: open }), []);
 });
+
+test('findEverywhere finds a trip inside a feed card, however deep, and nothing else', async () => {
+  const { findEverywhere } = await import('../src/lib/engagement-cache.ts');
+  const trip = { id: 't1', postCount: 2, myRole: null, title: 'Porto' };
+  const feed = { pages: [{ items: [{ trip, likeCount: 3, wheelPosts: [] }] }], pageParams: [null] };
+  assert.equal(findEverywhere(feed, 'trip', 't1'), trip);
+  assert.equal(findEverywhere(feed, 'trip', 'missing'), undefined);
+  // A post with the same id isn't a trip
+  assert.equal(findEverywhere([{ id: 't1', likeCount: 1 }], 'trip', 't1'), undefined);
+});
