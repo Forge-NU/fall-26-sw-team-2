@@ -622,6 +622,33 @@ describeDatabase('Advanced search HTTP + PostgreSQL', () => {
       expect(body).toMatchObject({ textQuery: 'Tatte' });
     });
 
+    // A Google score must fit the cursor's 6 decimals, or page 2 is a 400
+    it('pages past Google places one at a time', async () => {
+      textSearch('ChIJ_tatte_back_bay', 'ChIJ_tatte_harvard_square');
+      for (const type of ['places', 'posts'] as const) {
+        const full = await get({ q: 'Tatte', type, limit: 50 }).expect(200);
+        const seen: string[] = [];
+        let cursor: string | undefined;
+        do {
+          const page = await get({
+            q: 'Tatte',
+            type,
+            limit: 1,
+            ...(cursor && { cursor }),
+          }).expect(200);
+          seen.push(...ids(page.body));
+          cursor =
+            (page.body as SearchPage<typeof type>).nextCursor ?? undefined;
+        } while (cursor && seen.length < 20);
+        expect(seen).toEqual(ids(full.body));
+        expect(seen).toEqual(
+          expect.arrayContaining(
+            type === 'places' ? [tatteBackBay, tatte] : tattePosts,
+          ),
+        );
+      }
+    });
+
     it('keeps the distance, rating and category filters on Google places', async () => {
       textSearch('ChIJ_tatte_harvard_square', 'ChIJ_tatte_back_bay');
       // Harvard Square, 1 km: Back Bay (4 km away) and Fenway drop out

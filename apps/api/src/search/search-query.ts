@@ -52,7 +52,8 @@ function googleHit(googleIds: readonly string[], alias = 'l'): Prisma.Sql {
 }
 // Google's order as a score: 1st is 0.99, 20th 0.80. Places add 1 so they
 // rank above every text match (similarity is at most 1); posts don't, so a
-// caption that matches exactly still comes first.
+// caption that matches exactly still comes first. Rounded to 6 places like
+// matching()'s score: the cursor only takes 6 decimals.
 function googleScore(
   googleIds: readonly string[],
   base: number,
@@ -60,7 +61,7 @@ function googleScore(
 ): Prisma.Sql {
   if (googleIds.length === 0) return Prisma.sql`0`;
   const l = Prisma.raw(alias);
-  return Prisma.sql`COALESCE(CASE WHEN ${l}.provider = 'google' THEN ${base + 1}::numeric - array_position(${[...googleIds]}::text[], ${l}.provider_place_id::text)::numeric / 100 END, 0)`;
+  return Prisma.sql`COALESCE(CASE WHEN ${l}.provider = 'google' THEN round(${base + 1}::numeric - array_position(${[...googleIds]}::text[], ${l}.provider_place_id::text)::numeric / 100, 6) END, 0)`;
 }
 
 export function buildSearchSql(
