@@ -10,10 +10,12 @@ import {
   type ReactNode,
 } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BottomTabInset } from '@/constants/theme';
 import { ToastTokens } from '@/constants/toast-tokens';
+import { useMotion } from '@/hooks/use-motion';
 import { subscribeToToasts, type ToastOptions } from '@/lib/toast';
 
 export type { ToastOptions } from '@/lib/toast';
@@ -27,7 +29,9 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
+  const motion = useMotion();
   const [toast, setToast] = useState<ToastOptions | null>(null);
+  const [toastKey, setToastKey] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearTimer = useCallback(() => {
@@ -49,6 +53,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       }
 
       clearTimer();
+      setToastKey((key) => key + 1);
       setToast(options);
 
       const duration =
@@ -76,7 +81,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {children}
 
         {toast && (
-          <View
+          // The fade out sits here: this is the view that unmounts when the toast goes
+          <Animated.View
+            exiting={motion.fadeOut()}
             pointerEvents="box-none"
             style={[
               styles.overlay,
@@ -84,7 +91,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 ? { bottom: insets.bottom + BottomTabInset + ToastTokens.screenMargin }
                 : { top: insets.top + ToastTokens.screenMargin },
             ]}>
-            <View
+            {/* Slides in from its edge on a soft spring and fades out. Keyed on the
+                toast, so a new one replacing it comes in fresh */}
+            <Animated.View
+              key={toastKey}
+              entering={motion.enterUp(0, bottom ? ToastTokens.enterDistance : -ToastTokens.enterDistance)}
               accessibilityLiveRegion="polite"
               style={[styles.toast, { backgroundColor: variant.background }]}>
               <Pressable
@@ -111,8 +122,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   <Text style={styles.action}>{toast.action.label}</Text>
                 </Pressable>
               )}
-            </View>
-          </View>
+            </Animated.View>
+          </Animated.View>
         )}
       </View>
     </ToastContext.Provider>

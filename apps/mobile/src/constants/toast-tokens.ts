@@ -23,6 +23,8 @@ export const ToastTokens = {
     info: { background: Palette.neutral100, icon: Palette.neutral500, text: Palette.black, glyph: 'information-circle' },
   },
   actionText: Palette.coral600,
+  // How far a toast slides in from its edge
+  enterDistance: 16,
 } as const;
 
 export type ToastVariant = keyof typeof ToastTokens.variants;

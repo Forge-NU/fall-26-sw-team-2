@@ -2,6 +2,8 @@ import { StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { PlaceSaveTokens as T } from '@/constants/place-save-tokens';
+import { tap } from '@/lib/haptics';
+import { Pop } from './pop';
 import { AnimatedPressable, usePressScale } from './press-scale';
 
 export type PlaceSaveProps = {
@@ -23,13 +25,16 @@ export function PlaceSave({ saved, onPress, placeName, disabled = false }: Place
       accessibilityRole="button"
       accessibilityLabel={`${saved ? 'Saved' : 'Save'}${placeName ? ` ${placeName}` : ''}`}
       accessibilityHint="Choose where to save this place"
-      onPress={event => { event.stopPropagation(); onPress(); }}
+      onPress={event => { event.stopPropagation(); tap(); onPress(); }}
       onPressIn={squish.pressIn}
       onPressOut={squish.pressOut}
       style={[styles.hit, squish.animatedStyle]}>
-      <View style={[styles.ring, saved && styles.saved]}>
-        <Icon name={saved ? 'check' : 'plus'} size={T.iconSize} color={saved ? 'white' : 'neutral700'} />
-      </View>
+      {/* Pops once, with a light haptic, when the place gets saved */}
+      <Pop on={saved}>
+        <View style={[styles.ring, saved && styles.saved]}>
+          <Icon name={saved ? 'check' : 'plus'} size={T.iconSize} color={saved ? 'white' : 'neutral700'} />
+        </View>
+      </Pop>
     </AnimatedPressable>
   );
 }

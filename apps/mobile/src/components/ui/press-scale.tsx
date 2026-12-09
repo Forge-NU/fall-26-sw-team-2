@@ -7,12 +7,11 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-// The press squish: buttons and cards shrink a little the instant a finger
-// lands and spring back on release, with no bounce. With Reduce Motion on,
-// they dim instead of moving.
-const PRESSED_SCALE = 0.97;
-const PRESSED_OPACITY = 0.7;
-const SPRING = { damping: 30, stiffness: 400, mass: 1 } as const;
+import { MotionTokens as M } from '@/constants/motion-tokens';
+
+// The press squish: buttons and cards shrink to 96% the instant a finger
+// lands and spring back on release with a small overshoot. With Reduce
+// Motion on, they dim instead of moving.
 
 export const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -22,18 +21,22 @@ export function usePressScale(enabled = true) {
 
   const animatedStyle = useAnimatedStyle(() =>
     reduceMotion
-      ? { opacity: 1 - pressed.value * (1 - PRESSED_OPACITY) }
-      : { transform: [{ scale: 1 - pressed.value * (1 - PRESSED_SCALE) }] },
+      ? { opacity: 1 - pressed.value * (1 - M.pressedOpacity) }
+      : { transform: [{ scale: 1 - pressed.value * (1 - M.pressScale) }] },
   );
 
   return {
     animatedStyle,
     pressIn: () => {
       if (!enabled) return;
-      pressed.value = reduceMotion ? withTiming(1, { duration: 80 }) : withSpring(1, SPRING);
+      pressed.value = reduceMotion
+        ? withTiming(1, { duration: M.duration.pressIn })
+        : withSpring(1, M.spring.snappy);
     },
     pressOut: () => {
-      pressed.value = reduceMotion ? withTiming(0, { duration: 120 }) : withSpring(0, SPRING);
+      pressed.value = reduceMotion
+        ? withTiming(0, { duration: M.duration.pressOut })
+        : withSpring(0, M.spring.snappy);
     },
   };
 }
