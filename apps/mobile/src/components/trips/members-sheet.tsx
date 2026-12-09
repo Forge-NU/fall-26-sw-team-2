@@ -7,6 +7,7 @@ import type { TripMemberResponse, TripResponse } from 'shared-types';
 import { MAX_TRIP_PEOPLE } from '@/api/collaboration';
 import { queryKeys } from '@/api/query-keys';
 import { BottomSheet } from '@/components/bottom-sheet';
+import { afterSheetsClose } from '@/lib/sheet-queue';
 import { UserRow } from '@/components/content/user-row';
 import { leaveTrip } from '@/components/trips/trip-error-state';
 import { AppText } from '@/components/ui/app-text';
@@ -46,7 +47,7 @@ export function MembersSheet({ visible, onClose, trip, isOwner }: MembersSheetPr
   // The sheet closes first, so the profile isn't opened under it
   const openPerson = (userId: string) => {
     onClose();
-    openProfile(userId);
+    afterSheetsClose(() => openProfile(userId));
   };
 
   // The sheet stays mounted with the trip page, so its lists would otherwise
@@ -90,7 +91,7 @@ export function MembersSheet({ visible, onClose, trip, isOwner }: MembersSheetPr
 
   const invite = () => {
     onClose();
-    router.push({ pathname: '/trips/[id]/invite', params: { id: trip.id } });
+    afterSheetsClose(() => router.push({ pathname: '/trips/[id]/invite', params: { id: trip.id } }));
   };
 
   let body;
