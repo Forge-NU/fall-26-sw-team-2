@@ -2,9 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import * as Location from 'expo-location';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Animated, Keyboard, Platform, StyleSheet, TextInput, View } from 'react-native';
+import { Keyboard, Platform, StyleSheet, TextInput, View } from 'react-native';
 import MapView, { type Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSharedValue } from 'react-native-reanimated';
 import type {
   LocationCategory,
   MapAudience,
@@ -86,7 +87,7 @@ export default function ExploreScreen({
   const { showToast } = useToast();
   const currentUser = useCurrentUser();
   const mapRef = useRef<MapView>(null);
-  const [sheetHeight] = useState(() => new Animated.Value(0));
+  const sheetHeight = useSharedValue(0);
   const [screenH, setScreenH] = useState(700);
   const [screenW, setScreenW] = useState(390);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
@@ -211,7 +212,7 @@ export default function ExploreScreen({
   );
 
   useEffect(() => {
-    if (mode === 'idle') sheetHeight.setValue(0);
+    if (mode === 'idle') sheetHeight.set(0);
   }, [mode, sheetHeight]);
 
   useEffect(() => {
