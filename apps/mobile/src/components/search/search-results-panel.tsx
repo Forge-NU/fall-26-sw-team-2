@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { PlaceSuggestion, SearchItems, SearchPerson, SearchPlace, SearchType } from 'shared-types';
 
-import { PlaceAttribution } from '@/components/location/place-attribution';
+import { PlaceAttribution, placeSources, type PlaceSource } from '@/components/location/place-attribution';
 import { worldPlacesNotOnYuji } from '@/lib/search/world-places';
 import { PostCard } from '@/components/content/post-card';
 import { TripCard } from '@/components/content/trip-card';
@@ -87,7 +87,16 @@ export function SearchResultsPanel({ search, onFilters, filtersOpen = false, onP
         ? ((search.page?.items as SearchPlace[] | undefined) ?? [])
         : [];
   const worldPlaces = showWorld ? worldPlacesNotOnYuji(world.places, appPlaces) : [];
-  const worldSection = showWorld ? <WorldPlaces {...world} places={worldPlaces} /> : null;
+  // Google's credit for Yuji places whose names come from Google (LOC-8),
+  // when the world list doesn't already show it
+  const appGoogle = placeSources(appPlaces).includes('google') && !worldPlaces.some((p) => p.latitude === null);
+  const worldSection =
+    showWorld || appGoogle ? (
+      <>
+        {showWorld ? <WorldPlaces {...world} places={worldPlaces} /> : null}
+        {appGoogle ? <PlaceAttribution sources={['google']} /> : null}
+      </>
+    ) : null;
 
   // What's loaded, for the count and the empty state
   const preview = search.preview;
@@ -410,9 +419,18 @@ function WorldPlaces({ places, searching, openingId, onPress }: NonNullable<Prop
           trailing={openingId === place.placeId ? <ActivityIndicator color={Theme.colors.iconActive} /> : null}
         />
       ))}
-      <PlaceAttribution />
+      <PlaceAttribution sources={suggestionSources(places)} />
     </View>
   );
+}
+
+// Google points of interest come without coordinates (LOC-6); cities and
+// countries from Geoapify have them
+function suggestionSources(places: PlaceSuggestion[]): PlaceSource[] {
+  const sources: PlaceSource[] = [];
+  if (places.some((p) => p.latitude === null)) sources.push('google');
+  if (places.some((p) => p.latitude !== null)) sources.push('geoapify');
+  return sources;
 }
 
 /** 05g: two rows, a card, then two lines */

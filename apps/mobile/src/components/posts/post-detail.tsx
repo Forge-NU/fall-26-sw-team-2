@@ -17,6 +17,7 @@ import { Spacing, Theme } from '@/constants/theme';
 import { useOpenProfile } from '@/hooks/use-open-profile';
 import { useSafetyMenu } from '@/hooks/use-safety-menu';
 import { useCurrentUser } from '@/lib/current-user';
+import { GoogleMapsCredit } from '@/components/location/place-attribution';
 import { useTrip } from '@/hooks/use-trips';
 import { sharePost } from '@/lib/share-post';
 import { formatDate } from '@/utils/local-date';
@@ -118,6 +119,8 @@ export function PostDetail({ post, onCommentPress, fromTrip = false }: PostDetai
           ) : null}
         </View>
       ) : null}
+      {/* Google's credit for its place name, under the place line (LOC-8) */}
+      {post.location?.provider === 'google' ? <GoogleMapsCredit style={styles.placeCredit} /> : null}
 
       {post.caption ? <AppText>{post.caption}</AppText> : null}
 
@@ -150,6 +153,7 @@ const styles = StyleSheet.create({
   endIcon: { marginRight: -ICON_INSET },
   place: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.one },
   placeName: { flexShrink: 1 },
+  placeCredit: { marginTop: -Spacing.one },
   rating: { marginLeft: Spacing.one },
   footer: {
     borderTopWidth: StyleSheet.hairlineWidth,

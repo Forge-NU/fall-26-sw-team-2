@@ -294,6 +294,25 @@ describe('PlacesService', () => {
     });
   });
 
+  describe('googleNames (LOC-8)', () => {
+    it('asks for the name and address only, never the location', async () => {
+      googleGet.mockResolvedValue(googlePlace({ location: undefined }));
+      await expect(
+        service.googleNames('ChIJ_tatte_harvard_sq'),
+      ).resolves.toEqual({
+        name: 'Tatte Bakery & Cafe',
+        address: '1288 Massachusetts Ave, Cambridge, MA 02138, USA',
+        city: 'Cambridge',
+        region: null,
+        countryCode: 'US',
+        area: null,
+      });
+      expect(googleGet.mock.calls[0][1]).toBe(
+        'id,displayName,formattedAddress,addressComponents',
+      );
+    });
+  });
+
   describe('category', () => {
     const box = { west: -9.2, south: 38.69, east: -9.12, north: 38.73 };
 

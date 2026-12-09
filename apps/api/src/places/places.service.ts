@@ -16,6 +16,7 @@ import {
 import {
   AUTOCOMPLETE_FIELDS,
   DETAILS_FIELDS,
+  NAMES_FIELDS,
   POINT_FIELDS,
   categoryFromGoogle,
   GOOGLE_CATEGORY_TYPES,
@@ -43,6 +44,16 @@ export type GooglePoint = {
   latitude: number;
   longitude: number;
   category: LocationCategory | null;
+};
+
+/** What LOC-8 fills into a Google place's LocationResponse, live */
+export type GoogleNames = {
+  name: string;
+  address: string | null;
+  city: string | null;
+  region: string | null;
+  countryCode: string | null;
+  area: string | null;
 };
 
 const SUGGESTION_LIMIT = 8;
@@ -169,6 +180,26 @@ export class PlacesService {
       longitude: data.location.longitude,
       category: categoryFromGoogle(data.types),
     };
+  }
+
+  /**
+   * A Google place's name and address, to show and never store (LOC-8
+   * #263). displayName makes this a Pro call.
+   */
+  async googleNames(placeId: string): Promise<GoogleNames> {
+    const data = await this.google.get<GooglePlace>(
+      `/places/${encodeURIComponent(placeId)}`,
+      NAMES_FIELDS,
+      { languageCode: 'en' },
+    );
+    const place = toProviderPlaceFromGoogle({
+      ...data,
+      // Not asked for; the mapping only needs a point to accept the place
+      location: { latitude: 0, longitude: 0 },
+    });
+    if (!place) throw new GooglePlaceNotFoundError();
+    const { name, address, city, region, countryCode, area } = place;
+    return { name, address, city, region, countryCode, area };
   }
 
   private async googleDetails(

@@ -1,7 +1,7 @@
 # Locations: Place Search and the Resolve Endpoint
 
 Status: Built
-Issues: #37 (LOC-1), #94 (LOC-2, dropped pins), #46 (MAP-2, categories), #217 (LOC-4, Geoapify on the server), #261 (LOC-6, Google Places for points of interest), #262 (LOC-7, what's stored for Google places)
+Issues: #37 (LOC-1), #94 (LOC-2, dropped pins), #46 (MAP-2, categories), #217 (LOC-4, Geoapify on the server), #261 (LOC-6, Google Places for points of interest), #262 (LOC-7, what's stored for Google places), #263 (LOC-8, live names and attribution)
 
 ## Overview
 
@@ -57,6 +57,52 @@ Check constraints (migration `20261210130000_google_storage`) enforce it: Google
 4. Then any Google coordinates 30+ days old are cleared (`NULL`). The place drops off the map and out of distance search; resolving it again fetches new ones.
 
 Cost: one Essentials call per stored Google place a month (Place Details Essentials, 10,000 free a month, then $5 per 1,000).
+
+## Google places: live names
+
+#263 (LOC-8). Every response that includes a Google place gets its `name`, `address`, `city`, `region`, `countryCode` and `area` filled in from Google as it's sent: feed, trip and post pages, profiles, Saved, buckets, search, map pins and place sheets, and resolve.
+
+- **One step for every endpoint.** `GooglePlaceNamesInterceptor` (`apps/api/src/locations/google-names.ts`, a global interceptor registered by `LocationsModule`) walks each response for `LocationResponse`-shaped objects with `provider = 'google'`, collects their distinct place IDs, and calls Place Details for each (`id,displayName,formattedAddress,addressComponents`, Pro), 10 at a time. Place Details has no batch endpoint.
+- **No server cache.** Google's terms don't allow caching names or addresses (see [Cache](#place-search-apiplaces)), so each response asks again.
+- **At most 50 places named per response** (`MAX_LIVE_NAMES`), in the order the response lists them; the rest show "Place". Feed, trip and saved pages are well under it. It's there for a zoomed-out map, which can return up to 300 pins.
+- **Failures don't break screens.** If Google fails or the daily cap is hit, the place keeps "Place" and the response still goes out; the API logs how many fell back. A post with a Google place can't also have a custom name (a check on `posts`), so there's no other name to fall back to.
+- **Removed places.** A place with `unavailable_at` (LOC-7) shows "Place no longer available", with no Google call.
+
+**In the app.** TanStack Query keeps names in memory for the session, so going back and forth doesn't refetch. The saved cache on the phone (DATA-1 #254) never keeps Google content: `withoutGoogleContent` (`lib/query-persist-rules.ts`) replaces a Google place's name with "Place" and clears its address fields before saving, so after a cold start a Google place shows "Place" until the first refetch. `CACHE_SCHEMA` went to 2 so older saved caches are dropped.
+
+**Calls per screen.** One Pro Place Details call per distinct Google place in the response:
+
+| Screen | Calls |
+|---|---|
+| Feed page | Distinct Google places on the page's posts |
+| Trip page, post page | Distinct Google places on the trip's posts, or 1 |
+| Saved > Places, bucket | Distinct Google places on the page |
+| Place sheet | 1 |
+| Map | Distinct Google places among the pins in view, at most 50 |
+| Place search (submit) | Autocomplete requests; the pick adds 1 Essentials call (resolve) or 1 Pro call (details) |
+
+These are counts from the code. Measure them against Google Cloud's usage report on staging once beta traffic is real, and compare with the estimate (about 165 Pro calls per active user a month, $50-170 a month at 50-90 users).
+
+## Attribution
+
+Google requires attribution next to its Places content wherever it's shown off a Google map. `components/location/place-attribution.tsx`:
+
+- `PlaceAttribution sources={[...]}` shows the credit for each source: **Google Maps** for Google places, **Powered by Geoapify · © OpenStreetMap contributors** for Geoapify places.
+- `GoogleMapsCredit` is Google's text attribution: "Google Maps", system sans-serif (Roboto on Android), regular weight, 12 sp, `#5E5E5E` on light and white on dark, one line, not translated. Google's policy allows the text form where space is limited, and prefers its logo where there's room. Swapping in the official logo needs the asset from Google's attribution kit.
+
+Where it shows:
+
+| Screen | Credit |
+|---|---|
+| Location picker results | Google, under the list |
+| Map search "More places" | Google and/or Geoapify, by which results are listed; Google also for Yuji places from Google in the results |
+| New trip destination search | Geoapify |
+| New place's sheet, map category chips | Google |
+| A Yuji place's sheet | By the place's provider, at the bottom of the sheet |
+| Saved > Places, bucket | By the places listed, at the bottom of the list (Google's guide: near the top or bottom of the content, in the same container) |
+| Post page | Google, under the place line |
+
+Post tiles in grids show only photos (the place name is only in their accessibility label), so they don't carry the credit.
 
 ## Dropped pins
 
@@ -116,7 +162,7 @@ Google's pricing page says a session that ends in a Place Details call with Pro 
 
 **Limits and errors.** Each client counts its requests per UTC day in memory and stops at a cap: `GOOGLE_PLACES_DAILY_LIMIT` (default 1,500) and `GEOAPIFY_DAILY_LIMIT` (default 2,500, under the 3,000 free credits). Google Cloud also has a daily quota on Places API (New) and a budget alert, set by whoever owns the Google Cloud project. No key, the daily cap reached, or the provider answering `401`, `403` or `429` (Geoapify also `402`): `503` "Place search is unavailable". A timeout (8 s) or other failure: `502`. Keys are never logged or returned; Google's goes in a header, and its logs leave out place IDs and session tokens.
 
-**Attribution.** Google's attribution for Places content is LOC-8 (#263). Until then `components/location/place-attribution.tsx` shows "Powered by Geoapify · © OpenStreetMap contributors", linked, under place search results (location picker, New trip, map search) and a new place's sheet, and on the map while it shows places from search.
+**Attribution.** See [Attribution](#attribution). For Geoapify places `components/location/place-attribution.tsx` shows "Powered by Geoapify · © OpenStreetMap contributors", linked, under place search results (location picker, New trip, map search) and a new place's sheet, and on the map while it shows places from search.
 
 ## `POST /api/locations/resolve`
 

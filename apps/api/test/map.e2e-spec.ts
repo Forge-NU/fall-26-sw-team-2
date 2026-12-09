@@ -634,8 +634,11 @@ describe('Map (e2e)', () => {
         .query({ placeId: google.providerPlaceId })
         .set(as(me))
         .expect(200);
+      // LOC-8: the stored row has no name; the response's comes from Google
       expect(found.body as LocationDetailResponse).toMatchObject({
         id: google.id,
+        name: `Place ${google.providerPlaceId}`,
+        area: 'Harvard Square',
       });
     });
 

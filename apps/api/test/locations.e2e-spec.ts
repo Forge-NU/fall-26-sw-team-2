@@ -127,11 +127,33 @@ describe('Locations (e2e)', () => {
     expect(stored.coordinatesFetchedAt).not.toBeNull();
     expect(googleMock.get.mock.calls[0][1]).toBe('id,location,types');
 
-    // Already on Yuji: the same row, without asking Google again
+    // LOC-8: the name in the response is Google's, fetched live
+    expect(res.body).toMatchObject({
+      location: {
+        name: `Place ${googleId}`,
+        address: '1288 Massachusetts Ave, Cambridge, MA 02138, USA',
+        area: 'Harvard Square',
+      },
+    });
+
+    // Already on Yuji: the same row, without looking the place up again
+    // (only the live name is fetched)
     googleMock.get.mockClear();
     const again = await resolve(place(googleId)).expect(200);
     expect(idOf(again)).toBe(idOf(res));
-    expect(googleMock.get).not.toHaveBeenCalled();
+    expect(googleMock.get.mock.calls.map(([, fields]) => fields)).toEqual([
+      'id,displayName,formattedAddress,addressComponents',
+    ]);
+  });
+
+  it('still answers with "Place" when Google can\'t name it (LOC-8)', async () => {
+    const googleId = `ChIJ_${osmId}_noname`;
+    await resolve(place(googleId)).expect(200);
+    googleMock.get.mockRejectedValue(
+      new ServiceUnavailableException('Place search is unavailable'),
+    );
+    const res = await resolve(place(googleId)).expect(200);
+    expect(res.body).toMatchObject({ location: { name: 'Place' } });
   });
 
   it('is a 404 for a Google place ID Google does not know', async () => {

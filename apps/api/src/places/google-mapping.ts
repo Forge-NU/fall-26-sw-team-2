@@ -51,6 +51,8 @@ export const DETAILS_FIELDS =
 // What a stored Google row needs (LOC-7 #262): coordinates and types for the
 // category. Essentials only, the cheapest tier with a location.
 export const POINT_FIELDS = 'id,location,types';
+// What a response shows for a stored Google place (LOC-8 #263), fetched live
+export const NAMES_FIELDS = 'id,displayName,formattedAddress,addressComponents';
 export const NEARBY_FIELDS = DETAILS_FIELDS.split(',')
   .map((f) => `places.${f}`)
   .join(',');
