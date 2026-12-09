@@ -52,9 +52,11 @@ export const updateMe = withMock<[body: UpdateMeRequest], UserResponse>({
  * Deletes the signed-in user's account and everything they own, including their
  * media and Clerk user (ACCT-1, #29). Sign out afterwards: the session is gone.
  */
-export const deleteMe = withMock<[], void>({
+export const deleteMe = withMock<[appleAuthorizationCode?: string], void>({
   live: true,
-  real: () => apiRequest('DELETE', '/api/me'),
+  // #256 ACCT-6: with a Sign in with Apple code, the API also revokes Yuji's Apple sign-in
+  real: (appleAuthorizationCode) =>
+    apiRequest('DELETE', '/api/me', appleAuthorizationCode ? { appleAuthorizationCode } : undefined),
   mock: async () => {
     await mockDelay();
   },

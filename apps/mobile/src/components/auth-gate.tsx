@@ -1,4 +1,4 @@
-import { useAuth, useClerk } from '@clerk/expo';
+import { useAuth, useClerk, useUser } from '@clerk/expo';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import type { UserResponse } from 'shared-types';
@@ -62,6 +62,7 @@ function MockAuthGate({ children }: { children: ReactNode }) {
           setUser(null);
         },
         setUser: (updated) => setUser({ ...updated, username: updated.username ?? user.username }),
+        signedInWithApple: false,
       }}>
       {children}
     </CurrentUserContext.Provider>
@@ -71,6 +72,8 @@ function MockAuthGate({ children }: { children: ReactNode }) {
 function ClerkAuthGate({ children }: { children: ReactNode }) {
   const { isLoaded, isSignedIn, getToken, userId } = useAuth();
   const { signOut } = useClerk();
+  const { user: clerkUser } = useUser();
+  const signedInWithApple = clerkUser?.externalAccounts.some((account) => account.provider === 'apple') ?? false;
   const [profileState, setProfileState] = useState<{
     userId: string;
     profile: UserResponse | null;
@@ -178,6 +181,7 @@ function ClerkAuthGate({ children }: { children: ReactNode }) {
         user,
         signOut: handleSignOut,
         setUser: (updated) => setProfileState({ userId, profile: updated, error: null }),
+        signedInWithApple,
       }}>
       {children}
     </CurrentUserContext.Provider>

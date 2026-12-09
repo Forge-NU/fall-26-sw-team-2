@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
@@ -19,6 +20,11 @@ import { Prisma, User } from '../generated/prisma/client';
 import { deleteUserRows, DELETE_USER_TX_OPTIONS } from './delete-user-rows';
 import { StorageService } from '../storage/storage.service';
 import { isOwnAvatarKey } from '../common/avatar';
+import {
+  appleRevokeConfig,
+  isAppleProvider,
+  revokeAppleSignIn,
+} from './apple-revoke';
 
 // Clerk API errors carry a list of { code, longMessage }. Translates the ones a
 // username update can produce into HTTP errors; rethrows anything else.
@@ -44,6 +50,8 @@ const USERS = keyset<
 import { isBlockedEitherWay, notBlockedWith } from '../common/blocks';
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
@@ -190,11 +198,19 @@ export class UsersService {
     }
   }
 
-  async deleteAccount(id: string) {
+  async deleteAccount(
+    id: string,
+    { appleAuthorizationCode }: { appleAuthorizationCode?: string } = {},
+  ) {
     const user = await this.findById(id);
 
     if (!user) {
       throw new NotFoundException('User not found');
+    }
+
+    // Before Clerk forgets which Apple account was linked (#256 ACCT-6)
+    if (appleAuthorizationCode) {
+      await this.revokeApple(id, appleAuthorizationCode);
     }
 
     // Rows and Clerk first, in one transaction. Clerk is deleted last, inside
@@ -209,6 +225,34 @@ export class UsersService {
 
     // Then S3. Never throws: if it keeps failing, the cleanup job finishes it.
     await purgeUserMedia(this.prisma, this.storage, id);
+  }
+
+  /**
+   * Revokes Yuji's Sign in with Apple for this user (#256 ACCT-6). Never
+   * throws: the account is deleted either way, and the privacy policy says how
+   * to remove Yuji from the Apple Account by hand.
+   */
+  private async revokeApple(id: string, authorizationCode: string) {
+    try {
+      const clerkUser = await clerkClient.users.getUser(id);
+      const appleUserIds = clerkUser.externalAccounts
+        .filter((account) => isAppleProvider(account.provider))
+        .map((account) => account.providerUserId);
+      const result = await revokeAppleSignIn({
+        authorizationCode,
+        appleUserIds,
+        config: appleRevokeConfig(),
+      });
+      if (result === 'revoked') {
+        this.logger.log(`Revoked Sign in with Apple for ${id}`);
+      } else {
+        this.logger.warn(`Sign in with Apple not revoked for ${id}: ${result}`);
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Sign in with Apple not revoked for ${id}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   /** Whether either user has blocked the other (#176 SAFE-1) */

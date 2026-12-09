@@ -10,6 +10,8 @@ export type CurrentUserState = {
   signOut: () => Promise<void>;
   /** Replaces the user after they edit their profile, so every screen shows the change. */
   setUser: (user: UserResponse) => void;
+  /** Has a Sign in with Apple account linked (#256 ACCT-6). Always false in mock mode. */
+  signedInWithApple: boolean;
 };
 
 /** Provided by AuthGate once the user is signed in and onboarded. */
@@ -26,6 +28,10 @@ export function useSignOut(): () => Promise<void> {
 
 export function useSetCurrentUser(): (user: UserResponse) => void {
   return useCurrentUserState().setUser;
+}
+
+export function useSignedInWithApple(): boolean {
+  return useCurrentUserState().signedInWithApple;
 }
 
 function useCurrentUserState(): CurrentUserState {
