@@ -89,7 +89,47 @@ A change that adds or upgrades native code (a new library with native modules, a
   build is processed. There's no review.
 - External testers (a public link): the first build in an external group goes through
   Beta App Review, usually within a day. It needs the test information filled in
-  (beta description, feedback email, privacy policy URL) and a reviewer demo account.
+  (beta description, feedback email, privacy policy URL) and a reviewer demo account
+  (see [App Review demo account](#app-review-demo-account)).
+
+## App Review demo account
+
+Beta App Review (external testers) and App Store review sign in with an account we give
+them, on a device Clerk has never seen. Nothing may stop them partway, or the build is
+rejected as "unable to sign in". The app has no special demo code path: the demo
+account is an ordinary account made through the app on staging.
+
+**The trap:** Clerk's **Device Trust** (formerly Client Trust; the sign-in status is still
+`needs_client_trust`) asks for an email code when a password sign-in comes from a new
+device. `auth-screen.tsx` handles that with the code screen, but the reviewer can't open
+the demo account's inbox.
+
+**Set it up** (needs Clerk Dashboard and App Store Connect access):
+1. **Create the account through the app**, on a staging build (Expo Go against staging or
+   a TestFlight build), not a seed. Use a team-owned inbox you can read, since sign-up
+   sends a verification code. Pick a username and a strong password, and keep the
+   password in the team's password manager, never in the repo or an issue.
+2. **Fill it in** so every screen the reviewer opens has something: a profile photo, a
+   published trip with a few posts (with places), and a story.
+3. **Let it skip Device Trust.** Prefer exempting just this user: Clerk users have a
+   `bypass_client_trust` flag (Clerk's MCP `update_user` tool can set it, per Clerk's
+   2026-11-12 changelog; check the Backend API users reference for the field before
+   relying on it). If that isn't available on our plan, turn Device Trust off for the
+   instance: Clerk Dashboard → **Protect** → **Sign-in security** → **Device Trust** row →
+   settings → turn off **Enable** → **Save**. That drops the new-device email for every
+   user, so note the change in the PR or issue that ships the build.
+4. **Check it like a reviewer:** erase a simulator (Device → Erase All Content and
+   Settings), install the build, sign in with the demo account. It must go straight to
+   the feed with no code screen.
+5. **Give it to Apple:** App Store Connect → the app → TestFlight → Test Information →
+   Sign-in information: the demo email (or username) and password, with "Sign-in
+   required" ticked. For a store submission, the same fields are under App Review
+   Information on the version page.
+
+**User cap:** a Clerk development instance holds 100 users by default (Clerk changelog,
+2026-12-03); production instances have no cap. The showcase build stays on the
+development instance, which fits a class demo and review. Moving to production is
+#218 INF-3.
 
 ## One-time setup
 
