@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useWindowInsets } from '@/components/connectivity-provider';
 
 import { StoryComposer } from '@/components/story/story-composer';
 import { Theme } from '@/constants/theme';
@@ -11,7 +11,7 @@ export default function NewStoryScreen() {
   // Padded from the app's insets rather than a SafeAreaView: inside a
   // fullScreenModal the SafeAreaView doesn't see the status bar, so the
   // header ended up under the clock
-  const insets = useSafeAreaInsets();
+  const insets = useWindowInsets();
   const leave = () => {
     if (router.canGoBack()) router.back();
     else router.replace('/');

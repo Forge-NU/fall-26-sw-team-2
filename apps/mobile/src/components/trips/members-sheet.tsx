@@ -20,8 +20,7 @@ import { useOpenProfile } from '@/hooks/use-open-profile';
 import { confirmAction } from '@/lib/confirm';
 import { useCurrentUser } from '@/lib/current-user';
 import { displayName } from '@/lib/display-name';
-import { isTripFull, peopleLabel } from '@/lib/invites';
-import { formatDate, toIsoDate } from '@/utils/local-date';
+import { isTripFull } from '@/lib/invites';
 
 type MembersSheetProps = {
   visible: boolean;
@@ -113,7 +112,7 @@ export function MembersSheet({ visible, onClose, trip, isOwner }: MembersSheetPr
             key={member.id}
             user={member}
             onPress={() => openPerson(member.id)}
-            subtitle={member.role === 'owner' ? 'Owner' : `Joined ${formatDate(toIsoDate(new Date(member.joinedAt)))}`}
+            trailingLabel={member.role === 'owner' ? 'Owner' : undefined}
             action={
               isOwner && member.role === 'collaborator'
                 ? { title: 'Remove', variant: 'secondary', onPress: () => confirmRemove(member) }
@@ -128,13 +127,12 @@ export function MembersSheet({ visible, onClose, trip, isOwner }: MembersSheetPr
 
         {pending.length > 0 ? (
           <>
-            <AppText variant="subheading">Pending invites</AppText>
+            <AppText variant="headline">Invited</AppText>
             {pending.map((item) => (
               <UserRow
                 key={item.id}
                 user={item.invitee}
                 onPress={() => openPerson(item.invitee.id)}
-                subtitle="Invited"
                 action={{ title: 'Cancel', variant: 'secondary', onPress: () => cancel.mutate(item.id) }}
               />
             ))}
@@ -148,8 +146,7 @@ export function MembersSheet({ visible, onClose, trip, isOwner }: MembersSheetPr
     <BottomSheet
       visible={visible}
       onClose={onClose}
-      title="Members"
-      subtitle={members.data ? peopleLabel(people.length) : undefined}>
+      title="Members">
       {body}
       {isOwner ? (
         !invitesReady ? null : full ? (
@@ -157,7 +154,7 @@ export function MembersSheet({ visible, onClose, trip, isOwner }: MembersSheetPr
             This trip is full ({MAX_TRIP_PEOPLE} people, counting pending invites).
           </AppText>
         ) : (
-          <Button title="Invite people" onPress={invite} />
+          <Button title="Invite people" variant="secondary" onPress={invite} />
         )
       ) : members.data ? (
         <Button title="Leave trip" variant="secondary" loading={remove.isPending} onPress={confirmLeave} />

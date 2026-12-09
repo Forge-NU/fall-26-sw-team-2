@@ -1,12 +1,22 @@
 import NetInfo from '@react-native-community/netinfo';
 import { onlineManager } from '@tanstack/react-query';
-import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets, type EdgeInsets } from 'react-native-safe-area-context';
 import { OfflineBanner } from '@/components/ui/offline-banner';
 import { Colors } from '@/constants/theme';
 import { setConnectionProbe } from '@/lib/online-actions';
 import { isNetworkOnline } from '@/lib/network-state';
+
+// The window's own insets, measured outside the nested provider below. While
+// offline the nested provider starts under the banner, so its top inset is 0.
+// Full-screen modals cover the banner and the status bar, so they need these.
+const WindowInsetsContext = createContext<EdgeInsets | null>(null);
+
+export function useWindowInsets(): EdgeInsets {
+  const local = useSafeAreaInsets();
+  return useContext(WindowInsetsContext) ?? local;
+}
 
 const subscribe = (notify: () => void) => onlineManager.subscribe(notify);
 const snapshot = () => onlineManager.isOnline();
@@ -42,6 +52,7 @@ export function ConnectivityProvider({ children }: { children: ReactNode }) {
     };
   }, []);
   return (
+    <WindowInsetsContext.Provider value={insets}>
     <View style={styles.root}>
       {!online && <View style={[styles.safeTop, { paddingTop: insets.top }]}><OfflineBanner /></View>}
       {/* Measure the navigator's own bounds after the banner has taken the
@@ -49,6 +60,7 @@ export function ConnectivityProvider({ children }: { children: ReactNode }) {
           Keep this provider mounted when online so navigation isn't reset. */}
       <SafeAreaProvider style={styles.content}>{children}</SafeAreaProvider>
     </View>
+    </WindowInsetsContext.Provider>
   );
 }
 const styles = StyleSheet.create({

@@ -7,7 +7,7 @@ Clerk owns sign-up, sign-in, verification codes, credentials, and sessions. The 
 ## Sign-up and sign-in
 
 - **Sign-up:** email plus a password (8+ characters), then a one-time code to verify the email.
-- **Sign-in:** email or username plus the password. No code, except when Clerk's device trust asks for one on a new device; the app then sends an email code.
+- **Sign-in:** email or username plus the password. No code, except when Clerk's Device Trust (formerly Client Trust, status `needs_client_trust`) asks for one on a new device; the app then sends an email code. The App Review demo account must skip it: see [release-process.md](../release-process.md#app-review-demo-account).
 - **Forgot password:** a reset code to the email, then a new password.
 
 Phone numbers aren't supported: SMS needs a paid Clerk plan. Adding them later means a phone option on sign-up and the SMS variants of the same Clerk calls.

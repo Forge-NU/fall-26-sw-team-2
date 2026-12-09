@@ -67,7 +67,7 @@ export default function OnboardingScreen({
     return (
       <Screen>
         <View style={styles.center}>
-          <LoadError variant="badge" what="your profile" onRetry={onRetry} />
+          <LoadError variant="badge" what="your profile" onRetry={onRetry} style={styles.loadError} />
           {signOutLink}
         </View>
       </Screen>
@@ -150,5 +150,7 @@ export default function OnboardingScreen({
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  // The full width between the gutters, so the title stays on one line (AUTH-08)
+  loadError: { maxWidth: '100%' },
   fullWidth: { alignSelf: 'stretch' },
 });

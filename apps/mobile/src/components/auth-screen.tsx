@@ -2,6 +2,7 @@ import { useSignIn, useSignUp } from '@clerk/expo';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { TermsLine } from '@/components/auth/terms-line';
 import { AuthLayout } from '@/components/auth-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -358,8 +359,10 @@ export default function AuthScreen() {
             disabled={!formReady}
             style={styles.fullWidth}
           />
-          {mode === 'sign-in' && (
+          {mode === 'sign-in' ? (
             <Button variant="tertiary" size="small" title="Forgot password?" onPress={() => goTo('forgot')} />
+          ) : (
+            <TermsLine action="creating an account" />
           )}
         </>
       }

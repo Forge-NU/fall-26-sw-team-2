@@ -67,7 +67,7 @@ export function SettingsRow({
   const content = (
     <>
       {/* Same as the other list rows; red600 is feedback/error */}
-      <Icon name={icon} size={IconSizes.row} color={destructive ? 'red600' : 'neutral700'} />
+      <Icon name={icon} size={LEADING_ICON} color={destructive ? 'red600' : 'neutral500'} />
       <AppText variant="body" color={destructive ? 'error' : 'text'} numberOfLines={1} style={styles.label}>
         {label}
       </AppText>
@@ -79,7 +79,7 @@ export function SettingsRow({
       {busy ? (
         <ActivityIndicator size="small" color={Theme.colors.iconInactive} />
       ) : chevron && onPress ? (
-        <Icon name="chevron-right" size={IconSizes.accessory} color="neutral500" />
+        <Icon name="chevron-right" size={CHEVRON} color="neutral500" />
       ) : null}
     </>
   );
@@ -110,11 +110,17 @@ export function SettingsRow({
   );
 }
 
+// The Settings row (PROF-09a): a 22 point icon/inactive icon, a 20 point
+// chevron and 52 point rows, a little larger than other list rows
+const LEADING_ICON = IconSizes.action;
+const CHEVRON = IconSizes.row;
+const ROW_HEIGHT = 52;
+
 const styles = StyleSheet.create({
   section: { gap: Spacing.two },
   group: { borderRadius: Radii.lg, backgroundColor: Theme.colors.card, overflow: 'hidden' },
   row: {
-    minHeight: Spacing.six - Spacing.two,
+    minHeight: ROW_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.twelve,
@@ -125,7 +131,7 @@ const styles = StyleSheet.create({
   divider: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: Theme.colors.border,
-    marginLeft: Spacing.three + IconSizes.row + Spacing.twelve,
+    marginLeft: Spacing.three + LEADING_ICON + Spacing.twelve,
   },
   pressed: { opacity: 0.6 },
   disabled: { opacity: ButtonTokens.disabledOpacity },

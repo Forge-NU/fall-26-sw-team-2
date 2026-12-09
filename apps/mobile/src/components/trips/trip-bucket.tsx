@@ -176,7 +176,7 @@ function BucketRow({ item, meId, isOwner, onEditNote, onRemove }: BucketRowProps
             ) : null}
           </Pressable>
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Avatar name={displayName(addedBy)} uri={addedBy.avatarUrl} size="chip" />
+            <Avatar name={displayName(addedBy)} uri={addedBy.avatarUrl} size="adder" />
           </View>
         </View>
         {mine ? (

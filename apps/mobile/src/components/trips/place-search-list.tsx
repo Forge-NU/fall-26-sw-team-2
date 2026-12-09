@@ -118,7 +118,8 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.twelve,
   },
   rowText: { flex: 1, minWidth: 0 },
-  separator: { height: StyleSheet.hairlineWidth, backgroundColor: Theme.colors.border, marginLeft: Spacing.five },
+  // Full width, as in TRIP-01a
+  separator: { height: StyleSheet.hairlineWidth, backgroundColor: Theme.colors.border },
   pressed: { opacity: 0.6 },
   status: { textAlign: 'center', paddingVertical: Spacing.three },
 });

@@ -211,7 +211,7 @@ function EditProfileForm({ profile }: { profile: UserResponse }) {
         />
       }>
       <View style={styles.avatarBlock}>
-        <Avatar name={name} uri={avatarUri} size="large" />
+        <Avatar name={name} uri={avatarUri} size="picker" />
         {/* The only way to change the photo: the avatar itself isn't a button */}
         <Button title="Change photo" variant="tertiary" size="small" disabled={busy} loading={preparing} onPress={changePhoto} />
         {save.isPending && avatarUpload.state === 'uploading' ? (

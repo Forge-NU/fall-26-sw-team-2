@@ -139,12 +139,16 @@ function SavedTrips() {
       keyExtractor={(row) => `${row.kind}-${row.trip.id}`}
       renderSectionHeader={({ section }) =>
         section.title ? (
-          <AppText variant="headline" accessibilityRole="header" style={styles.sectionTitle}>
+          <AppText
+            variant="headline"
+            accessibilityRole="header"
+            // The screen already spaces the list from the tabs (SAVED-01a)
+            style={[styles.sectionTitle, section.key === 'saved' && styles.laterSection]}>
             {section.title}
           </AppText>
         ) : null
       }
-      renderItem={({ item }) =>
+      renderItem={({ item, index, section }) =>
         item.kind === 'planning' ? (
           <PlanningTripRow
             trip={item.trip}
@@ -152,7 +156,7 @@ function SavedTrips() {
             onPress={() => router.push({ pathname: '/trips/[id]', params: { id: item.trip.id, tab: 'bucket' } })}
           />
         ) : (
-          <View style={styles.card}>
+          <View style={(index > 0 || section.title !== null) && styles.card}>
             <TripCard
               trip={item.trip}
               variant="compact"
@@ -268,7 +272,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingBottom: Spacing.four,
   },
-  sectionTitle: { paddingTop: Spacing.three, paddingBottom: Spacing.one },
+  sectionTitle: { paddingBottom: Spacing.one },
+  laterSection: { paddingTop: Spacing.three },
   card: { paddingTop: Spacing.three },
   // Posts sit further apart than cards, with no divider (SAVED-02)
   posts: { gap: Spacing.five },

@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useWindowInsets } from '@/components/connectivity-provider';
 import type { StoryGroup } from 'shared-types';
 
 import { Icon } from '@/components/icon';
@@ -49,7 +49,7 @@ export function StoryViewer({
   loadMore,
   onClose,
 }: StoryViewerProps) {
-  const insets = useSafeAreaInsets();
+  const insets = useWindowInsets();
   const { width } = useWindowDimensions();
   const user = useCurrentUser();
   const openProfile = useOpenProfile();
@@ -174,7 +174,7 @@ export function StoryViewer({
         key={story.id}
         source={{ uri: story.imageUrl }}
         style={StyleSheet.absoluteFill}
-        contentFit="contain"
+        contentFit="cover"
         accessibilityLabel={story.text ?? `Story from ${name}`}
         onLoad={() => setLoadedId(story.id)}
         // A broken photo still moves on, instead of stalling the viewer
@@ -230,12 +230,12 @@ export function StoryViewer({
             accessibilityHint={isOwn ? 'Opens My Profile' : 'Opens their profile'}
             onPress={() => openOwner(story.owner.id)}
             style={({ pressed }) => [styles.owner, pressed && styles.pressed]}>
-            <Avatar name={name} uri={story.owner.avatarUrl} size="medium" />
+            <Avatar name={name} uri={story.owner.avatarUrl} size="row" />
             <View style={styles.flex}>
               <AppText variant="label" color="white" numberOfLines={1}>
                 {isOwn ? 'Your story' : name}
               </AppText>
-              <AppText variant="caption" color="white" style={styles.dim}>
+              <AppText variant="label" color="white" style={styles.dim}>
                 {storyAge(story.createdAt)}
               </AppText>
             </View>
@@ -419,12 +419,12 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.two,
   },
   // The face and name, which open the owner's profile
-  owner: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  owner: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: Spacing.twelve },
   flex: {
     flex: 1,
   },
   dim: {
-    opacity: 0.8,
+    opacity: 0.72,
   },
   iconButton: {
     padding: Spacing.one,
@@ -459,7 +459,7 @@ const styles = StyleSheet.create({
     backgroundColor: StoryTokens.viewer.chip,
   },
   tripChip: {
-    backgroundColor: Palette.white,
+    backgroundColor: StoryTokens.viewer.tripChip,
   },
   chipText: {
     flexShrink: 1,

@@ -68,8 +68,8 @@ export const TripPageTokens = {
     rowPaddingVertical: 16,
     rowGap: 8, // the name block and the note
     titleGap: 2, // name and area
-    noteRadius: 10, // radius/sm
-    notePaddingHorizontal: 10,
+    noteRadius: 14, // radius/md
+    notePaddingHorizontal: 12,
     notePaddingVertical: 8,
     bannerMarginBottom: 8,
     emptyMarginTop: 40,

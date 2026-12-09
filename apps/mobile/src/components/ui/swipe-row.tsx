@@ -37,7 +37,9 @@ export function SwipeRow({ onRemove, enabled = true, children }: SwipeRowProps) 
           Remove
         </AppText>
       </Pressable>
-      <Animated.View {...pan.panHandlers} style={{ transform: [{ translateX: x }] }}>
+      {/* The row narrows from the right rather than sliding, so its name stays
+          put and truncates while the trailing control moves up to Remove */}
+      <Animated.View {...pan.panHandlers} style={{ marginRight: Animated.multiply(x, -1) }}>
         {children}
       </Animated.View>
     </View>
@@ -46,6 +48,7 @@ export function SwipeRow({ onRemove, enabled = true, children }: SwipeRowProps) 
 
 // The gesture owns mutable offsets outside React's render state.
 function createSwipe() {
+  // How far the row is open, 0 to -removeWidth
   const x = new Animated.Value(0);
   let start = 0;
   let offset = 0;

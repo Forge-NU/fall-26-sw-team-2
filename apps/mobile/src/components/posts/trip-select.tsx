@@ -8,10 +8,9 @@ import { Icon } from '@/components/icon';
 import { NewTripSheet } from '@/components/trips/new-trip-flow';
 import { AppText } from '@/components/ui/app-text';
 import { EmptyState } from '@/components/ui/empty-state';
-import { IconButton } from '@/components/ui/icon-button';
 import { LoadError } from '@/components/ui/load-error';
 import { Media } from '@/components/ui/media';
-import { ScreenHeader } from '@/components/ui/screen-header';
+import { SheetTitleRow } from '@/components/ui/sheet-button';
 import { PostTokens } from '@/constants/post-tokens';
 import { MaxContentWidth, Spacing, Theme } from '@/constants/theme';
 import { IconSizes } from '@/constants/icon-tokens';
@@ -77,11 +76,7 @@ export function TripSelect({ trip, subtitle, trips, loading = false, disabled, o
           onRequestClose={() => setOpen(false)}>
           <SafeAreaView edges={Platform.OS === 'ios' ? ['bottom'] : ['top', 'bottom']} style={styles.sheet}>
             <View style={styles.sheetContent}>
-              <ScreenHeader
-                largeTitle
-                title="Choose trip"
-                right={<IconButton icon="x" variant="surface" accessibilityLabel="Close" onPress={() => setOpen(false)} />}
-              />
+              <SheetTitleRow title="Choose trip" onClose={() => setOpen(false)} />
               <FlatList
                 data={trips.items}
                 keyExtractor={(item) => item.id}

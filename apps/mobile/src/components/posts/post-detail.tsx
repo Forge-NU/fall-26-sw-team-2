@@ -60,6 +60,8 @@ export function PostDetail({ post, onCommentPress, fromTrip = false }: PostDetai
   // Like the trip page: a link into a draft opens "not found" for anyone else,
   // so only posts on published trips share
   const canShare = trip.data?.status === 'published';
+  // Only an icon button reaches past the gutter; a count ends the row at it
+  const endsWithIcon = canShare || !isOwn;
 
   const openTrip = () =>
     // Pushes the trip page, open at this post, when there's nothing to go back
@@ -83,7 +85,7 @@ export function PostDetail({ post, onCommentPress, fromTrip = false }: PostDetai
         <View style={styles.side}>
           <StatRow items={left} />
         </View>
-        <View style={[styles.side, styles.end]}>
+        <View style={[styles.side, styles.end, endsWithIcon && styles.endIcon]}>
           <StatRow items={right} />
           {canShare ? <ShareAction label="Share post" onPress={() => sharePost(post)} /> : null}
           {isOwn ? null : (
@@ -106,7 +108,8 @@ export function PostDetail({ post, onCommentPress, fromTrip = false }: PostDetai
       {placeName ? (
         <View style={styles.place}>
           <Icon name="map-pin" size={Spacing.three} color="neutral500" />
-          <AppText variant="subhead" style={styles.placeName}>
+          {/* Place line (77:257): the name in Label */}
+          <AppText variant="label" style={styles.placeName}>
             {placeName}
           </AppText>
           {post.location && <LocationSave place={post.location} />}
@@ -124,15 +127,18 @@ export function PostDetail({ post, onCommentPress, fromTrip = false }: PostDetai
           accessibilityLabel={trip.data ? `Open trip, ${trip.data.title}` : 'View trip'}
           onPress={openTrip}
           style={({ pressed }) => [styles.tripLink, pressed && styles.pressed]}>
-          <AppText color="textAccent" numberOfLines={1} style={styles.tripName}>
+          {/* Trip link: Headline in text/accent, with an 18 point chevron */}
+          <AppText variant="headline" color="textAccent" numberOfLines={1} style={styles.tripName}>
             {trip.data?.title ?? 'View trip'}
           </AppText>
-          <Icon name="chevron-right" color="neutral500" />
+          <Icon name="chevron-right" size={TRIP_CHEVRON} color="coral600" />
         </Pressable>
       </View>
     </View>
   );
 }
+
+const TRIP_CHEVRON = 18;
 
 const styles = StyleSheet.create({
   post: { gap: Spacing.three, paddingBottom: Spacing.four },
@@ -140,7 +146,8 @@ const styles = StyleSheet.create({
   // Each side reaches past its buttons' 44pt targets so the heart and share
   // icons sit flush with the gutters, like the frame (and PostCard)
   side: { flexDirection: 'row', alignItems: 'center', marginLeft: -ICON_INSET },
-  end: { justifyContent: 'flex-end', gap: Spacing.twelve, marginLeft: 0, marginRight: -ICON_INSET },
+  end: { justifyContent: 'flex-end', gap: Spacing.twelve, marginLeft: 0 },
+  endIcon: { marginRight: -ICON_INSET },
   place: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.one },
   placeName: { flexShrink: 1 },
   rating: { marginLeft: Spacing.one },

@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -14,10 +14,12 @@ import Animated, {
 
 import { Icon } from '@/components/icon';
 import { AppText } from '@/components/ui/app-text';
+import { initialsOf } from '@/components/ui/avatar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AvatarTokens } from '@/constants/avatar-tokens';
 import { StoryTokens } from '@/constants/story-tokens';
 import { Colors, Spacing } from '@/constants/theme';
+import { Typography } from '@/constants/typography';
 
 const { bubble } = StoryTokens;
 const colors = Colors.light;
@@ -30,6 +32,8 @@ type StoryBubbleProps = {
   label: string;
   /** In the circle: the person's photo, or the story being posted */
   photoUri?: string | null;
+  /** Their full name, for initials when there's no photo */
+  name?: string;
   accessibilityLabel: string;
   onPress?: () => void;
   /** The + on your own bubble (also while posting), which starts a new story */
@@ -47,6 +51,7 @@ export function StoryBubble({
   state,
   label,
   photoUri,
+  name = '',
   accessibilityLabel,
   onPress,
   onAddPress,
@@ -64,6 +69,10 @@ export function StoryBubble({
         <View style={styles.avatar}>
           {photoUri ? (
             <Image source={{ uri: photoUri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+          ) : initialsOf(name) ? (
+            <Text accessible={false} numberOfLines={1} style={styles.initials}>
+              {initialsOf(name)}
+            </Text>
           ) : (
             <Ionicons
               name="person-outline"
@@ -166,6 +175,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.accentSubtle,
+  },
+  initials: {
+    ...Typography.title,
+    color: AvatarTokens.iconColor,
   },
   arc: {
     position: 'absolute',

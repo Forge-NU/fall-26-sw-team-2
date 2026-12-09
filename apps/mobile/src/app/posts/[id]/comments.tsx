@@ -12,7 +12,7 @@ import { Radii, Spacing, Theme } from '@/constants/theme';
 import { useKeyboardInset } from '@/hooks/use-keyboard-inset';
 import { visibleSheetHeight } from '@/lib/sheet-height';
 
-const CLOSE = SheetTokens.grouped;
+const CLOSE = SheetTokens.close;
 const DETENTS = SheetTokens.commentsDetents;
 
 /**
@@ -59,12 +59,12 @@ export default function PostCommentsSheet() {
               </AppText>
               <IconButton
                 icon="x"
-                iconSize={CLOSE.closeGlyph}
+                iconSize={CLOSE.glyph}
                 color="neutral500"
                 accessibilityLabel="Close comments"
                 onPress={() => router.back()}
                 // A 32 point bg/subtle circle, with the 44 point tap area kept
-                hitSlop={(CLOSE.closeTarget - CLOSE.closeButton) / 2}
+                hitSlop={(CLOSE.target - CLOSE.button) / 2}
                 style={styles.close}
               />
             </View>
@@ -88,10 +88,10 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.three,
   },
   close: {
-    width: CLOSE.closeButton,
-    height: CLOSE.closeButton,
-    minWidth: CLOSE.closeButton,
-    minHeight: CLOSE.closeButton,
+    width: CLOSE.button,
+    height: CLOSE.button,
+    minWidth: CLOSE.button,
+    minHeight: CLOSE.button,
     padding: 0,
     borderRadius: Radii.full,
     backgroundColor: Theme.colors.backgroundElement,

@@ -116,6 +116,7 @@ function SavedPlaceRow({ item }: { item: SavedPlaceResponse }) {
 }
 
 const styles = StyleSheet.create({
+  // The screen already spaces the list 16 from the tabs (SAVED-03a)
   list: { gap: 0 },
   row: {
     flexDirection: 'row',
