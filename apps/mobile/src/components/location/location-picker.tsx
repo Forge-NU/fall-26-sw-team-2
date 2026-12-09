@@ -17,8 +17,7 @@ import { Icon } from '@/components/icon';
 import { DropPinSheet } from '@/components/location/drop-pin-sheet';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
-import { IconButton } from '@/components/ui/icon-button';
-import { ScreenHeader } from '@/components/ui/screen-header';
+import { SheetTitleRow } from '@/components/ui/sheet-button';
 import { SearchField } from '@/components/ui/search-field';
 import { useToast } from '@/components/ui/toast-provider';
 import { MIN_PLACE_QUERY, usePlaceSearch } from '@/hooks/use-place-search';
@@ -86,7 +85,8 @@ export function LocationPicker({
               {value ? locationName(value) : placeholder}
             </AppText>
             {subtitle ? (
-              <AppText variant="subhead" color="textSecondary" numberOfLines={1}>
+              // Location field (POST-05a): the place's area in Footnote
+              <AppText variant="footnote" color="textSecondary" numberOfLines={1}>
                 {subtitle}
               </AppText>
             ) : null}
@@ -178,11 +178,7 @@ function LocationSearchSheet({ trip, onPick, onClose }: LocationSearchSheetProps
       ) : null}
       <SafeAreaView edges={Platform.OS === 'ios' ? ['bottom'] : ['top', 'bottom']} style={styles.sheet}>
         <View style={styles.sheetContent}>
-          <ScreenHeader
-            largeTitle
-            title="Add location"
-            right={<IconButton icon="x" variant="surface" accessibilityLabel="Close" onPress={onClose} />}
-          />
+          <SheetTitleRow title="Add location" onClose={onClose} />
           <SearchField
             autoFocus
             value={query}

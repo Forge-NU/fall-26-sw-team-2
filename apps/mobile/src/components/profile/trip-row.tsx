@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ProfileTokens } from '@/constants/profile-tokens';
 import { Radii, Spacing, Theme } from '@/constants/theme';
 import { placesLabel } from '@/lib/post-location';
-import { formatDateRange } from '@/utils/local-date';
+import { formatDateRange, formatShortDateRange } from '@/utils/local-date';
 
 const T = ProfileTokens.tripRow;
 
@@ -21,6 +21,10 @@ export function TripRow({ trip, onPress }: { trip: TripResponse; onPress?: () =>
   const draft = trip.status === 'draft';
   const dates = formatDateRange(trip.startDate, trip.endDate);
   const places = placesLabel(trip.placeCount);
+  // Like the trip card: the city and the dates without the year, so the line
+  // fits ("Porto · Dec 4 – 6 · No places yet"). VoiceOver keeps the full ones.
+  const city = trip.destination.split(',')[0].trim();
+  const shortDates = formatShortDateRange(trip.startDate, trip.endDate);
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
@@ -43,7 +47,7 @@ export function TripRow({ trip, onPress }: { trip: TripResponse; onPress?: () =>
           )}
         </View>
         <AppText variant="footnote" color="textSecondary" numberOfLines={1}>
-          {trip.destination} · {dates} · {places}
+          {city} · {shortDates} · {places}
         </AppText>
       </View>
       {onPress && <Icon name="chevron-right" color="neutral500" />}

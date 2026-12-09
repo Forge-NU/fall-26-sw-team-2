@@ -236,7 +236,9 @@ export function ProfileView({ userId: routeUserId }: { userId?: string }) {
 const styles = StyleSheet.create({
   content: { paddingBottom: Spacing.four, flexGrow: 1 },
   gutter: { paddingHorizontal: Spacing.three },
-  headerBlock: { gap: Spacing.four, paddingTop: Spacing.two, paddingBottom: Spacing.half },
+  // The screen already spaces the header from the top bar; the trips and the
+  // grid start 8 under the tabs (PROF-01a, PROF-02a)
+  headerBlock: { gap: Spacing.four, paddingBottom: Spacing.two },
   gridRow: { gap: Spacing.half },
   gridCell: { marginBottom: Spacing.half },
 });

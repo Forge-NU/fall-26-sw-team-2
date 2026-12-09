@@ -12,7 +12,7 @@ export const ButtonTokens = {
 
   sizes: {
     large: { height: 52, typography: Typography.button },
-    small: { height: 36, typography: Typography.label, paddingHorizontal: 16 },
+    small: { height: 36, typography: Typography.label, paddingHorizontal: 12 }, // Button Size=Small (14:173)
   },
 
   // Fill and label for each type, at rest and pressed. White on coral is always Bold.

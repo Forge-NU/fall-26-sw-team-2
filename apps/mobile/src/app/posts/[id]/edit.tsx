@@ -44,7 +44,7 @@ export default function EditPostScreen() {
       error={post.data ? null : post.error}
       onRetry={() => void post.refetch()}
       errorState={{ title: "Couldn't load this post" }}
-      header={<ScreenHeader title="Edit post" left={{ icon: 'x', label: 'Close', onPress: close }} />}>
+      header={<ScreenHeader title="Edit post" left={{ icon: 'x', label: 'Close', onPress: close, color: 'neutral500' }} />}>
       {post.data ? <EditPostForm post={post.data} onDone={close} /> : null}
     </Screen>
   );
@@ -126,7 +126,7 @@ function EditPostForm({ post, onDone }: { post: PostResponse; onDone: () => void
             {getErrorMessage(update.error, SAVE_ERRORS)}
           </AppText>
         ) : null}
-        <Button title="Save changes" loading={update.isPending} onPress={save} style={styles.submit} />
+        <Button title="Save changes" variant="primary" loading={update.isPending} onPress={save} style={styles.submit} />
       </View>
     </KeyboardAvoidingView>
   );

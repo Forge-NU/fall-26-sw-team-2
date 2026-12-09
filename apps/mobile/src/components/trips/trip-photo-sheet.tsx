@@ -5,9 +5,8 @@ import type { MediaResponse, PostResponse } from 'shared-types';
 import { Icon } from '@/components/icon';
 import { AppText } from '@/components/ui/app-text';
 import { EmptyState } from '@/components/ui/empty-state';
-import { IconButton } from '@/components/ui/icon-button';
 import { Media } from '@/components/ui/media';
-import { ScreenHeader } from '@/components/ui/screen-header';
+import { SheetTitleRow } from '@/components/ui/sheet-button';
 import { MaxContentWidth, Radii, Spacing, Theme } from '@/constants/theme';
 import { IconSizes } from '@/constants/icon-tokens';
 
@@ -50,11 +49,7 @@ export function TripPhotoSheet({ visible, photos, selectedId, onSelect, onClose 
       onRequestClose={onClose}>
       <SafeAreaView edges={Platform.OS === 'ios' ? ['bottom'] : ['top', 'bottom']} style={styles.sheet}>
         <View style={styles.content}>
-          <ScreenHeader
-            largeTitle
-            title="Trip photo"
-            right={<IconButton icon="x" variant="surface" accessibilityLabel="Close" onPress={onClose} />}
-          />
+          <SheetTitleRow title="Trip photo" onClose={onClose} />
           {photos.length === 0 ? (
             <EmptyState
               icon="image-outline"

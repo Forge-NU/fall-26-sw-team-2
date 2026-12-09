@@ -62,6 +62,7 @@ export const StoryTokens = {
     bottomScrim: { colors: ['rgba(0,0,0,0)', 'rgba(0,0,0,0.6)'], height: 320 },
     progressTrack: 'rgba(255,255,255,0.35)',
     chip: 'rgba(0,0,0,0.45)',
+    tripChip: 'rgba(255,255,255,0.94)', // bg/overlay
     textShadow: 'rgba(0,0,0,0.5)',
   },
 } as const;

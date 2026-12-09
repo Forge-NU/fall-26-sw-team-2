@@ -1,11 +1,31 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 
 import {
   AvatarTokens,
   type AvatarSize,
 } from '@/constants/avatar-tokens';
+import { Typography } from '@/constants/typography';
+
+/** Up to two letters from a name: "Maya Patel" → "MP", "maya" → "M" */
+export function initialsOf(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0]!.toUpperCase())
+    .join('');
+}
+
+// The Avatar component's Initials type: Headline at 40, Title at 64 and up,
+// Caption on the small ones
+function initialsStyle(diameter: number) {
+  if (diameter >= 64) return Typography.title;
+  if (diameter >= 40) return Typography.headline;
+  return Typography.caption;
+}
 
 export type AvatarProps = {
   name?: string;
@@ -22,6 +42,7 @@ export function Avatar({
   const dimensions = AvatarTokens.sizes[size];
   const imageUri = uri?.trim();
   const showImage = Boolean(imageUri && imageUri !== failedUri);
+  const initials = initialsOf(name);
 
   return (
     <View
@@ -46,14 +67,22 @@ export function Avatar({
           style={styles.image}
           onError={() => setFailedUri(imageUri ?? null)}
         />
-      ) : size !== 'compact' ? (
+      ) : size === 'compact' ? null : initials ? (
+        // No photo: their initials, like the Avatar's Initials type in the wireframes
+        <Text
+          accessible={false}
+          numberOfLines={1}
+          style={[initialsStyle(dimensions.diameter), { color: AvatarTokens.iconColor }]}>
+          {initials}
+        </Text>
+      ) : (
         <Ionicons
           name="person-outline"
           size={dimensions.diameter * 0.55}
           color={AvatarTokens.iconColor}
           accessible={false}
         />
-      ) : null}
+      )}
     </View>
   );
 }
