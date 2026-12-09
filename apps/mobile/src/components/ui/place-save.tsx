@@ -29,8 +29,9 @@ export function PlaceSave({ saved, onPress, placeName, disabled = false }: Place
       onPressIn={squish.pressIn}
       onPressOut={squish.pressOut}
       style={[styles.hit, squish.animatedStyle]}>
-      {/* Pops once, with a light haptic, when the place gets saved */}
-      <Pop on={saved}>
+      {/* Pops once when the place gets saved. No haptic of its own: the press
+          above already gave one, and two in a row feel like a stutter */}
+      <Pop on={saved} haptic={false}>
         <View style={[styles.ring, saved && styles.saved]}>
           <Icon name={saved ? 'check' : 'plus'} size={T.iconSize} color={saved ? 'white' : 'neutral700'} />
         </View>
