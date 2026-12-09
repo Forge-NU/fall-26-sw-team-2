@@ -1,31 +1,36 @@
+import { useRef } from 'react';
 import { useMutation } from '@tanstack/react-query';
 
+import { captureActionSession, CancelledOnlineAction } from '@/lib/online-actions';
 import { followUser, unfollowUser } from '@/api/profiles';
 import { cancelFollowQueries, refreshAfterFollow, showFollow } from '@/lib/follow-state';
 
-/**
- * Follows or unfollows `userId` optimistically: the button, the counts on both
- * profiles, every loaded follow list, people search results and likes lists
- * change at once (lib/follow-state.ts), and change back (with the mutation's
- * error toast) if the request fails.
- */
+/** Follows optimistically using the shared cache updates from #189. */
 export function useFollow(userId: string) {
+  const pending = useRef(false);
   const mutation = useMutation({
-    mutationFn: (follow: boolean) => (follow ? followUser(userId) : unfollowUser(userId)),
-    onMutate: async (follow) => {
-      await cancelFollowQueries(userId);
-      showFollow(userId, follow);
+    networkMode: 'always', // The endpoint waits for connectivity.
+    mutationFn: ({ follow, isActive }: { follow: boolean; isActive: () => boolean }) => {
+      if (!isActive()) throw new CancelledOnlineAction();
+      return follow ? followUser(userId) : unfollowUser(userId);
     },
-    // Undoing applies the opposite, rather than restoring a snapshot, so a
-    // follow on someone else that landed in the meantime isn't rolled back with it
-    onError: (_error, follow) => showFollow(userId, !follow),
-    onSettled: () => refreshAfterFollow(userId),
+    onMutate: async ({ follow, isActive }) => {
+      await cancelFollowQueries(userId);
+      if (isActive()) showFollow(userId, follow);
+    },
+    onError: (_error, { follow, isActive }) => {
+      if (isActive()) showFollow(userId, !follow);
+    },
+    onSettled: (_data, _error, { isActive }) => {
+      pending.current = false;
+      if (isActive()) refreshAfterFollow(userId);
+    },
   });
-
   return {
-    /** Ignored while a request for this user is still out */
     toggle: (isFollowing: boolean) => {
-      if (!mutation.isPending) mutation.mutate(!isFollowing);
+      if (pending.current) return;
+      pending.current = true;
+      mutation.mutate({ follow: !isFollowing, isActive: captureActionSession() });
     },
     isPending: mutation.isPending,
   };

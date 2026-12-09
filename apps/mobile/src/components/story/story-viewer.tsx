@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useWindowInsets } from '@/components/connectivity-provider';
 import type { StoryGroup } from 'shared-types';
 
 import { Icon } from '@/components/icon';
@@ -49,7 +49,7 @@ export function StoryViewer({
   loadMore,
   onClose,
 }: StoryViewerProps) {
-  const insets = useSafeAreaInsets();
+  const insets = useWindowInsets();
   const { width } = useWindowDimensions();
   const user = useCurrentUser();
   const openProfile = useOpenProfile();
