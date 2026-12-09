@@ -19,6 +19,7 @@ import {
   API_CONTAINER_PORT,
   CLERK_SECRET_KEYS,
   GEOAPIFY_SECRET_KEYS,
+  GOOGLE_PLACES_SECRET_KEYS,
   DEFAULT_CORS_ORIGIN_PATTERN,
   HEALTH_CHECK_PATH,
 } from './config';
@@ -32,6 +33,7 @@ export interface ApiStackProps extends StackProps {
   readonly databaseSecret: secretsmanager.ISecret;
   readonly clerkSecret: secretsmanager.ISecret;
   readonly geoapifySecret: secretsmanager.ISecret;
+  readonly googlePlacesSecret: secretsmanager.ISecret;
   readonly corsOriginPattern?: string;
 }
 
@@ -48,7 +50,8 @@ export const API_THROTTLE_BURST = 100;
 export class ApiStack extends Stack {
   constructor(scope: Construct, id: string, props: ApiStackProps) {
     super(scope, id, props);
-    const { vpc, database, mediaBucket, databaseSecret, clerkSecret, geoapifySecret } = props;
+    const { vpc, database, mediaBucket, databaseSecret, clerkSecret, geoapifySecret, googlePlacesSecret } =
+      props;
 
     const cluster = new ecs.Cluster(this, 'Cluster', { vpc });
     // API Gateway finds the running task through Cloud Map: the task registers its
@@ -99,6 +102,9 @@ export class ApiStack extends Stack {
     const geoapifyEnv = Object.fromEntries(
       GEOAPIFY_SECRET_KEYS.map((key) => [key, ecs.Secret.fromSecretsManager(geoapifySecret, key)]),
     );
+    const googlePlacesEnv = Object.fromEntries(
+      GOOGLE_PLACES_SECRET_KEYS.map((key) => [key, ecs.Secret.fromSecretsManager(googlePlacesSecret, key)]),
+    );
     const sharedEnvironment = {
       NODE_ENV: 'production',
       AWS_REGION: this.region,
@@ -128,7 +134,7 @@ export class ApiStack extends Stack {
         PORT: String(API_CONTAINER_PORT),
         CORS_ORIGIN_PATTERN: props.corsOriginPattern ?? DEFAULT_CORS_ORIGIN_PATTERN,
       },
-      secrets: { ...databaseEnv, ...clerkEnv, ...geoapifyEnv },
+      secrets: { ...databaseEnv, ...clerkEnv, ...geoapifyEnv, ...googlePlacesEnv },
       portMappings: [{ containerPort: API_CONTAINER_PORT }],
       // With no load balancer, this is what tells ECS a new task is up, so a task
       // whose migration failed never gets healthy and the deploy rolls back. The

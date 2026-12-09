@@ -14,13 +14,16 @@ import {
 } from 'class-validator';
 import type { LocationCategory } from 'shared-types';
 import { LOCATION_CATEGORIES } from '../location-category';
-import { PLACE_ID_PATTERN } from '../../places/dto/places-query.dto';
+import {
+  PLACE_ID_PATTERN,
+  SESSION_TOKEN_PATTERN,
+} from '../../places/dto/places-query.dto';
 
 // The fields each kind takes besides `kind`. Anything else is rejected
 // rather than silently dropped: a place is only its ID (the API looks up the
 // rest, LOC-4 #217), a custom location only a name, a pin a name and a point.
 const FIELDS_BY_KIND: Record<string, readonly string[]> = {
-  place: ['placeId', 'category'],
+  place: ['placeId', 'category', 'sessionToken'],
   custom: ['name'],
   pin: ['name', 'latitude', 'longitude', 'category'],
 };
@@ -30,6 +33,7 @@ const ALL_FIELDS = [
   'latitude',
   'longitude',
   'category',
+  'sessionToken',
 ] as const;
 
 // Kinds whose name follows the custom name rule. A pin uses the same rule as
@@ -116,6 +120,13 @@ export class ResolveLocationDto {
   @IsString()
   @Matches(PLACE_ID_PATTERN)
   placeId?: string;
+
+  // The Google autocomplete session the place came from (LOC-6 #261): the
+  // details call that creates the row ends it
+  @IsOptional()
+  @IsString()
+  @Matches(SESSION_TOKEN_PATTERN)
+  sessionToken?: string;
 
   @ValidateIf(isPin)
   @IsNumber()

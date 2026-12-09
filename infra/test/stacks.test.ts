@@ -94,6 +94,7 @@ describe('YujiStagingApi', () => {
             Match.objectLike({ Name: 'CLERK_SECRET_KEY' }),
             Match.objectLike({ Name: 'CLERK_WEBHOOK_SIGNING_SECRET' }),
             Match.objectLike({ Name: 'GEOAPIFY_API_KEY' }),
+            Match.objectLike({ Name: 'GOOGLE_PLACES_API_KEY' }),
           ]),
         }),
       ],

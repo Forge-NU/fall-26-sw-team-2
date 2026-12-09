@@ -41,6 +41,8 @@ export type PlaceSearchOptions = {
   /** Only this category (the map search's category chips) */
   category?: LocationCategory;
   area?: SearchArea | null;
+  /** The Google autocomplete session this search is part of (LOC-6 #261) */
+  sessionToken?: string;
 };
 
 function areaQuery(area: SearchArea | null | undefined): Partial<PlaceAutocompleteQuery> {
@@ -77,6 +79,8 @@ export const searchPlaces = withMock({
       q: query,
       ...(options.scope && { scope: options.scope }),
       ...(options.category && { category: options.category }),
+      // Only points of interest come from Google; areas are Geoapify's
+      ...(options.sessionToken && options.scope !== 'area' && { sessionToken: options.sessionToken }),
       ...areaQuery(options.area),
     }),
   mock: (query: string, options: PlaceSearchOptions = {}) => mockSearchPlaces(query, options.scope),
@@ -85,8 +89,9 @@ export const searchPlaces = withMock({
 /** A tapped suggestion's details: its stable placeId, name, point and category */
 export const getPlaceDetails = withMock({
   live: true,
-  real: (placeId: string) => apiGet<ProviderPlace>('/api/places/details', { id: placeId }),
-  mock: mockPlaceDetails,
+  real: (placeId: string, sessionToken?: string) =>
+    apiGet<ProviderPlace>('/api/places/details', { id: placeId, ...(sessionToken && { sessionToken }) }),
+  mock: (placeId: string, _sessionToken?: string) => mockPlaceDetails(placeId),
 });
 
 /**

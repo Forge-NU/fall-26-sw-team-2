@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PlacesService } from '../places/places.service';
+import { placeProviderOf } from '../places/google-mapping';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '../generated/prisma/client';
@@ -10,7 +11,7 @@ import type {
   ResolveLocationRequest,
   ResolveLocationResponse,
 } from 'shared-types';
-import { CUSTOM_PROVIDER, PLACE_PROVIDER } from './custom-locations';
+import { CUSTOM_PROVIDER } from './custom-locations';
 import { toLocationRating } from './location-ratings';
 
 @Injectable()
@@ -55,7 +56,8 @@ export class LocationsService {
   }
 
   // The app sends only the place's ID: name, point and address come from
-  // Geoapify, so a client can't put made-up data on a shared row
+  // the provider (Google for points of interest, LOC-6 #261; Geoapify for
+  // areas and older rows), so a client can't put made-up data on a shared row
   // (docs/architecture/locations.md). A place already on Yuji under that ID
   // is returned without calling Geoapify, unless it has no area yet (rows
   // from before #136 BUCKET-1), which is filled in once from Geoapify.
@@ -74,8 +76,10 @@ export class LocationsService {
       return toLocation(await this.fillArea(userId, existing, area));
     }
 
-    // Autocomplete's place_id isn't the stable ID; details returns that one
-    const place = await this.places.details(req.placeId);
+    // Geoapify autocomplete's place_id isn't the stable ID; details returns
+    // that one. Google's place ID is stable.
+    const place = await this.places.details(req.placeId, req.sessionToken);
+    const provider = placeProviderOf(place.placeId);
     let row: LocationRow & LocationSaveRelations;
     try {
       // update: {} makes the first write win; later resolves of the same
@@ -83,7 +87,7 @@ export class LocationsService {
       row = await this.prisma.location.upsert({
         where: placeKey(place.placeId),
         create: {
-          provider: PLACE_PROVIDER,
+          provider,
           providerPlaceId: place.placeId,
           name: place.name,
           latitude: place.latitude,
@@ -140,8 +144,13 @@ export class LocationsService {
   }
 }
 
-const placeKey = (providerPlaceId: string) => ({
-  provider_providerPlaceId: { provider: PLACE_PROVIDER, providerPlaceId },
+// A place from search, by its provider's ID: a Google place ID is a 'google'
+// row, an OSM or Geoapify ID a 'geoapify' one
+export const placeKey = (providerPlaceId: string) => ({
+  provider_providerPlaceId: {
+    provider: placeProviderOf(providerPlaceId),
+    providerPlaceId,
+  },
 });
 
 // The one LocationResponse shape, used by resolve, posts, stories, search and

@@ -1,8 +1,10 @@
 // Two kinds of row (docs/architecture/locations.md):
-// - provider = 'geoapify': a shared place from search (LOC-4 #217),
-//   deduplicated by (provider, provider_place_id). provider_place_id is the
-//   OpenStreetMap ID ("w314752241") when Geoapify has one, else Geoapify's
-//   place_id. Many posts and stories can use it, and it's never deleted.
+// - provider = 'google' or 'geoapify': a shared place from search. Google
+//   for points of interest (LOC-6 #261; provider_place_id is Google's place
+//   ID), Geoapify for cities and countries and older rows (LOC-4 #217).
+//   Deduplicated by (provider, provider_place_id). For Geoapify,
+//   provider_place_id is the OpenStreetMap ID ("w314752241") when it has
+//   one, else Geoapify's place_id. Many posts and stories can use it, and it's never deleted.
 //   Rows from before LOC-4 have provider = 'mapbox' until the staging cleanup.
 // - provider = 'custom': a pin a user dropped (#94 LOC-2). Never deduplicated
 //   (provider_place_id is a generated UUID), and belongs to the one post or
@@ -12,8 +14,8 @@
 // A custom name without a pin isn't a row; it's posts.custom_location_name.
 // Check constraints (added in the migrations): latitude -90 to 90, longitude
 // -180 to 180; 0 <= rating_count and rating_count <= rating_sum <=
-// 5 * rating_count; provider is 'geoapify', 'mapbox' or 'custom'; created_by only on
-// custom rows.
+// 5 * rating_count; provider is 'google', 'geoapify', 'mapbox' or 'custom';
+// created_by only on custom rows.
 // What kind of place it is (MAP-2 #46), for the map's and place search's
 // category filter. Set when the place is first created on Yuji, from the
 // Geoapify category mapped to these four (the person can change it), and

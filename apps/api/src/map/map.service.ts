@@ -12,10 +12,11 @@ import { TripsService } from '../trips/trips.service';
 import {
   LocationSaveRelations,
   locationSaveInclude,
+  placeKey,
   toLocation,
 } from '../locations/locations.service';
 import { toLocationRating } from '../locations/location-ratings';
-import { CUSTOM_PROVIDER, PLACE_PROVIDER } from '../locations/custom-locations';
+import { CUSTOM_PROVIDER } from '../locations/custom-locations';
 import { PaginationQueryDto } from '../common/pagination';
 import type {
   LocationDetailResponse,
@@ -178,12 +179,7 @@ export class MapService {
     query: LocationFilterQueryDto,
   ): Promise<LocationDetailResponse> {
     const location = await this.prisma.location.findUnique({
-      where: {
-        provider_providerPlaceId: {
-          provider: PLACE_PROVIDER,
-          providerPlaceId: placeId,
-        },
-      },
+      where: placeKey(placeId),
       include: locationSaveInclude(viewerId),
     });
     if (!location) {

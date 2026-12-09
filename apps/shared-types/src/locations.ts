@@ -8,12 +8,14 @@ export type LocationRating = {
 };
 
 /**
- * 'geoapify': a shared place from place search (OpenStreetMap data via
- * Geoapify, LOC-4 #217). 'custom': a pin a user dropped (#94 LOC-2), which
+ * 'google': a shared point of interest from place search (Google Places,
+ * LOC-6 #261); providerPlaceId is Google's place ID. 'geoapify': a shared
+ * place from Geoapify (OpenStreetMap data, LOC-4 #217): cities and countries,
+ * and points of interest from before LOC-6. 'custom': a pin a user dropped (#94 LOC-2), which
  * belongs to one post or story. 'mapbox': rows from before LOC-4, until the
  * staging cleanup re-resolves or deletes them; nothing creates new ones.
  */
-export type LocationProvider = 'geoapify' | 'custom' | 'mapbox';
+export type LocationProvider = 'google' | 'geoapify' | 'custom' | 'mapbox';
 
 /**
  * What kind of place it is (MAP-2 #46). Set when the place is first created
@@ -95,6 +97,13 @@ export type PlaceAutocompleteQuery = {
   radiusKm?: number;
   /** ISO 3166-1 alpha-2 */
   countryCode?: string;
+  /**
+   * The same token for every keystroke of one search and the details call
+   * that ends it (Google autocomplete sessions, LOC-6 #261), so the
+   * keystrokes aren't billed one by one. Up to 36 URL-safe characters, e.g.
+   * a UUID.
+   */
+  sessionToken?: string;
 };
 
 /** One row of place search results (GET /api/places/autocomplete) */
@@ -105,8 +114,10 @@ export type PlaceSuggestion = {
   /** e.g. "Sintra, Lisbon, Portugal" */
   description: string | null;
   featureType: PlaceFeatureType;
-  latitude: number;
-  longitude: number;
+  /** null for points of interest from Google, whose autocomplete has no
+   * coordinates: GET /api/places/details has them */
+  latitude: number | null;
+  longitude: number | null;
   category: LocationCategory | null;
 };
 
@@ -130,7 +141,7 @@ export type ProviderPlace = {
   category: LocationCategory | null;
 };
 
-/** GET /api/places/category: up to 25 places of one category in a map box */
+/** GET /api/places/category: up to 20 places of one category in a map box */
 export type PlaceCategoryQuery = {
   category: LocationCategory;
   west: number;
@@ -162,6 +173,9 @@ export type ResolveLocationRequest =
       /** Only used when this request creates the row (first write wins).
        * Defaults to the provider's category. */
       category?: LocationCategory | null;
+      /** The autocomplete session the place was picked from (see
+       * PlaceAutocompleteQuery.sessionToken), which this ends */
+      sessionToken?: string;
     }
   | {
       kind: 'custom';

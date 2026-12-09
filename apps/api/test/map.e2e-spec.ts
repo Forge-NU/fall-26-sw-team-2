@@ -143,7 +143,12 @@ describe('Map (e2e)', () => {
       trip(me, 'draft'),
     ]);
 
-    shared = await place(-45, -140, { name: 'Shared place' });
+    // An OSM ID, the shape a Geoapify row stores, so lookup asks for a
+    // 'geoapify' row (a Google-shaped ID looks for a 'google' one)
+    shared = await place(-45, -140, {
+      name: 'Shared place',
+      providerPlaceId: `n${Date.now()}${Math.floor(Math.random() * 1000)}`,
+    });
     draftOnly = await place(-45.1, -140.1, { name: 'Draft only' });
     cove = await place(-45.2, -140.2, {
       provider: 'custom',
@@ -613,6 +618,21 @@ describe('Map (e2e)', () => {
       expect(found.body as LocationDetailResponse).toMatchObject({
         id: shared.id,
         postCount: 2,
+      });
+    });
+
+    it('finds a Google place by its place ID (LOC-6)', async () => {
+      const google = await place(-45.1, -140.1, {
+        provider: 'google',
+        providerPlaceId: `ChIJ_map_${randomUUID()}`,
+      });
+      const found = await http()
+        .get('/api/locations/lookup')
+        .query({ placeId: google.providerPlaceId })
+        .set(as(me))
+        .expect(200);
+      expect(found.body as LocationDetailResponse).toMatchObject({
+        id: google.id,
       });
     });
 

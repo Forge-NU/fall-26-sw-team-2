@@ -139,7 +139,13 @@ function LocationSearchSheet({ trip, onPick, onClose }: LocationSearchSheetProps
   const searchArea = useSearchArea(trip);
   // Waits for the area, so the first search is already scoped
   const placeQuery = searchArea.ready ? query : '';
-  const { suggestions, searching: searchingPlaces, error } = usePlaceSearch(placeQuery, { area: searchArea.area });
+  const {
+    suggestions,
+    searching: searchingPlaces,
+    error,
+    sessionToken,
+    endSession,
+  } = usePlaceSearch(placeQuery, { area: searchArea.area });
   const searching = searchingPlaces || (!searchArea.ready && query.trim().length >= MIN_PLACE_QUERY);
 
   const typed = query.trim();
@@ -158,8 +164,10 @@ function LocationSearchSheet({ trip, onPick, onClose }: LocationSearchSheetProps
       const body =
         row.type === 'custom'
           ? { kind: 'custom' as const, name: row.name }
-          : { kind: 'place' as const, placeId: row.place.placeId };
-      onPick(await resolveLocation(body));
+          : { kind: 'place' as const, placeId: row.place.placeId, sessionToken };
+      const picked = await resolveLocation(body);
+      if (row.type === 'place') endSession();
+      onPick(picked);
     } catch {
       showToast({ message: "Couldn't add that place. Try again.", variant: 'error' });
       setResolvingKey(null);

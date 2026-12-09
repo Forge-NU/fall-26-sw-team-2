@@ -76,6 +76,10 @@ test('a suggestion with the same name within 200 m is already a Yuji place', () 
     app,
   );
   assert.deepEqual(result.map((s) => [s.name, s.latitude]), [['Pastéis de Belém', 38.72], ['Belém Tower', 38.6916]]);
+  // A Google suggestion has no coordinates: it matches its row by place ID
+  const google = { placeId: 'ChIJ_belem', name: 'Pastéis de Belém', description: null, featureType: 'poi', latitude: null, longitude: null, category: null };
+  assert.equal(worldPlacesNotOnYuji([google], [{ ...app[0], provider: 'google', providerPlaceId: 'ChIJ_belem' }]).length, 0);
+  assert.equal(worldPlacesNotOnYuji([google], [{ ...app[0], provider: 'google', providerPlaceId: 'ChIJ_other' }]).length, 1);
   // A dropped pin never hides a place from search
   assert.equal(worldPlacesNotOnYuji([suggestion('Pastéis de Belém', 38.697464, -9.203213)], [{ ...app[0], provider: 'custom' }]).length, 1);
 });
