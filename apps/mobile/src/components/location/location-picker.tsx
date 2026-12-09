@@ -85,7 +85,8 @@ export function LocationPicker({
               {value ? locationName(value) : placeholder}
             </AppText>
             {subtitle ? (
-              <AppText variant="subhead" color="textSecondary" numberOfLines={1}>
+              // Location field (POST-05a): the place's area in Footnote
+              <AppText variant="footnote" color="textSecondary" numberOfLines={1}>
                 {subtitle}
               </AppText>
             ) : null}

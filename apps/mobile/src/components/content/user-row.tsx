@@ -3,7 +3,7 @@ import type { UserSummary } from "shared-types";
 import { AppText } from "@/components/ui/app-text";
 import { Avatar } from "@/components/ui/avatar";
 import { Button, type ButtonProps } from "@/components/ui/button";
-import { Spacing } from "@/constants/theme";
+import { Spacing, Theme } from "@/constants/theme";
 import { Icon, type IconName } from "@/components/icon";
 import { ButtonTokens } from "@/constants/button-tokens";
 import { displayName } from "@/lib/display-name";
@@ -13,6 +13,8 @@ export type UserRowProps = {
   subtitle?: string;
   subtitleIcon?: IconName;
   verified?: boolean;
+  /** A list row (POST-06): 8 above and below, and the border/divider hairline under it */
+  divided?: boolean;
   onPress?: () => void;
   /** A small button on the right. tinted (the default) for Follow or Invite, secondary for Following or Remove. */
   action?: Pick<ButtonProps, "title" | "onPress" | "loading" | "disabled"> & {
@@ -25,17 +27,18 @@ export function UserRow({
   subtitle,
   subtitleIcon,
   verified,
+  divided = false,
   onPress,
   action,
 }: UserRowProps) {
   const name = displayName(user);
   const identity = (
     <>
-      <Avatar name={name} uri={user.avatarUrl} size="small" />
+      <Avatar name={name} uri={user.avatarUrl} size="row" />
       <View style={styles.copy}>
         <View style={styles.name}>
           <AppText
-            variant="label"
+            variant="headline"
             numberOfLines={1}
             style={styles.subtitleText}
           >
@@ -47,13 +50,15 @@ export function UserRow({
           {subtitleIcon && (
             <Icon
               name={subtitleIcon}
-              size={Spacing.three}
-              color="placeholderGray"
+              size={SUBTITLE_ICON}
+              color="neutral500"
             />
           )}
+          {/* User row (26:266): @handle in Subhead. Post author (77:188): the
+              date in Footnote, after a 14 point icon */}
           <AppText
-            variant="caption"
-            color="placeholderGray"
+            variant={subtitleIcon ? "footnote" : "subhead"}
+            color="textSecondary"
             numberOfLines={2}
             style={styles.subtitleText}
           >
@@ -64,7 +69,7 @@ export function UserRow({
     </>
   );
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, divided && styles.divided]}>
       {onPress ? (
         <Pressable
           accessibilityRole="button"
@@ -91,6 +96,8 @@ export function UserRow({
   );
 }
 
+const SUBTITLE_ICON = 14;
+
 const styles = StyleSheet.create({
   name: { flexDirection: "row", alignItems: "center", gap: Spacing.one },
   row: {
@@ -99,10 +106,15 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: Spacing.two,
   },
+  divided: {
+    paddingVertical: Spacing.two,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Theme.colors.border,
+  },
   identity: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.two,
+    gap: Spacing.twelve,
     flex: 1,
     minWidth: 0,
   },

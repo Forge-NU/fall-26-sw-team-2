@@ -3,9 +3,11 @@ import { ContentTokens } from './content-tokens';
 // StarRating (RATE-2 #92). Sizes are star glyph sizes in points.
 export const RatingTokens = {
   sizes: {
-    small: 12, // trip page rows, cards, search results
-    medium: 16, // post detail (#43 POST-3)
-    large: 28, // the rating input
+    // Star rating Mode=Display is 14 everywhere (rows, cards, the post detail
+    // place line); Mode=Input is 32 (POST-05a)
+    small: 14, // trip page rows, cards, search results
+    medium: 14, // post detail (#43 POST-3)
+    large: 32, // the rating input
   },
   /** Space between stars in a display */
   gap: 2,

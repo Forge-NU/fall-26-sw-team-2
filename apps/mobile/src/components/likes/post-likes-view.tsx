@@ -69,6 +69,7 @@ function LikerRow({ user, isMe }: { user: PostLikerResponse; isMe: boolean }) {
   return (
     <UserRow
       user={user}
+      divided
       subtitle={isMe ? 'You' : undefined}
       onPress={() => openProfile(user.id)}
       action={
