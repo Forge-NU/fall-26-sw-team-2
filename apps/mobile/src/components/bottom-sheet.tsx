@@ -115,7 +115,7 @@ export function BottomSheet({
             ]}>
             {/* Width from the sheet, height from the content */}
             <RNHostView matchContents={{ vertical: true }}>
-              {toastHost ? <ToastProvider>{body}</ToastProvider> : body}
+              {toastHost ? <ToastProvider contained>{body}</ToastProvider> : body}
             </RNHostView>
           </Group>
         </NativeSheet>
