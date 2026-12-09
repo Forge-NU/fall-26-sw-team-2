@@ -41,3 +41,7 @@ test('the whole list entrance finishes within half a second', () => {
 test('an over-damped spring has no overshoot', () => {
   assert.equal(springOvershoot({ damping: 40, stiffness: 100, mass: 1 }), 0);
 });
+
+test('a skeleton waits before showing, and less than the longest animation', () => {
+  assert.ok(MotionTokens.skeletonDelay > 0 && MotionTokens.skeletonDelay < maxDuration);
+});

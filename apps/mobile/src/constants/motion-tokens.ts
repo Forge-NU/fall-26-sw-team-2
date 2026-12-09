@@ -28,6 +28,9 @@ export const MotionTokens = {
     maxItems: 6,
     rise: 12,
   },
+  // A skeleton stays hidden this long, so a load that finishes quickly goes
+  // straight to the content instead of flashing placeholders first
+  skeletonDelay: 300,
   // Longest anything may take, start to settled
   maxDuration: 500,
 } as const;
