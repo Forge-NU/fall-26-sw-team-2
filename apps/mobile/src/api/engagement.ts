@@ -150,6 +150,7 @@ const mockTrips: TripResponse[] = [
   coverMediaId: null,
   saveCount: 4 + i,
   savedByMe: true,
+  myRole: null,
   createdAt: `${startDate}T09:00:00.000Z`,
   updatedAt: `${endDate}T18:00:00.000Z`,
 }));

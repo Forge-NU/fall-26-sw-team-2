@@ -7,6 +7,7 @@ import {
   type AvatarSize,
 } from '@/constants/avatar-tokens';
 import { Typography } from '@/constants/typography';
+import { imageCacheKey, imageSource } from '@/lib/image-source';
 
 /** Up to two letters from a name: "Maya Patel" → "MP", "maya" → "M" */
 export function initialsOf(name: string): string {
@@ -61,8 +62,10 @@ export function Avatar({
       ]}>
       {showImage ? (
         <Image
-          key={imageUri}
-          source={{ uri: imageUri }}
+          // The photo's lasting key, not its URL: a refresh re-signs the URL,
+          // and remounting on that would flash the initials
+          key={imageUri && (imageCacheKey(imageUri) ?? imageUri)}
+          source={imageUri ? imageSource(imageUri) : undefined}
           resizeMode="cover"
           style={styles.image}
           onError={() => setFailedUri(imageUri ?? null)}

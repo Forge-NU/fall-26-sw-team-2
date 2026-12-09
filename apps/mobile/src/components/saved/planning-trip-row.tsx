@@ -10,6 +10,7 @@ import { Colors } from '@/constants/theme';
 import { useTripMembers } from '@/hooks/use-trip-members';
 import { planningSubtitle } from '@/lib/bucket';
 import { peopleNames } from '@/lib/trip-page';
+import { prefetchTrip } from '@/lib/trip-cache';
 
 const T = TripCardTokens.planningRow;
 
@@ -36,6 +37,8 @@ export function PlanningTripRow({ trip, meId, onPress }: PlanningTripRowProps) {
       accessibilityLabel={[trip.title, subtitle, names].filter(Boolean).join('. ')}
       accessibilityHint="Opens the trip's bucket"
       onPress={onPress}
+      // A head start on the trip page (DATA-1)
+      onPressIn={() => prefetchTrip(trip.id)}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
       <Media seed={trip.id} url={trip.coverImageUrl ?? undefined} iconSize={T.iconSize} style={styles.thumb} />
       <View style={styles.text}>

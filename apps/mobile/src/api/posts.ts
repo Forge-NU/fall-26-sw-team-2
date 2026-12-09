@@ -62,3 +62,16 @@ export const deletePost = withMock({
   real: (id: string) => apiRequest<void>('DELETE', `/api/posts/${encodeURIComponent(id)}`),
   mock: mockDeletePost,
 });
+
+// Every page of a trip's posts. Shared by useTripPosts and anything that reads
+// the same cache entry with queryClient.fetchQuery.
+export async function fetchAllTripPosts(tripId: string): Promise<PostResponse[]> {
+  const items: PostResponse[] = [];
+  let cursor: string | null = null;
+  do {
+    const page = await getTripPosts(tripId, cursor);
+    items.push(...page.items);
+    cursor = page.nextCursor;
+  } while (cursor);
+  return items;
+}

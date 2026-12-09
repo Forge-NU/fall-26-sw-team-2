@@ -98,6 +98,19 @@ export function removeTripEverywhere<T>(data: T, tripId: string): T {
   return walk(data) as T;
 }
 
+/**
+ * The first copy of the post or trip anywhere inside `data`, however deep (a
+ * feed card's trip, a profile grid, Saved, search), or undefined.
+ */
+export function findEverywhere<T>(data: unknown, target: SaveTarget, id: string): T | undefined {
+  let found: unknown;
+  updateEverywhere(data, target, id, (item) => {
+    found ??= item;
+    return item;
+  });
+  return found as T | undefined;
+}
+
 /** Whether `data` holds the post or trip anywhere. */
 export function containsTarget(data: unknown, target: SaveTarget, id: string): boolean {
   return updateEverywhere(data, target, id, () => ({})) !== data;

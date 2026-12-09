@@ -295,6 +295,7 @@ function mockTrips(owner: UserSummary): TripResponse[] {
     coverMediaId: null,
     saveCount: 0,
     savedByMe: false,
+    myRole: owner.id === mockMe.id ? 'owner' : null,
     createdAt: MOCK_TIMESTAMP,
     updatedAt: MOCK_TIMESTAMP,
   }));

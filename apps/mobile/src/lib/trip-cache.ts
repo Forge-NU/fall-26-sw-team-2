@@ -1,7 +1,9 @@
 import type { TripResponse } from 'shared-types';
 
 import { queryKeys } from '@/api/query-keys';
-import { engagementKeys, removeTripEverywhere, updateEverywhere } from '@/lib/engagement-cache';
+import { fetchAllTripPosts } from '@/api/posts';
+import { getTrip } from '@/api/trips';
+import { engagementKeys, findEverywhere, removeTripEverywhere, updateEverywhere } from '@/lib/engagement-cache';
 import { queryClient } from '@/lib/query-client';
 
 // Trip edits, publishes and deletes show on every screen that has the trip
@@ -62,4 +64,38 @@ export function forgetDeletedTrip(tripId: string, ownerId: string) {
   // Its posts were pins on the map and ratings on their places
   void queryClient.invalidateQueries({ queryKey: ['map'] });
   void queryClient.invalidateQueries({ queryKey: ['locations'] });
+}
+
+/**
+ * A copy of the trip the app already has from another screen (a feed card,
+ * a profile grid, Saved, search), freshest first, so the trip page can show
+ * its header while its own request runs (DATA-1). Only a copy with `myRole`
+ * counts: without it the page can't tell whether to show the Bucket and the
+ * owner's buttons, and they'd pop in once the trip loads.
+ */
+export function findCachedTrip(id: string): TripResponse | undefined {
+  const own = queryKeys.trip(id);
+  const queries = queryClient
+    .getQueryCache()
+    .findAll()
+    .filter((query) => query.state.data !== undefined && query.queryHash !== JSON.stringify(own))
+    .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt);
+  for (const query of queries) {
+    const trip = findEverywhere<TripResponse>(query.state.data, 'trip', id);
+    if (trip && trip.myRole !== undefined) return trip;
+  }
+  return undefined;
+}
+
+/**
+ * Starts loading a trip the moment a finger lands on its card, so the page
+ * has a head start on the push (DATA-1). Does nothing while the cached copy
+ * is still fresh. The page reads the same queries, so nothing loads twice.
+ */
+export function prefetchTrip(id: string) {
+  void queryClient.prefetchQuery({ queryKey: queryKeys.trip(id), queryFn: () => getTrip(id) });
+  void queryClient.prefetchQuery({
+    queryKey: queryKeys.tripPosts(id),
+    queryFn: () => fetchAllTripPosts(id),
+  });
 }

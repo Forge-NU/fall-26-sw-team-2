@@ -7,6 +7,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { ContentTokens } from "@/constants/content-tokens";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Palette, Radii, Spacing } from "@/constants/theme";
+import { imageSource } from '@/lib/image-source';
 
 export type Photo = Omit<MediaResponse, "mediaType"> & { mediaType: "image" };
 
@@ -174,7 +175,7 @@ function PhotoFrame({
         <AppText variant="caption">Photo unavailable</AppText>
       ) : (
         <Image
-          source={{ uri: photo.url }}
+          source={imageSource(photo.url)}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           accessibilityLabel={label}

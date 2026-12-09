@@ -14,6 +14,7 @@ import { Theme } from '@/constants/theme';
 import { setAuthTokenGetter } from '@/lib/auth';
 import { CurrentUserContext, type CurrentUser } from '@/lib/current-user';
 import { queryClient } from '@/lib/query-client';
+import { forgetSavedCache, useSavedCache } from '@/lib/query-persist';
 import { setSessionUser } from '@/lib/session';
 
 /**
@@ -30,7 +31,6 @@ function MockAuthGate({ children }: { children: ReactNode }) {
     setSessionUser(mockUser.id);
     return mockUser;
   });
-
   if (!user) {
     return (
       <View style={styles.center}>
@@ -49,6 +49,8 @@ function MockAuthGate({ children }: { children: ReactNode }) {
       </View>
     );
   }
+  // No saved cache here (DATA-1): the mock data, ids included, is made fresh
+  // on every launch, so a saved copy would point at trips that don't exist
   return (
     <CurrentUserContext.Provider
       value={{
@@ -96,10 +98,16 @@ function ClerkAuthGate({ children }: { children: ReactNode }) {
     if (sessionUserId === lastUserId.current) return;
     if (lastUserId.current !== null) {
       queryClient.clear();
+      // And the copy saved on the phone (DATA-1)
+      void forgetSavedCache(lastUserId.current);
       setProfileState(null);
     }
     lastUserId.current = sessionUserId;
   }, [isLoaded, sessionUserId]);
+
+  // The saved cache (DATA-1). Restored alongside the profile request below,
+  // after the clear above, and the screens wait for both.
+  const cacheRestored = useSavedCache(sessionUserId);
 
   useEffect(() => {
     if (!isSignedIn || !userId) return;
@@ -139,7 +147,7 @@ function ClerkAuthGate({ children }: { children: ReactNode }) {
   };
 
   // AUTH-01b: the spinner on a plain page while Clerk and the profile load
-  if (!isLoaded || (isSignedIn && (!profileState || profileState.userId !== userId))) {
+  if (!isLoaded || (isSignedIn && (!profileState || profileState.userId !== userId || !cacheRestored))) {
     return <View style={styles.center}><ActivityIndicator size="large" color={Theme.colors.iconActive} /></View>;
   }
   if (!isSignedIn) return <AuthScreen />;

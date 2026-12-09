@@ -73,6 +73,8 @@ function mockTrip(title: string, destination: string, startDate: string, endDate
     coverMediaId: null,
     saveCount: 0,
     savedByMe: false,
+    // Like the API, which sets it on every trip it returns
+    myRole: 'owner',
     createdAt: now,
     updatedAt: now,
   };
@@ -399,7 +401,7 @@ export function mockOthersTrip(
   endDate: string,
 ): TripResponse {
   seed();
-  const trip = { ...mockTrip(title, destination, startDate, endDate), owner };
+  const trip = { ...mockTrip(title, destination, startDate, endDate), owner, myRole: owner.id === me.id ? ('owner' as const) : null };
   trips.push(trip);
   return trip;
 }

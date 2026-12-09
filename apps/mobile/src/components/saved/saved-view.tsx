@@ -25,6 +25,7 @@ import { useOpenProfile } from '@/hooks/use-open-profile';
 import { useCurrentUser } from '@/lib/current-user';
 import { engagementKeys, uniqueById, type SaveTarget } from '@/lib/engagement-cache';
 import { sharePost } from '@/lib/share-post';
+import { usePullRefresh } from '@/hooks/use-pull-refresh';
 
 // Personal saved places use PLACE-1; Trips and Posts keep their existing lists.
 type SavedTab = SaveTarget | 'place';
@@ -225,6 +226,8 @@ function SavedPosts() {
     fetchPage: listSavedPosts,
   });
   useRefetchOnFocus('post');
+  // The spinner follows the user's pull, not a background refresh (DATA-1)
+  const pull = usePullRefresh(() => posts.refetch());
 
   return (
     <FlatList
@@ -255,8 +258,8 @@ function SavedPosts() {
       ListFooterComponent={<ListFooter list={posts} />}
       onEndReached={posts.loadMore}
       onEndReachedThreshold={0.5}
-      refreshing={posts.isRefetching && !posts.isFetchingNextPage}
-      onRefresh={() => void posts.refetch()}
+      refreshing={pull.refreshing}
+      onRefresh={pull.onRefresh}
       contentContainerStyle={[styles.content, styles.posts]}
     />
   );

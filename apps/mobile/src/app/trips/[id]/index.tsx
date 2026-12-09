@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { PostResponse, StoryResponse, TripResponse } from 'shared-types';
 
@@ -28,6 +28,7 @@ import { toggleSave } from '@/lib/engagement';
 import { shareTrip } from '@/lib/share-trip';
 import { defaultTab, fallbackDay, pageTarget, type TripTab } from '@/lib/trip-page';
 import { todayLocalIso, tripDays } from '@/utils/local-date';
+import { usePullRefresh } from '@/hooks/use-pull-refresh';
 
 type Params = {
   id: string;
@@ -41,7 +42,8 @@ type Params = {
 
 export default function TripScreen() {
   const { id, day, post, tab } = useLocalSearchParams<Params>();
-  const trip = useTrip(id);
+  // A copy from the card that was tapped shows the header at once (DATA-1)
+  const trip = useTrip(id, { fromCache: true });
   const posts = useTripPosts(id);
   // Not part of loading or errors: the page works without its stories
   const stories = useTripStories(id);
@@ -49,24 +51,27 @@ export default function TripScreen() {
 
   const data = trip.data;
   const queryClient = useQueryClient();
-  const refetch = () => {
-    void trip.refetch();
-    void posts.refetch();
-    void stories.refetch();
-    // The people line's list, and the owner's pending invites, if loaded
-    void queryClient.invalidateQueries({ queryKey: queryKeys.tripMembers(id), exact: true });
-    void queryClient.invalidateQueries({ queryKey: queryKeys.tripInvites(id), exact: true });
-  };
+  const refetch = () =>
+    Promise.all([
+      trip.refetch(),
+      posts.refetch(),
+      stories.refetch(),
+      // The people line's list, and the owner's pending invites, if loaded
+      queryClient.invalidateQueries({ queryKey: queryKeys.tripMembers(id), exact: true }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.tripInvites(id), exact: true }),
+    ]);
+  // The spinner follows the user's pull, not a background refresh (DATA-1)
+  const pull = usePullRefresh(refetch);
 
   return (
     <Screen
       gutters={false}
       edges={['top']}
       flushBottom
-      loading={trip.isPending || posts.isPending}
+      loading={!data && (trip.isPending || posts.isPending)}
       loadingFallback={<TripSkeleton />}
       {...tripScreenError(data && posts.data ? null : (trip.error ?? posts.error))}
-      onRetry={refetch}
+      onRetry={() => void refetch()}
       header={
         <ScreenHeader
           left={{ icon: 'chevron-left', label: 'Back', onPress: leaveTrip }}
@@ -82,9 +87,11 @@ export default function TripScreen() {
           dayParam={day}
           postParam={post}
           tabParam={tab}
-          refreshing={trip.isRefetching || posts.isRefetching}
-          onRefresh={refetch}
+          refreshing={pull.refreshing}
+          onRefresh={pull.onRefresh}
         />
+      ) : data && !posts.error ? (
+        <TripPreview trip={data} meId={user.id} linked={typeof post === 'string' || typeof day === 'string'} tabParam={tab} />
       ) : null}
     </Screen>
   );
@@ -261,6 +268,49 @@ function TabLayer({ active, children }: { active: boolean; children: ReactNode }
       importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}>
       {children}
     </View>
+  );
+}
+
+// The trip is known (from the card that was tapped, or a prefetch) but its
+// posts aren't yet: the real header, then skeletons where the posts go.
+// TripBody replaces it once they load, with the header in the same place.
+function TripPreview({
+  trip,
+  meId,
+  linked,
+  tabParam,
+}: {
+  trip: TripResponse;
+  meId: string;
+  linked: boolean;
+  tabParam?: string | string[];
+}) {
+  const onTrip = trip.owner.id === meId || trip.myRole != null;
+  const members = useTripMembers(trip.id, onTrip);
+  // The tab TripBody will open on, from the trip's own post count
+  const tab = defaultTab({ onTrip, postCount: trip.postCount, linked, tabParam });
+  return (
+    <ScrollView style={styles.flex} scrollEnabled={false}>
+      <TripHeader
+        trip={trip}
+        meId={meId}
+        today={todayLocalIso()}
+        onTrip={onTrip}
+        members={onTrip ? members.data?.items : undefined}
+        onOpenMembers={() => {}}
+        tab={onTrip ? tab : undefined}
+        onTabChange={onTrip ? () => {} : undefined}
+      />
+      <View style={styles.skeleton}>
+        <View style={styles.skeletonChips}>
+          <Skeleton height={ChipTokens.height} width="18%" />
+          <Skeleton height={ChipTokens.height} width="18%" />
+          <Skeleton height={ChipTokens.height} width="18%" />
+        </View>
+        <Skeleton height={Typography.title.lineHeight} width="50%" />
+        <Skeleton height={TripPageTokens.post.mediaHeight} />
+      </View>
+    </ScrollView>
   );
 }
 

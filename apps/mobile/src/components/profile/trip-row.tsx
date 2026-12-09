@@ -9,6 +9,7 @@ import { ProfileTokens } from '@/constants/profile-tokens';
 import { Radii, Spacing, Theme } from '@/constants/theme';
 import { placesLabel } from '@/lib/post-location';
 import { formatDateRange, formatShortDateRange } from '@/utils/local-date';
+import { prefetchTrip } from '@/lib/trip-cache';
 
 const T = ProfileTokens.tripRow;
 
@@ -31,6 +32,8 @@ export function TripRow({ trip, onPress }: { trip: TripResponse; onPress?: () =>
       accessibilityLabel={`${trip.title}${draft ? ', draft' : ''}, ${trip.destination}, ${dates}, ${places}`}
       disabled={!onPress}
       onPress={onPress}
+      // A head start on the trip page (DATA-1)
+      onPressIn={onPress ? () => prefetchTrip(trip.id) : undefined}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
       <Media seed={trip.id} url={trip.coverImageUrl ?? undefined} style={styles.cover} />
       <View style={styles.copy}>

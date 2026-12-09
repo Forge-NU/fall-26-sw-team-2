@@ -16,6 +16,7 @@ import { Colors, Radii, Spacing } from '@/constants/theme';
 import { TripCardTokens } from '@/constants/trip-card-tokens';
 import { displayName } from '@/lib/display-name';
 import { toggleSave } from '@/lib/engagement';
+import { prefetchTrip } from '@/lib/trip-cache';
 import { formatAge } from '@/utils/format-age';
 import { formatCount } from '@/utils/format-count';
 import { formatShortDateRange } from '@/utils/local-date';
@@ -93,7 +94,11 @@ export function TripCard({
         accessibilityLabel={`${trip.title}, ${place}, ${formatShortDateRange(trip.startDate, trip.endDate)}`}
         disabled={!onPress}
         onPress={onPress && (() => { tap(); onPress(); })}
-        onPressIn={heroSquish.pressIn}
+        onPressIn={() => {
+          heroSquish.pressIn();
+          // A head start on the trip page (DATA-1)
+          if (onPress) prefetchTrip(trip.id);
+        }}
         onPressOut={heroSquish.pressOut}
         style={[styles.hero, heroSquish.animatedStyle]}>
         <Media seed={trip.id} url={trip.coverImageUrl ?? undefined} iconSize={40} style={StyleSheet.absoluteFill} />
@@ -163,7 +168,10 @@ function CompactTripCard({ trip, ownerName, onPress }: { trip: TripResponse; own
       accessibilityLabel={`${trip.title}, ${meta}`}
       disabled={!onPress}
       onPress={onPress && (() => { tap(); onPress(); })}
-      onPressIn={pressIn}
+      onPressIn={() => {
+        pressIn();
+        if (onPress) prefetchTrip(trip.id);
+      }}
       onPressOut={pressOut}
       style={[styles.compact, animatedStyle]}>
       <Media seed={trip.id} url={trip.coverImageUrl ?? undefined} iconSize={40} style={styles.compactImage} />

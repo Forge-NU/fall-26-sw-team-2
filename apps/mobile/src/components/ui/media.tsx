@@ -4,6 +4,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { tintFor } from '@/utils/placeholder';
+import { imageSource } from '@/lib/image-source';
 
 type MediaProps = {
   /** Picks the placeholder tint, so the same item always looks the same. */
@@ -22,7 +23,7 @@ export function Media({ seed, url, iconSize = 22, style }: MediaProps) {
     <View style={[styles.frame, { backgroundColor: tintFor(seed) }, style]}>
       {showImage ? (
         <Image
-          source={{ uri: url }}
+          source={imageSource(url)}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           onError={() => setFailedUrl(url)}
