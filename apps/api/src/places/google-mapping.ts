@@ -48,6 +48,9 @@ export const AUTOCOMPLETE_FIELDS =
   'suggestions.placePrediction.placeId,suggestions.placePrediction.text,suggestions.placePrediction.structuredFormat,suggestions.placePrediction.types';
 export const DETAILS_FIELDS =
   'id,displayName,formattedAddress,addressComponents,location,types';
+// What a stored Google row needs (LOC-7 #262): coordinates and types for the
+// category. Essentials only, the cheapest tier with a location.
+export const POINT_FIELDS = 'id,location,types';
 export const NEARBY_FIELDS = DETAILS_FIELDS.split(',')
   .map((f) => `places.${f}`)
   .join(',');

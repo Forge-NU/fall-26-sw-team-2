@@ -9,6 +9,8 @@ import { Prisma } from '../generated/prisma/client';
 
 export const CUSTOM_PROVIDER = 'custom';
 
+export const GOOGLE_PROVIDER = 'google';
+
 // Places from search are 'google' (points of interest, LOC-6 #261) or
 // 'geoapify' (areas, and points of interest from before LOC-6); rows from
 // before LOC-4 are 'mapbox' until the staging cleanup. Code that asks "is

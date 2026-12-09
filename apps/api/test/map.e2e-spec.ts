@@ -622,9 +622,12 @@ describe('Map (e2e)', () => {
     });
 
     it('finds a Google place by its place ID (LOC-6)', async () => {
+      // LOC-7: a Google row stores no name, only its point and fetch time
       const google = await place(-45.1, -140.1, {
         provider: 'google',
         providerPlaceId: `ChIJ_map_${randomUUID()}`,
+        name: null,
+        coordinatesFetchedAt: new Date(),
       });
       const found = await http()
         .get('/api/locations/lookup')

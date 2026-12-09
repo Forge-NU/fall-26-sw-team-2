@@ -98,7 +98,8 @@ export class ApiStack extends Stack {
     const clerkEnv = Object.fromEntries(
       CLERK_SECRET_KEYS.map((key) => [key, ecs.Secret.fromSecretsManager(clerkSecret, key)]),
     );
-    // Only the API service searches places; the cleanup task doesn't need it
+    // Only the API service searches Geoapify. Google Places goes to both: the
+    // cleanup task refreshes Google coordinates (#262 LOC-7).
     const geoapifyEnv = Object.fromEntries(
       GEOAPIFY_SECRET_KEYS.map((key) => [key, ecs.Secret.fromSecretsManager(geoapifySecret, key)]),
     );
@@ -258,7 +259,8 @@ export class ApiStack extends Stack {
       command: ['node', 'dist/src/stories/cleanup.main.js'],
       logging: ecs.LogDrivers.awsLogs({ streamPrefix: 'cleanup', logGroup: cleanupLogs }),
       environment: sharedEnvironment,
-      secrets: databaseEnv,
+      // Google Places for the coordinate refresh (#262 LOC-7)
+      secrets: { ...databaseEnv, ...googlePlacesEnv },
     });
     cleanupTask.addToTaskRolePolicy(
       new iam.PolicyStatement({

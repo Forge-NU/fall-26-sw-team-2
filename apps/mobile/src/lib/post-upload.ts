@@ -128,13 +128,16 @@ export async function submitPostDraft(
           return { status: 'created', post: existing };
         }
         if (!isExpiredPinError(location, error.status, error.message)) throw error;
+        // A pin always has its point; only Google places can lose theirs (LOC-7)
+        const { latitude, longitude } = location.location;
+        if (latitude === null || longitude === null) throw error;
         // The draft sat long enough for the unused pin to be cleaned up: drop it again
         if (signedOut()) throw new Error('Signed out');
         const pin = await resolveLocation({
           kind: 'pin',
           name: location.location.name,
-          latitude: location.location.latitude,
-          longitude: location.location.longitude,
+          latitude,
+          longitude,
         });
         draft = { ...draft, location: pin };
         await save(draft);

@@ -16,6 +16,8 @@ import {
 import {
   AUTOCOMPLETE_FIELDS,
   DETAILS_FIELDS,
+  POINT_FIELDS,
+  categoryFromGoogle,
   GOOGLE_CATEGORY_TYPES,
   NEARBY_FIELDS,
   placeProviderOf,
@@ -34,6 +36,14 @@ import {
   type GeoapifyResult,
   type GeoapifyResults,
 } from './geoapify-mapping';
+
+/** What a Google row stores: its coordinates and our category */
+export type GooglePoint = {
+  placeId: string;
+  latitude: number;
+  longitude: number;
+  category: LocationCategory | null;
+};
 
 const SUGGESTION_LIMIT = 8;
 // Nearby Search returns at most 20
@@ -136,6 +146,29 @@ export class PlacesService {
         : await this.geoapifyDetails(placeId);
     if (!place) throw new NotFoundException('Place not found');
     return place;
+  }
+
+  /**
+   * Only what a Google row may store (LOC-7 #262): the place's coordinates
+   * and our category from its types. Essentials fields only. A sessionToken
+   * ends the autocomplete session the place was picked from.
+   */
+  async googlePoint(
+    placeId: string,
+    sessionToken?: string,
+  ): Promise<GooglePoint> {
+    const data = await this.google.get<GooglePlace>(
+      `/places/${encodeURIComponent(placeId)}`,
+      POINT_FIELDS,
+      sessionToken ? { sessionToken } : {},
+    );
+    if (!data.location) throw new GooglePlaceNotFoundError();
+    return {
+      placeId: data.id || placeId,
+      latitude: data.location.latitude,
+      longitude: data.location.longitude,
+      category: categoryFromGoogle(data.types),
+    };
   }
 
   private async googleDetails(

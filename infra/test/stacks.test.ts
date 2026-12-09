@@ -101,6 +101,17 @@ describe('YujiStagingApi', () => {
     });
   });
 
+  it('gives the cleanup task the Google Places key for the coordinate refresh', () => {
+    api.hasResourceProperties('AWS::ECS::TaskDefinition', {
+      ContainerDefinitions: [
+        Match.objectLike({
+          Name: 'cleanup',
+          Secrets: Match.arrayWith([Match.objectLike({ Name: 'GOOGLE_PLACES_API_KEY' })]),
+        }),
+      ],
+    });
+  });
+
   it('opens Postgres only to the API security group', () => {
     data.hasResourceProperties('AWS::EC2::SecurityGroup', {
       GroupDescription: Match.stringLikeRegexp('Postgres'),

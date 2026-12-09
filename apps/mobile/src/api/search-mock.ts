@@ -35,9 +35,9 @@ export function createSearchMock(data: SearchPreview = createSearchFixtures(), l
     const q = request.q.trim().replace(/\s+/g, ' ').toLowerCase();
     const words = q.split(' ').filter(word => [...word].length >= 2);
     const matches = (text: string) => words.length > 0 && words.every(word => text.toLowerCase().includes(word));
-    const within = (point: { latitude: number; longitude: number } | null) => request.radiusKm === undefined
-      || (point !== null && request.lat !== undefined && request.lng !== undefined
-        && distanceKm(point, request.lat, request.lng) <= request.radiusKm);
+    const within = (point: { latitude: number | null; longitude: number | null } | null) => request.radiusKm === undefined
+      || (point !== null && point.latitude !== null && point.longitude !== null && request.lat !== undefined && request.lng !== undefined
+        && distanceKm({ latitude: point.latitude, longitude: point.longitude }, request.lat, request.lng) <= request.radiusKm);
     const placeRating = (id: string | undefined) => data.places.find(place => place.id === id)?.rating;
     const rated = (id: string | undefined) => request.minRating === undefined
       || (placeRating(id)?.average ?? 0) >= request.minRating;

@@ -1,4 +1,4 @@
-import type { LocationCategory, LocationResponse } from 'shared-types';
+import type { LocationCategory, LocationResponse, PinnedLocation } from 'shared-types';
 
 // Shared identities for the named places used by map, trip and save fixtures.
 // IDs are explicit fixtures, not a runtime merge of places with similar names.
@@ -7,7 +7,7 @@ function place(
   latitude: number, longitude: number, category: LocationCategory,
   rating: LocationResponse['rating'] = null,
   area: string | null = null,
-): LocationResponse {
+): PinnedLocation {
   return {
     id, provider: 'geoapify', providerPlaceId, name, city, area, latitude, longitude,
     address: null, region: null, countryCode: 'PT', category, rating,

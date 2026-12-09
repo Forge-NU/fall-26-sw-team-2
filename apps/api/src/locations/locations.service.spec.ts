@@ -18,11 +18,12 @@ describe('LocationsService', () => {
       findUnique: jest.fn(),
       findUniqueOrThrow: jest.fn(),
       create: jest.fn(),
+      update: jest.fn(),
       updateMany: jest.fn(),
     },
   };
 
-  const mockPlacesService = { details: jest.fn() };
+  const mockPlacesService = { details: jest.fn(), googlePoint: jest.fn() };
 
   const userId = 'user_dropper';
 
@@ -62,6 +63,8 @@ describe('LocationsService', () => {
     category: 'food' as const,
     ratingCount: 3,
     ratingSum: 13,
+    coordinatesFetchedAt: null,
+    unavailableAt: null,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
   };
@@ -259,6 +262,105 @@ describe('LocationsService', () => {
           bucketItems: [],
         }).savedByMe,
       ).toBe(true);
+    });
+  });
+
+  describe('resolve a Google place (LOC-7)', () => {
+    const googleId = 'ChIJ_tatte_harvard_square';
+    const googleRow = {
+      ...mockRow,
+      provider: 'google',
+      providerPlaceId: googleId,
+      name: null,
+      address: null,
+      city: null,
+      region: null,
+      countryCode: null,
+      area: null,
+      coordinatesFetchedAt: new Date('2026-12-01T00:00:00.000Z'),
+      createdBy: null,
+      saves: [],
+      bucketItems: [],
+    };
+    const point = {
+      placeId: googleId,
+      latitude: 42.3726,
+      longitude: -71.117,
+      category: 'food' as const,
+    };
+
+    it('stores only the place ID, coordinates, when they were fetched and the category', async () => {
+      mockPlacesService.googlePoint.mockResolvedValue(point);
+      mockPrismaService.location.upsert.mockResolvedValue(googleRow);
+      await service.resolve(userId, {
+        kind: 'place',
+        placeId: googleId,
+        sessionToken: 'session-token-1',
+      });
+      expect(mockPlacesService.googlePoint).toHaveBeenCalledWith(
+        googleId,
+        'session-token-1',
+      );
+      expect(mockPlacesService.details).not.toHaveBeenCalled();
+      const [[{ create }]] = mockPrismaService.location.upsert.mock.calls as [
+        [{ create: Record<string, unknown> }],
+      ];
+      expect(Object.keys(create).sort()).toEqual(
+        [
+          'category',
+          'coordinatesFetchedAt',
+          'latitude',
+          'longitude',
+          'provider',
+          'providerPlaceId',
+        ].sort(),
+      );
+      expect(create).toMatchObject({
+        provider: 'google',
+        providerPlaceId: googleId,
+        latitude: 42.3726,
+        category: 'food',
+      });
+    });
+
+    it('returns a Google place already on Yuji without calling Google', async () => {
+      mockPrismaService.location.findUnique.mockResolvedValue(googleRow);
+      const result = await service.resolve(userId, {
+        kind: 'place',
+        placeId: googleId,
+      });
+      expect(mockPlacesService.googlePoint).not.toHaveBeenCalled();
+      expect(result).toMatchObject({
+        location: { provider: 'google', name: 'Place', latitude: 38.697464 },
+      });
+    });
+
+    it('fetches coordinates again for a row whose coordinates expired', async () => {
+      mockPrismaService.location.findUnique.mockResolvedValue({
+        ...googleRow,
+        latitude: null,
+        longitude: null,
+      });
+      mockPlacesService.googlePoint.mockResolvedValue(point);
+      const result = await service.resolve(userId, {
+        kind: 'place',
+        placeId: googleId,
+      });
+      expect(mockPrismaService.location.update).toHaveBeenCalledWith({
+        where: { id: googleRow.id },
+        data: expect.objectContaining({
+          latitude: 42.3726,
+          longitude: -71.117,
+        }) as unknown,
+      });
+      expect(result).toMatchObject({ location: { latitude: 42.3726 } });
+    });
+
+    it('marks a place Google removed as unavailable in the response', () => {
+      expect(
+        toLocation({ ...googleRow, unavailableAt: new Date() }),
+      ).toMatchObject({ unavailable: true, name: 'Place' });
+      expect(toLocation(googleRow)).not.toHaveProperty('unavailable');
     });
   });
 

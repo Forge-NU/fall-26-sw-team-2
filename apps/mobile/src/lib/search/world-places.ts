@@ -30,8 +30,11 @@ export function isSamePlace(app: AppPlace, suggestion: PlaceSuggestion): boolean
   if (app.provider === 'custom') return false;
   if (app.providerPlaceId && app.providerPlaceId === suggestion.placeId) return true;
   const { latitude, longitude } = suggestion;
-  if (latitude === null || longitude === null) return false;
-  return normalize(app.name) === normalize(suggestion.name) && meters(app, { latitude, longitude }) <= SAME_PLACE_METERS;
+  if (latitude === null || longitude === null || app.latitude === null || app.longitude === null) return false;
+  return (
+    normalize(app.name) === normalize(suggestion.name) &&
+    meters({ latitude: app.latitude, longitude: app.longitude }, { latitude, longitude }) <= SAME_PLACE_METERS
+  );
 }
 
 /** The suggestions that aren't one of `appPlaces` */
