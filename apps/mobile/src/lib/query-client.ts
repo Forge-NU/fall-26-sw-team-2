@@ -1,6 +1,7 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 
 import { ApiError, getErrorMessage } from '@/api/client';
+import { CancelledOnlineAction } from '@/lib/online-actions';
 import { showToast } from '@/lib/toast';
 
 declare module '@tanstack/react-query' {
@@ -12,6 +13,7 @@ declare module '@tanstack/react-query' {
 }
 
 function toastError(error: unknown) {
+  if (error instanceof CancelledOnlineAction) return;
   showToast({ message: getErrorMessage(error), variant: 'error' });
 }
 

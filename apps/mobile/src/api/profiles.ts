@@ -80,6 +80,7 @@ export const getFollowStatus = withMock<[id: string, signal?: AbortSignal], Foll
 });
 
 export const followUser = withMock<[id: string], void>({
+  queueOffline: true,
   live: true,
   real: async (id) => {
     await apiRequest('POST', `${userPath(id)}/follow`);
@@ -94,6 +95,7 @@ export const followUser = withMock<[id: string], void>({
 });
 
 export const unfollowUser = withMock<[id: string], void>({
+  queueOffline: true,
   live: true,
   real: (id) => apiRequest('DELETE', `${userPath(id)}/follow`),
   mock: async (id) => {

@@ -11,6 +11,7 @@ import { tokenCache } from "@clerk/expo/token-cache";
 import type { ReactNode } from "react";
 
 import { getMockMode } from "@/api/mock";
+import { ConnectivityProvider } from "@/components/connectivity-provider";
 import { AnimatedSplashOverlay } from "@/components/animated-icon";
 import { PlaceSaveProvider } from "@/components/saved/place-save-provider";
 import { AuthGate } from "@/components/auth-gate";
@@ -65,6 +66,7 @@ export default function TabLayout() {
     <AuthProvider>
       <QueryClientProvider client={queryClient}>
         <ThemeProvider value={navigationTheme}>
+          <ConnectivityProvider>
           <ToastProvider>
             <AnimatedSplashOverlay />
             <AuthGate>
@@ -101,6 +103,7 @@ export default function TabLayout() {
               </PlaceSaveProvider>
             </AuthGate>
           </ToastProvider>
+          </ConnectivityProvider>
         </ThemeProvider>
       </QueryClientProvider>
     </AuthProvider>

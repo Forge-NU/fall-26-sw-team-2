@@ -1,5 +1,6 @@
 import type { ApiErrorResponse, PaginatedResponse } from 'shared-types';
 
+import { runWhenOnline } from '@/lib/online-actions';
 import { ApiError } from '@/api/client';
 
 /**
@@ -18,6 +19,8 @@ export function getMockMode(): MockMode {
 type Endpoint<Args extends unknown[], Result> = {
   /** Set to true once the real endpoint is merged */
   live: boolean;
+  /** Queue idempotent social actions while offline, in real and mock modes. */
+  queueOffline?: boolean;
   real: (...args: Args) => Promise<Result>;
   mock: (...args: Args) => Promise<Result>;
 };
@@ -29,13 +32,15 @@ type Endpoint<Args extends unknown[], Result> = {
  */
 export function withMock<Args extends unknown[], Result>({
   live,
+  queueOffline = false,
   real,
   mock,
 }: Endpoint<Args, Result>): (...args: Args) => Promise<Result> {
   return (...args) => {
     const mode = getMockMode();
     const useMock = mode === 'all' || (mode === 'auto' && !live);
-    return useMock ? mock(...args) : real(...args);
+    const send = () => useMock ? mock(...args) : real(...args);
+    return queueOffline ? runWhenOnline(send) : send();
   };
 }
 
