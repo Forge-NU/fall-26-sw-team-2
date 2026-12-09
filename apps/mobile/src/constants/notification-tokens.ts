@@ -9,10 +9,10 @@ export const NotificationTokens = {
   badgeOffset: 4,
   badgeBackground: Palette.coral500, // action/primary
   badgeRingColor: Palette.white,
-  /** Inbox rows */
-  avatarSize: 'small' as AvatarSize,
-  stateIconSize: 14,
+  /** Inbox rows: Avatar 40 and a 16 state icon (NOTIF-02) */
+  avatarSize: 'row' as AvatarSize,
+  stateIconSize: 16,
   /** The dot on rows that were unread when the inbox opened */
-  unreadDotSize: 8,
+  unreadDotSize: 10,
   unreadDot: Palette.coral500,
 } as const;

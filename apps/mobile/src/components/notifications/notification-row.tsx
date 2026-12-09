@@ -133,8 +133,10 @@ const styles = StyleSheet.create({
   main: { flex: 1, minWidth: 0, gap: Spacing.half },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   name: { flex: 1 },
-  buttons: { flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.two },
-  state: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, marginTop: Spacing.two },
+  // 12 under the time to the buttons, 8 to an answered invite's state (NOTIF-02),
+  // less the text's own 2 gap
+  buttons: { flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.twelve - Spacing.half },
+  state: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, marginTop: Spacing.two - Spacing.half },
   dot: {
     width: T.unreadDotSize,
     height: T.unreadDotSize,
