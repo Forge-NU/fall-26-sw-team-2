@@ -22,12 +22,14 @@ const savePath = (target: SaveTarget, id: string) =>
   `${target === 'post' ? postPath(id) : tripPath(id)}/save`;
 
 export const likePost = withMock<[id: string], LikeStatusResponse>({
+  queueOffline: true,
   live: true,
   real: (id) => apiRequest('POST', `${postPath(id)}/like`),
   mock: (id) => mockSetLike(id, true),
 });
 
 export const unlikePost = withMock<[id: string], LikeStatusResponse>({
+  queueOffline: true,
   live: true,
   real: (id) => apiRequest('DELETE', `${postPath(id)}/like`),
   mock: (id) => mockSetLike(id, false),
@@ -48,12 +50,14 @@ export const listPostLikes = withMock<
 });
 
 export const saveItem = withMock<[target: SaveTarget, id: string], SaveStatusResponse>({
+  queueOffline: true,
   live: true,
   real: (target, id) => apiRequest('POST', savePath(target, id)),
   mock: (target, id) => mockSetSave(target, id, true),
 });
 
 export const unsaveItem = withMock<[target: SaveTarget, id: string], SaveStatusResponse>({
+  queueOffline: true,
   live: true,
   real: (target, id) => apiRequest('DELETE', savePath(target, id)),
   mock: (target, id) => mockSetSave(target, id, false),
@@ -96,6 +100,7 @@ export const listSavedPosts = withMock<
 // until #103 merges, so these 404 against a local API before then.
 
 export const followUser = withMock<[id: string], void>({
+  queueOffline: true,
   live: true,
   real: async (id) => {
     await apiRequest('POST', `/api/users/${encodeURIComponent(id)}/follow`);
@@ -106,6 +111,7 @@ export const followUser = withMock<[id: string], void>({
 });
 
 export const unfollowUser = withMock<[id: string], void>({
+  queueOffline: true,
   live: true,
   real: async (id) => {
     await apiRequest('DELETE', `/api/users/${encodeURIComponent(id)}/follow`);

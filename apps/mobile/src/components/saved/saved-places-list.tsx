@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState, type ReactElement } from 'react';
 import {
@@ -13,7 +13,6 @@ import type { SavedPlaceResponse } from 'shared-types';
 
 import { listSavedPlaces } from '@/api/places';
 import { ListEmpty, ListFooter } from '@/components/content/list-states';
-import { EmptyState } from '@/components/ui/empty-state';
 import { AppText } from '@/components/ui/app-text';
 import { LocationSave } from '@/components/saved/place-save-provider';
 import { SwipeRow } from '@/components/ui/swipe-row';
@@ -30,13 +29,25 @@ type Props = {
 export function SavedPlacesList({ contentContainerStyle }: Props) {
   const client = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
+  const [focusRefreshing, setFocusRefreshing] = useState(false);
   const list = useInfiniteList<SavedPlaceResponse>({
     queryKey: placeKeys.saved,
     fetchPage: listSavedPlaces,
   });
   useFocusEffect(
     useCallback(() => {
-      void client.invalidateQueries({ queryKey: placeKeys.saved });
+      let active = true;
+      const filters = {
+        queryKey: placeKeys.saved,
+        exact: true,
+        stale: true,
+        predicate: (query: { state: { status: string } }) => query.state.status === 'success',
+      };
+      setFocusRefreshing(onlineManager.isOnline() && client.getQueryCache().findAll(filters).length > 0);
+      void client.refetchQueries(filters).finally(() => {
+        if (active) setFocusRefreshing(false);
+      });
+      return () => { active = false; };
     }, [client]),
   );
   const items = [
@@ -50,28 +61,21 @@ export function SavedPlacesList({ contentContainerStyle }: Props) {
       contentContainerStyle={[contentContainerStyle, styles.list]}
       renderItem={({ item }) => <SavedPlaceRow item={item} />}
       ListEmptyComponent={
-        list.isPending || list.isError ? (
-          <ListEmpty
-            list={list}
-            title="No saved places yet"
-            errorWhat="your saved places"
-          />
-        ) : (
-          <EmptyState
-            variant="badge"
-            icon="location-outline"
-            title="No saved places yet"
-            description="Tap + next to any place and it shows up here."
-            style={styles.empty}
-          />
-        )
+        <ListEmpty
+          list={list}
+          badge
+          icon="location-outline"
+          title="No saved places yet"
+          description="Tap + next to any place and it shows up here."
+          errorWhat="your saved places"
+        />
       }
       ListFooterComponent={<ListFooter list={list} />}
       onEndReached={list.loadMore}
       onEndReachedThreshold={0.5}
       // Background reconciliation after Remove/Undo must not pull the native
       // refresh control open and change the list's content inset.
-      refreshing={refreshing}
+      refreshing={refreshing || focusRefreshing}
       onRefresh={() => {
         setRefreshing(true);
         void list.refetch().finally(() => setRefreshing(false));
@@ -112,8 +116,7 @@ function SavedPlaceRow({ item }: { item: SavedPlaceResponse }) {
 }
 
 const styles = StyleSheet.create({
-  empty: { alignSelf: 'center', marginTop: Spacing.five },
-  list: { gap: 0, paddingTop: Spacing.three },
+  list: { gap: 0 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
