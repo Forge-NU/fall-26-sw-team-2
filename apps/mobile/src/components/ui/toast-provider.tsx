@@ -27,8 +27,18 @@ type ToastContextValue = {
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
-export function ToastProvider({ children }: { children: ReactNode }) {
-  const insets = useSafeAreaInsets();
+type ToastProviderProps = {
+  /**
+   * Inside a sheet: the toast sits just under the sheet's top edge, not below
+   * the status bar, and a bottom toast skips the tab bar
+   */
+  contained?: boolean;
+  children: ReactNode;
+};
+
+export function ToastProvider({ contained = false, children }: ToastProviderProps) {
+  const safeInsets = useSafeAreaInsets();
+  const insets = contained ? { top: 0, bottom: 0 } : safeInsets;
   const motion = useMotion();
   const [toast, setToast] = useState<ToastOptions | null>(null);
   const [toastKey, setToastKey] = useState(0);
@@ -88,7 +98,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             style={[
               styles.overlay,
               bottom
-                ? { bottom: insets.bottom + BottomTabInset + ToastTokens.screenMargin }
+                ? { bottom: insets.bottom + (contained ? 0 : BottomTabInset) + ToastTokens.screenMargin }
                 : { top: insets.top + ToastTokens.screenMargin },
             ]}>
             {/* Slides in from its edge on a soft spring and fades out. Keyed on the

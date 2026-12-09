@@ -22,3 +22,17 @@ test('empty notifications cannot replace a useful message', () => {
     assert.equal(received.length, 1);
   } finally { cleanup(); }
 });
+
+test('only the newest provider shows a toast, so a sheet host and the root never both do', () => {
+  const root = [];
+  const sheet = [];
+  const cleanupRoot = subscribeToToasts(options => root.push(options));
+  try {
+    const cleanupSheet = subscribeToToasts(options => sheet.push(options));
+    showToast({ message: 'While the sheet is up' });
+    cleanupSheet();
+    showToast({ message: 'After it closes' });
+    assert.deepEqual(sheet.map(t => t.message), ['While the sheet is up']);
+    assert.deepEqual(root.map(t => t.message), ['After it closes']);
+  } finally { cleanupRoot(); }
+});
