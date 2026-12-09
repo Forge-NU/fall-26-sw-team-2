@@ -137,7 +137,9 @@ const styles = StyleSheet.create({
     paddingRight: Spacing.one,
   },
   pressed: { opacity: ContentTokens.pressedOpacity },
-  row: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.three },
+  // One line: wrapping inside a card's half-width side stacked likes over
+  // comments on some saved posts (SAVED-02)
+  row: { flexDirection: "row", gap: Spacing.three },
   stat: {
     flexDirection: "row",
     alignItems: "center",

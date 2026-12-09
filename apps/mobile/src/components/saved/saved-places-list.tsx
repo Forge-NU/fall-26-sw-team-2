@@ -112,8 +112,10 @@ function SavedPlaceRow({ item }: { item: SavedPlaceResponse }) {
 }
 
 const styles = StyleSheet.create({
-  empty: { alignSelf: 'center', marginTop: Spacing.five },
-  list: { gap: 0, paddingTop: Spacing.three },
+  // The badge state brings its own padding, right under the tabs (SAVED-04c)
+  empty: { alignSelf: 'center' },
+  // The screen already spaces the list 16 from the tabs (SAVED-03a)
+  list: { gap: 0 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

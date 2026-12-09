@@ -14,7 +14,8 @@ export const ToastTokens = {
   screenMargin: 16,
 
   typography: Typography.subhead,
-  actionTypography: Typography.headline,
+  // Undo in Label, 13 bold (SAVED-03c)
+  actionTypography: Typography.label,
 
   variants: {
     success: { background: Palette.green50, icon: Palette.green600, text: Palette.green800, glyph: 'checkmark-circle' },
