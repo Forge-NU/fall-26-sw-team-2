@@ -3,6 +3,7 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import { useState } from 'react';
 
 import { PostChooserSheet } from '@/components/post-chooser-sheet';
+import { afterSheetsClose } from '@/lib/sheet-queue';
 import { Palette } from '@/constants/theme';
 
 /**
@@ -50,11 +51,12 @@ export default function TabsLayout() {
         onClose={() => setChooserOpen(false)}
         onCreateTrip={() => {
           setChooserOpen(false);
-          router.push('/trips/new');
+          // Both open as modals, which iOS only presents once the sheet is gone
+          afterSheetsClose(() => router.push('/trips/new'));
         }}
         onPostStory={() => {
           setChooserOpen(false);
-          router.push('/story/new');
+          afterSheetsClose(() => router.push('/story/new'));
         }}
       />
     </>

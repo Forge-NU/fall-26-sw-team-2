@@ -8,6 +8,8 @@ export const SheetTokens = {
   background: Palette.white,
   paddingHorizontal: Spacing.three,
   paddingTop: Spacing.two,
+  // On iOS the system sheet draws its own grabber in the top 20 points
+  nativePaddingTop: Spacing.four,
   handle: { width: 36, height: 5, color: Palette.neutral300 },
   // The round close button in the title row (Bottom sheet shell)
   close: { button: 32, glyph: 18, target: 44, background: Palette.neutral100 }, // bg/subtle

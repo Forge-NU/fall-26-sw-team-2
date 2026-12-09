@@ -18,19 +18,24 @@ const SavePlaceContext = createContext<(place: LocationResponse) => void>(
 );
 export function PlaceSaveProvider({ children }: { children: ReactNode }) {
   const [place, setPlace] = useState<LocationResponse | null>(null);
+  // The sheet stays mounted after closing until it has slid away
+  const [open, setOpen] = useState(false);
   return (
     <SavePlaceContext.Provider
       value={(place) => {
         Keyboard.dismiss();
         if (getMockMode() === 'all') mockRememberPlace(place);
         setPlace(place);
+        setOpen(true);
       }}>
       {children}
       {place && (
         <SavePlaceSheet
           key={place.id}
           place={place}
-          onClose={() => setPlace(null)}
+          visible={open}
+          onClose={() => setOpen(false)}
+          onClosed={() => setPlace((current) => (open ? current : null))}
         />
       )}
     </SavePlaceContext.Provider>

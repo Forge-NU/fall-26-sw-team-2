@@ -31,10 +31,15 @@ import { showToast } from '@/lib/toast';
 
 export function SavePlaceSheet({
   place,
+  visible = true,
   onClose,
+  onClosed,
 }: {
   place: LocationResponse;
+  visible?: boolean;
   onClose: () => void;
+  /** Once the sheet has finished sliding away */
+  onClosed?: () => void;
 }) {
   const client = useQueryClient();
   const window = useWindowDimensions();
@@ -117,9 +122,10 @@ export function SavePlaceSheet({
   return (
     <BottomSheet
       toastHost
-      visible={!leaving}
+      visible={visible && !leaving}
       onDismiss={() => {
         if (leaving) newTrip();
+        onClosed?.();
       }}
       onClose={onClose}
       title="Save place"

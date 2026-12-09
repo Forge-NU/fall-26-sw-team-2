@@ -1,4 +1,10 @@
-import { type ReactNode } from 'react';
+import { BottomSheet as NativeSheet, Group, Host, RNHostView } from '@expo/ui/swift-ui';
+import {
+  presentationBackground,
+  presentationCornerRadius,
+  presentationDragIndicator,
+} from '@expo/ui/swift-ui/modifiers';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { SlideInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +14,7 @@ import { SheetTokens } from '@/constants/sheet-tokens';
 import { Radii, Spacing, Theme } from '@/constants/theme';
 import { ToastProvider } from '@/components/ui/toast-provider';
 import { SheetButton } from '@/components/ui/sheet-button';
+import { sheetDismissed, sheetOpened } from '@/lib/sheet-queue';
 
 type BottomSheetProps = {
   visible: boolean;
@@ -28,7 +35,13 @@ type BottomSheetProps = {
   children: ReactNode;
 };
 
-/** Dimmed modal sheet shared by the Post chooser and the story composer pickers. */
+/**
+ * The app's bottom sheet: Post chooser, trip chooser, Save a place, Filters,
+ * Members, Edit note and the story date. On iOS it's the system sheet
+ * (SwiftUI's, through @expo/ui), so it slides, follows a drag, dismisses on a
+ * swipe down and sizes to its content the way iPhone sheets do. Elsewhere it's
+ * a dimmed modal with the same content.
+ */
 export function BottomSheet({
   visible,
   onClose,
@@ -42,12 +55,80 @@ export function BottomSheet({
 }: BottomSheetProps) {
   const insets = useSafeAreaInsets();
 
+  // A sheet mounted already open is presented a frame later, once its host is
+  // on screen: SwiftUI ignores a sheet asked for before then
+  const [hostReady, setHostReady] = useState(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setHostReady(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  // Counted while up, so afterSheetsClose can wait for it (iOS can't present
+  // a modal route over a sheet that's still closing)
+  const counted = useRef(false);
+  const finished = () => {
+    if (counted.current) {
+      counted.current = false;
+      sheetDismissed();
+    }
+    onDismiss?.();
+  };
+  useEffect(() => {
+    if (visible && !counted.current) {
+      counted.current = true;
+      sheetOpened();
+    }
+  }, [visible]);
+  // A sheet unmounted while up still counts as closed
+  useEffect(
+    () => () => {
+      if (counted.current) {
+        counted.current = false;
+        sheetDismissed();
+      }
+    },
+    [],
+  );
+
+  if (Platform.OS === 'ios') {
+    const body = (
+      <View style={[styles.nativeSheet, grouped && styles.groupedSheet, { gap }]}>
+        <Heading title={title} subtitle={subtitle} grouped={grouped} onClose={onClose} />
+        {children}
+      </View>
+    );
+    return (
+      // The sheet has no anchor on screen, so its host takes up no space
+      <Host style={styles.host}>
+        <NativeSheet
+          isPresented={visible && hostReady}
+          onIsPresentedChange={(presented) => {
+            if (!presented) onClose();
+          }}
+          onDismiss={finished}
+          fitToContents>
+          <Group
+            modifiers={[
+              presentationDragIndicator('visible'),
+              presentationCornerRadius(SheetTokens.radius),
+              presentationBackground(grouped ? SheetTokens.grouped.background : SheetTokens.background),
+            ]}>
+            {/* Width from the sheet, height from the content */}
+            <RNHostView matchContents={{ vertical: true }}>
+              {toastHost ? <ToastProvider>{body}</ToastProvider> : body}
+            </RNHostView>
+          </Group>
+        </NativeSheet>
+      </Host>
+    );
+  }
+
   const content = (
     <>
-      {/* Lifts the sheet above the keyboard when it has text fields. Android
+      {/* Lifts the sheet above the keyboard when it has text fields:
           needs it too: edge-to-edge (SDK 58) stops the window resizing. */}
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior="height"
         style={styles.root}>
         <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel="Close" />
         <Animated.View
@@ -60,32 +141,48 @@ export function BottomSheet({
           <View style={styles.handleRow}>
             <View style={styles.handle} />
           </View>
-          <View style={styles.heading}>
-            <View style={styles.headingText}>
-              <AppText variant="title" accessibilityRole="header">
-                {title}
-              </AppText>
-              {subtitle && (
-                <AppText variant="subhead" color="textSecondary">
-                  {subtitle}
-                </AppText>
-              )}
-            </View>
-            <SheetButton icon="x" accessibilityLabel="Close" onPress={onClose} onGray={grouped} />
-          </View>
+          <Heading title={title} subtitle={subtitle} grouped={grouped} onClose={onClose} />
           {children}
         </Animated.View>
       </KeyboardAvoidingView>
     </>
   );
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} onDismiss={onDismiss}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} onDismiss={finished}>
       {toastHost ? <ToastProvider>{content}</ToastProvider> : content}
     </Modal>
   );
 }
 
+/** The Bottom sheet shell's title row: title, optional subtitle, round close button */
+function Heading({ title, subtitle, grouped, onClose }: { title: string; subtitle?: string; grouped: boolean; onClose: () => void }) {
+  return (
+    <View style={styles.heading}>
+      <View style={styles.headingText}>
+        <AppText variant="title" accessibilityRole="header">
+          {title}
+        </AppText>
+        {subtitle && (
+          <AppText variant="subhead" color="textSecondary">
+            {subtitle}
+          </AppText>
+        )}
+      </View>
+      <SheetButton icon="x" accessibilityLabel="Close" onPress={onClose} onGray={grouped} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  host: { position: 'absolute', width: 0, height: 0 },
+  // The system draws the grabber, corners and background; this is the padding inside.
+  // The system grabber sits in the top 20 points, so the title starts below it
+  // The system sheet keeps its content clear of the home indicator itself
+  nativeSheet: {
+    paddingTop: SheetTokens.nativePaddingTop,
+    paddingBottom: Spacing.three,
+    paddingHorizontal: SheetTokens.paddingHorizontal,
+  },
   root: {
     flex: 1,
     justifyContent: 'flex-end',
