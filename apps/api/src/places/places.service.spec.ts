@@ -313,6 +313,59 @@ describe('PlacesService', () => {
     });
   });
 
+  describe('googleTextSearchIds (LOC-9)', () => {
+    it("asks Text Search for IDs only and keeps Google's order", async () => {
+      googlePost.mockResolvedValueOnce({
+        places: [{ id: 'ChIJ_b' }, { id: 'ChIJ_a' }, { id: 'ChIJ_b' }],
+      });
+      await expect(service.googleTextSearchIds('tatte')).resolves.toEqual([
+        'ChIJ_b',
+        'ChIJ_a',
+      ]);
+      const [path, fields, body] = googlePost.mock.calls[0] as [
+        string,
+        string,
+        Record<string, unknown>,
+      ];
+      expect(path).toBe('/places:searchText');
+      // The free IDs-only tier: nothing but the ID
+      expect(fields).toBe('places.id');
+      expect(body).toEqual({
+        textQuery: 'tatte',
+        pageSize: 20,
+        languageCode: 'en',
+      });
+    });
+
+    it('biases to the search circle, capped at 50 km', async () => {
+      googlePost.mockResolvedValue({});
+      await expect(
+        service.googleTextSearchIds('tatte', {
+          latitude: 42.373612,
+          longitude: -71.118888,
+          radiusKm: 5,
+        }),
+      ).resolves.toEqual([]);
+      await service.googleTextSearchIds('tatte', {
+        latitude: 42.37,
+        longitude: -71.11,
+        radiusKm: 400,
+      });
+      const bodies = googlePost.mock.calls.map(
+        ([, , body]) => body as { locationBias: unknown },
+      );
+      expect(bodies[0].locationBias).toEqual({
+        circle: {
+          center: { latitude: 42.3736, longitude: -71.1189 },
+          radius: 5000,
+        },
+      });
+      expect(bodies[1].locationBias).toMatchObject({
+        circle: { radius: 50_000 },
+      });
+    });
+  });
+
   describe('category', () => {
     const box = { west: -9.2, south: 38.69, east: -9.12, north: 38.73 };
 

@@ -18,6 +18,7 @@ import {
   DETAILS_FIELDS,
   NAMES_FIELDS,
   POINT_FIELDS,
+  TEXT_SEARCH_ID_FIELDS,
   categoryFromGoogle,
   GOOGLE_CATEGORY_TYPES,
   NEARBY_FIELDS,
@@ -56,7 +57,16 @@ export type GoogleNames = {
   area: string | null;
 };
 
+/** Where a search is centred, to bias Google's Text Search there */
+export type SearchBias = {
+  latitude: number;
+  longitude: number;
+  radiusKm?: number;
+};
+
 const SUGGESTION_LIMIT = 8;
+// Text Search returns at most 20 per page; Yuji only asks for the first
+const TEXT_SEARCH_LIMIT = 20;
 // Nearby Search returns at most 20
 const CATEGORY_PLACES_LIMIT = 20;
 // Google's largest circle, for a location bias or a Nearby Search restriction
@@ -200,6 +210,42 @@ export class PlacesService {
     if (!place) throw new GooglePlaceNotFoundError();
     const { name, address, city, region, countryCode, area } = place;
     return { name, address, city, region, countryCode, area };
+  }
+
+  /**
+   * The Google place IDs matching a search text, best first (LOC-9 #264),
+   * for matching against stored Google rows, which have no name to search.
+   * IDs only, which Text Search doesn't bill. Biased to `bias`, not limited
+   * to it: the search's own distance filter does that on stored coordinates.
+   */
+  async googleTextSearchIds(
+    text: string,
+    bias?: SearchBias,
+  ): Promise<string[]> {
+    const data = await this.google.post<GooglePlaces>(
+      '/places:searchText',
+      TEXT_SEARCH_ID_FIELDS,
+      {
+        textQuery: text,
+        pageSize: TEXT_SEARCH_LIMIT,
+        languageCode: 'en',
+        ...(bias && {
+          locationBias: {
+            circle: {
+              center: {
+                latitude: round(bias.latitude),
+                longitude: round(bias.longitude),
+              },
+              radius:
+                bias.radiusKm === undefined
+                  ? MAX_GOOGLE_RADIUS_M
+                  : Math.min(bias.radiusKm * 1000, MAX_GOOGLE_RADIUS_M),
+            },
+          },
+        }),
+      },
+    );
+    return [...new Set((data.places ?? []).map((p) => p.id).filter(Boolean))];
   }
 
   private async googleDetails(

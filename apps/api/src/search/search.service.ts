@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type {
   SearchItems,
   SearchPage,
@@ -27,17 +27,26 @@ import {
 import { toUserSummary, userSummarySelect } from '../common/user-summary';
 import { StorageService } from '../storage/storage.service';
 import { notBlockedWith } from '../common/blocks';
+import { PlacesService } from '../places/places.service';
 
 const TYPES = ['people', 'places', 'trips', 'posts'] as const;
+// The tabs that match a place by name, which for Google rows means asking
+// Google (LOC-9 #264)
+const GOOGLE_TYPES: readonly SearchType[] = ['places', 'posts'];
+// Shorter text isn't worth a Google call ("ta" matches everything)
+const GOOGLE_MIN_LENGTH = 3;
 type RankedRow = { id: string; key: string };
 
 @Injectable()
 export class SearchService {
+  private readonly logger = new Logger(SearchService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly trips: TripsService,
     private readonly posts: PostsService,
     private readonly storage: StorageService,
+    private readonly places: PlacesService,
   ) {}
 
   async search(
@@ -45,19 +54,51 @@ export class SearchService {
     query: SearchQueryDto,
   ): Promise<SearchResponse> {
     assertSearchQuery(query);
-    if (query.type) return this.page(viewerId, query.type, query);
+    // One Google call per request, shared by the Places and Posts sections
+    const googleIds = await this.googlePlaceIds(query);
+    if (query.type) return this.page(viewerId, query.type, query, googleIds);
     const pages = await Promise.all(
-      TYPES.map((type) => this.page(viewerId, type, { ...query, limit: 3 })),
+      TYPES.map((type) =>
+        this.page(viewerId, type, { ...query, limit: 3 }, googleIds),
+      ),
     );
     return Object.fromEntries(
       TYPES.map((type, i) => [type, pages[i].items]),
     ) as SearchPreview;
   }
 
+  /**
+   * The Google place IDs for the text, best first, so Google rows (which
+   * store no name) can be found by it. Empty when no tab asked for needs
+   * them, the text is short, or Google fails: search still answers from
+   * stored names then.
+   */
+  private async googlePlaceIds(query: SearchQueryDto): Promise<string[]> {
+    if (query.type && !GOOGLE_TYPES.includes(query.type)) return [];
+    if ([...query.q].length < GOOGLE_MIN_LENGTH) return [];
+    const bias =
+      query.lat !== undefined && query.lng !== undefined
+        ? {
+            latitude: query.lat,
+            longitude: query.lng,
+            radiusKm: query.radiusKm,
+          }
+        : undefined;
+    try {
+      return await this.places.googleTextSearchIds(query.q, bias);
+    } catch (e) {
+      this.logger.warn(
+        `Google Text Search failed, searching stored names only: ${e instanceof Error ? e.message : String(e)}`,
+      );
+      return [];
+    }
+  }
+
   async page<K extends SearchType>(
     viewerId: string,
     type: K,
     query: SearchQueryDto,
+    googleIds: readonly string[] = [],
   ): Promise<SearchPage<K>> {
     const scope = searchScope([
       viewerId,
@@ -86,7 +127,14 @@ export class SearchService {
     if (!published || published.status !== 'published')
       throw new Error('Published trip visibility rule is missing');
     const rows = await this.prisma.$queryRaw<RankedRow[]>(
-      buildSearchSql(type, query, published.status, limit + 1, cursor),
+      buildSearchSql(
+        type,
+        query,
+        published.status,
+        limit + 1,
+        cursor,
+        GOOGLE_TYPES.includes(type) ? googleIds : [],
+      ),
     );
     const ranked = rows.slice(0, limit).map((row) => row.id);
     const loaded = await this.load(viewerId, type, ranked);

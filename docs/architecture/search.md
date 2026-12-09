@@ -32,6 +32,35 @@ Trips and posts use the existing response shapes. Place ratings use the shared
 #91 mapper and totals from rated posts in published trips. Unrated places have
 `rating: null` and do not match `minRating`; thresholds use the unrounded average.
 
+## Google places (LOC-9 #264)
+
+Google rows (`provider = 'google'`, LOC-7) store no name, so text can't match
+them. For the Places and Posts tabs (and the All preview) the search first asks
+Google's Text Search for the text's place IDs, then matches those against
+`(provider, provider_place_id)`:
+
+- **One call per request**, shared by the preview's Places and Posts sections.
+  None for People or Trips, or for text under 3 characters. The app only
+  requests once typing pauses (300 ms), and each page of a tab is its own
+  request, so loading page 2 asks again. The field mask is `places.id`, the
+  IDs-only Text Search tier, which Google doesn't bill (it still counts toward
+  `GOOGLE_PLACES_DAILY_LIMIT`). Up to 20 IDs.
+- **Biased to the search circle** when `lat`/`lng` are sent (`radiusKm`, capped
+  at Google's 50 km; 50 km without a radius). A bias, not a filter: the
+  distance, rating and category filters still run in SQL on the stored row, so
+  they apply to Google places like any other.
+- **Places tab**: a Google match scores `1.99` for Google's first result down
+  to `1.80` for its 20th, above every name match (similarity is at most 1), so
+  Google places come first in Google's order. Geoapify rows still match on
+  their stored name and follow.
+- **Posts tab**: posts at those places are added to the caption, custom name
+  and stored place name matches. They score `0.99` down to `0.80`, so they rank
+  among the text matches rather than above them.
+- **Google failing** (error, timeout or the daily cap) is logged, and the
+  search answers from stored names only.
+- Names in the results come from LOC-8's live fill
+  ([locations.md](locations.md#google-places-live-names)).
+
 Pagination uses the sort key and ID. Cursors are scoped to the viewer and query;
 reusing one with different filters or sort returns 400.
 
