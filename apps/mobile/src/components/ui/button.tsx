@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 
 import { ButtonTokens, type ButtonType } from '@/constants/button-tokens';
+import { tap } from '@/lib/haptics';
 import { AnimatedPressable, usePressScale } from './press-scale';
 
 export type ButtonProps = Omit<PressableProps, 'children'> & {
@@ -72,7 +73,11 @@ export function Button({
       accessibilityRole="button"
       accessibilityState={{ ...accessibilityState, disabled: isDisabled, busy: loading }}
       disabled={isDisabled}
-      onPress={onPress}
+      onPress={() => {
+        // The light tap lands with the press, not on touch down, so starting a scroll over a button never buzzes
+        tap();
+        onPress();
+      }}
       onPressIn={(event) => {
         setPressed(true);
         squish.pressIn();

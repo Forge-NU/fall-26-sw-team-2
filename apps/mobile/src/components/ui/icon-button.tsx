@@ -3,6 +3,8 @@ import { StyleSheet, type PressableProps } from "react-native";
 import { Icon, type IconName } from "@/components/icon";
 import { AppText } from "./app-text";
 import { AnimatedPressable, usePressScale } from "./press-scale";
+import { usePop } from "./pop";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { ButtonTokens } from "@/constants/button-tokens";
 import { Palette, Radii, Spacing } from "@/constants/theme";
 
@@ -44,6 +46,9 @@ export function IconButton({
   const [hovered, setHovered] = useState(false);
   const [pressed, setPressed] = useState(false);
   const squish = usePressScale(!disabled);
+  // A heart or bookmark that fills in pops once, with a light haptic
+  const popScale = usePop(Boolean(selectedIcon && selected));
+  const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: popScale.value }] }));
   return (
     <AnimatedPressable
       {...props}
@@ -92,15 +97,17 @@ export function IconButton({
         typeof style === "function" ? style({ pressed, hovered }) : style,
       ]}
     >
-      <Icon
-        name={selected && selectedIcon ? selectedIcon : icon}
-        color={
-          selected || (!disabled && focused && variant === "plain")
-            ? "coral500"
-            : color
-        }
-        size={iconSize}
-      />
+      <Animated.View style={popStyle}>
+        <Icon
+          name={selected && selectedIcon ? selectedIcon : icon}
+          color={
+            selected || (!disabled && focused && variant === "plain")
+              ? "coral500"
+              : color
+          }
+          size={iconSize}
+        />
+      </Animated.View>
       {count !== undefined && (
         <AppText variant="label">{count.toLocaleString()}</AppText>
       )}

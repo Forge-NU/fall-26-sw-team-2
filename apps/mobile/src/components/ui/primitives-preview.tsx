@@ -59,6 +59,8 @@ export function PrimitivesPreview() {
   const [side, setSide] = useState<'posts' | 'bucket'>('posts');
   const [scope, setScope] = useState<'all' | 'people' | 'places' | 'trips' | 'posts'>('all');
   const [saved, setSaved] = useState(false);
+  const [liked, setLiked] = useState(false);
+  const [bookmarked, setBookmarked] = useState(false);
   const [filtersSheet, setFiltersSheet] = useState(false);
   const [searchFilters, setSearchFilters] = useState(defaultSearchFilters);
   const [search, setSearch] = useState('Lis');
@@ -194,6 +196,12 @@ export function PrimitivesPreview() {
       <View style={styles.row}>
         <AppText variant="headline">Time Out Market</AppText>
         <PlaceSave saved={saved} placeName="Time Out Market" onPress={() => setSaved(!saved)} />
+      </View>
+      {/* Motion (MOTION-2): the heart and bookmark pop once when they fill in */}
+      <AppText variant="title">Like and save</AppText>
+      <View style={styles.row}>
+        <IconButton icon="heart" selectedIcon="heart-filled" selected={liked} accessibilityLabel="Like" onPress={() => setLiked(!liked)} />
+        <IconButton icon="bookmark" selectedIcon="bookmark-filled" selected={bookmarked} accessibilityLabel="Save" onPress={() => setBookmarked(!bookmarked)} />
       </View>
 
       <AppText variant="title">Swipe row</AppText>

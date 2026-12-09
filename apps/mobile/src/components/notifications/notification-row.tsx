@@ -5,6 +5,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/ui/app-text';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import { Pop } from '@/components/ui/pop';
 import { Skeleton } from '@/components/ui/skeleton';
 import { NotificationTokens as T } from '@/constants/notification-tokens';
 import { Radii, Spacing, Theme } from '@/constants/theme';
@@ -76,6 +77,8 @@ export function NotificationRow({ notification, unread, onOpenTrip }: Notificati
         <AppText variant="footnote" color="textSecondary">
           {formatTimeAgo(notification.createdAt)}
         </AppText>
+        {/* Accepting pops the new state once. Accept's own press already gave the haptic */}
+        <Pop on={status === 'accepted'} haptic={false} style={styles.popOrigin}>
         {status === 'pending' ? (
           <View style={styles.buttons}>
             <Button title="Accept" size="small" variant="primary" onPress={() => respond('accepted')} />
@@ -89,6 +92,7 @@ export function NotificationRow({ notification, unread, onOpenTrip }: Notificati
             </AppText>
           </View>
         ) : null}
+        </Pop>
       </View>
     </View>
   );
@@ -129,6 +133,8 @@ export function NotificationSkeletons() {
 }
 
 const styles = StyleSheet.create({
+  // Grows from its left edge, where the text starts
+  popOrigin: { alignSelf: 'flex-start', transformOrigin: 'left center' },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.twelve, paddingVertical: Spacing.three },
   main: { flex: 1, minWidth: 0, gap: Spacing.half },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },

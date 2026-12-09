@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
 import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import Animated from "react-native-reanimated";
 import { AppText } from "@/components/ui/app-text";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -8,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { SkeletonTokens } from "@/constants/skeleton-tokens";
 import { Palette, Radii, Spacing } from "@/constants/theme";
 import type { useInfiniteList } from "@/hooks/use-infinite-list";
+import { useMotion } from "@/hooks/use-motion";
 
 // The same states as #84's profile lists, so the two can share this once it merges
 
@@ -41,6 +43,7 @@ type ListEmptyProps = {
 /** What a list shows with no rows: skeletons, the first-load error, or empty. */
 export function ListEmpty({ list, title, description, icon, cards, badge, errorWhat, style }: ListEmptyProps) {
   const variant = badge ? "badge" : "plain";
+  const motion = useMotion();
   if (list?.isPending) {
     return (
       <View style={cards ? styles.cardSkeletons : styles.skeletons}>
@@ -57,24 +60,30 @@ export function ListEmpty({ list, title, description, icon, cards, badge, errorW
       </View>
     );
   }
+  // The error and empty states fade in over where the skeletons were, rather
+  // than swapping in hard. Rows that load fade in through the list entrance.
   if (list?.isError) {
     return (
-      <LoadError
-        what={errorWhat}
-        variant={variant}
-        onRetry={() => void list.refetch()}
-        style={[badge ? styles.badge : styles.centered, style]}
-      />
+      <Animated.View entering={motion.fadeIn()}>
+        <LoadError
+          what={errorWhat}
+          variant={variant}
+          onRetry={() => void list.refetch()}
+          style={[badge ? styles.badge : styles.centered, style]}
+        />
+      </Animated.View>
     );
   }
   return (
-    <EmptyState
-      icon={icon}
-      title={title}
-      description={description}
-      variant={variant}
-      style={[badge ? styles.badge : styles.centered, style]}
-    />
+    <Animated.View entering={list ? motion.fadeIn() : undefined}>
+      <EmptyState
+        icon={icon}
+        title={title}
+        description={description}
+        variant={variant}
+        style={[badge ? styles.badge : styles.centered, style]}
+      />
+    </Animated.View>
   );
 }
 

@@ -8,6 +8,7 @@ import { Avatar } from '@/components/ui/avatar';
 import { IconButton } from '@/components/ui/icon-button';
 import { Media } from '@/components/ui/media';
 import { AnimatedPressable, usePressScale } from '@/components/ui/press-scale';
+import { tap } from '@/lib/haptics';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AvatarTokens } from '@/constants/avatar-tokens';
 import { ContentTokens } from '@/constants/content-tokens';
@@ -60,6 +61,7 @@ export function TripCard({
   const ownerName = displayName(trip.owner);
   // "Kyoto, Japan" → "Kyoto"
   const place = trip.destination.split(',')[0].trim();
+  const heroSquish = usePressScale(Boolean(onPress));
 
   if (variant === 'compact') {
     return <CompactTripCard trip={trip} ownerName={ownerName} onPress={onPress} />;
@@ -86,12 +88,14 @@ export function TripCard({
         </View>
       </Pressable>
 
-      <Pressable
+      <AnimatedPressable
         accessibilityRole={onPress ? 'button' : undefined}
         accessibilityLabel={`${trip.title}, ${place}, ${formatShortDateRange(trip.startDate, trip.endDate)}`}
         disabled={!onPress}
-        onPress={onPress}
-        style={styles.hero}>
+        onPress={onPress && (() => { tap(); onPress(); })}
+        onPressIn={heroSquish.pressIn}
+        onPressOut={heroSquish.pressOut}
+        style={[styles.hero, heroSquish.animatedStyle]}>
         <Media seed={trip.id} url={trip.coverImageUrl ?? undefined} iconSize={40} style={StyleSheet.absoluteFill} />
         <LinearGradient
           colors={[...TripCardTokens.heroScrim.colors]}
@@ -106,7 +110,7 @@ export function TripCard({
             {place} · {formatShortDateRange(trip.startDate, trip.endDate)}
           </AppText>
         </View>
-      </Pressable>
+      </AnimatedPressable>
 
       {wheelPosts && wheelPosts.length > 0 ? (
         // Keyed on the posts, so a refetch that changes them starts the wheel
@@ -158,7 +162,7 @@ function CompactTripCard({ trip, ownerName, onPress }: { trip: TripResponse; own
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={`${trip.title}, ${meta}`}
       disabled={!onPress}
-      onPress={onPress}
+      onPress={onPress && (() => { tap(); onPress(); })}
       onPressIn={pressIn}
       onPressOut={pressOut}
       style={[styles.compact, animatedStyle]}>
