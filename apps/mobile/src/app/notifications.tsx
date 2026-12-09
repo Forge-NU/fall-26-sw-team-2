@@ -4,9 +4,11 @@ import { FlatList, StyleSheet, View } from 'react-native';
 import { ListFooter } from '@/components/content/list-states';
 import { NotificationRow, NotificationSkeletons } from '@/components/notifications/notification-row';
 import { EmptyState } from '@/components/ui/empty-state';
+import { EntranceItem } from '@/components/ui/entrance-item';
 import { Screen } from '@/components/ui/screen';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { Spacing, Theme } from '@/constants/theme';
+import { useListEntrance } from '@/hooks/use-list-entrance';
 import { useMarkAllReadOnOpen, useNotifications } from '@/hooks/use-notifications';
 import { isShownNotification } from '@/lib/notifications';
 
@@ -16,6 +18,7 @@ export default function NotificationsScreen() {
   const list = useNotifications();
   const markAllRead = useMarkAllReadOnOpen(list);
   const rows = list.items.filter(isShownNotification);
+  const entrance = useListEntrance(!list.isPending);
 
   const openTrip = (id: string) => router.push({ pathname: '/trips/[id]', params: { id } });
   const refresh = async () => {
@@ -44,7 +47,11 @@ export default function NotificationsScreen() {
       <FlatList
         data={rows}
         keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <NotificationRow notification={item} unread={!item.readAt} onOpenTrip={openTrip} />}
+        renderItem={({ item, index }) => (
+          <EntranceItem entrance={entrance} index={index}>
+            <NotificationRow notification={item} unread={!item.readAt} onOpenTrip={openTrip} />
+          </EntranceItem>
+        )}
         ItemSeparatorComponent={Separator}
         // In the list rather than Screen's `empty`, so pull to refresh still works
         ListEmptyComponent={

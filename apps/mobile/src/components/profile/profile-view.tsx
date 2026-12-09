@@ -8,12 +8,14 @@ import { getFollowStatus, getMyProfile, getProfile, listUserPosts, listUserTrips
 import { queryKeys } from '@/api/query-keys';
 import { ListEmpty, ListFooter } from '@/components/content/list-states';
 import { PostGridSkeleton, PostTile } from '@/components/content/post-tile';
+import { EntranceItem } from '@/components/ui/entrance-item';
 import { IconButton } from '@/components/ui/icon-button';
 import { Screen } from '@/components/ui/screen';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { TabBar } from '@/components/ui/tab-bar';
 import { Spacing } from '@/constants/theme';
 import { useInfiniteList } from '@/hooks/use-infinite-list';
+import { useListEntrance } from '@/hooks/use-list-entrance';
 import { useSafetyMenu } from '@/hooks/use-safety-menu';
 import { useCurrentUser } from '@/lib/current-user';
 import { uniqueById } from '@/lib/follow-cache';
@@ -34,6 +36,8 @@ const TABS: { key: ProfileTab; label: string }[] = [
  */
 export function ProfileView({ userId: routeUserId }: { userId?: string }) {
   const [tab, setTab] = useState<ProfileTab>('trips');
+  // The trips rise in on the first open only, not when you come back from Posts
+  const [switched, setSwitched] = useState(false);
   const currentUser = useCurrentUser();
   // Two tiles and the gap between them span the screen (the list has no side
   // padding). A fixed size, not flex: 1, so a lone tile in the last row stays
@@ -60,6 +64,7 @@ export function ProfileView({ userId: routeUserId }: { userId?: string }) {
     fetchPage: (cursor, signal) => listUserTrips(userId, cursor, signal),
     enabled: tab === 'trips',
   });
+  const entrance = useListEntrance(!switched && !trips.isPending);
   const posts = useInfiniteList<PostResponse>({
     queryKey: queryKeys.userPosts(userId),
     fetchPage: (cursor, signal) => listUserPosts(userId, cursor, signal),
@@ -121,7 +126,14 @@ export function ProfileView({ userId: routeUserId }: { userId?: string }) {
         )}
       </View>
       <View style={styles.gutter}>
-        <TabBar items={TABS} value={tab} onChange={setTab} />
+        <TabBar
+          items={TABS}
+          value={tab}
+          onChange={(next) => {
+            setTab(next);
+            setSwitched(true);
+          }}
+        />
       </View>
     </View>
   );
@@ -194,13 +206,13 @@ export function ProfileView({ userId: routeUserId }: { userId?: string }) {
           key="trips"
           data={uniqueById(trips.items)}
           keyExtractor={(trip) => trip.id}
-          renderItem={({ item }) => (
-            <View style={styles.gutter}>
+          renderItem={({ item, index }) => (
+            <EntranceItem entrance={entrance} index={index} style={styles.gutter}>
               <TripRow
                 trip={item}
                 onPress={() => router.push({ pathname: '/trips/[id]', params: { id: item.id } })}
               />
-            </View>
+            </EntranceItem>
           )}
           ListHeaderComponent={header}
           ListEmptyComponent={

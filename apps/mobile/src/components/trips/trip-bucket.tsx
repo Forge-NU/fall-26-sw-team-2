@@ -20,6 +20,8 @@ import { openPlaceOnMap } from '@/lib/map/place-on-map';
 import { placeArea } from '@/lib/places/area';
 import { canUseBuckets } from '@/lib/places/sheet-state';
 import { uniqueById } from '@/lib/engagement-cache';
+import { EntranceItem } from '@/components/ui/entrance-item';
+import { useListEntrance } from '@/hooks/use-list-entrance';
 
 const T = TripPageTokens.bucket;
 
@@ -62,6 +64,7 @@ export function TripBucket({ header, tripId, meId, isOwner, bottomInset, onRefre
   const [refreshing, setRefreshing] = useState(false);
 
   const items = available ? uniqueById(bucket.items) : [];
+  const entrance = useListEntrance(available && !bucket.isPending);
   const full = available && isBucketFull(bucketTotal(planning.data, tripId, items.length));
 
   const refresh = () => {
@@ -87,8 +90,8 @@ export function TripBucket({ header, tripId, meId, isOwner, bottomInset, onRefre
             ) : null}
           </>
         }
-        renderItem={({ item }) => (
-          <View style={styles.gutter}>
+        renderItem={({ item, index }) => (
+          <EntranceItem entrance={entrance} index={index} style={styles.gutter}>
             <BucketRow
               item={item}
               meId={meId}
@@ -96,7 +99,7 @@ export function TripBucket({ header, tripId, meId, isOwner, bottomInset, onRefre
               onEditNote={() => setEditing(item)}
               onRemove={() => remove.mutate(item)}
             />
-          </View>
+          </EntranceItem>
         )}
         ListEmptyComponent={
           <ListEmpty

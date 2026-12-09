@@ -9,11 +9,13 @@ import { queryKeys } from '@/api/query-keys';
 import { ListFooter } from '@/components/content/list-states';
 import { TripCard, TripCardSkeleton } from '@/components/content/trip-card';
 import { StoriesRow } from '@/components/feed/stories-row';
+import { EntranceItem } from '@/components/ui/entrance-item';
 import { EmptyState } from '@/components/ui/empty-state';
 import { LoadError } from '@/components/ui/load-error';
 import { YUJI_HEADER_HEIGHT, YujiHeader } from '@/components/yuji-header';
 import { Spacing, Theme } from '@/constants/theme';
 import { useFeed } from '@/hooks/use-feed';
+import { useListEntrance } from '@/hooks/use-list-entrance';
 import { useOpenProfile } from '@/hooks/use-open-profile';
 import { shareTrip } from '@/lib/share-trip';
 
@@ -41,7 +43,16 @@ export default function FeedScreen() {
       setPulling(false);
     }
   };
-  const renderItem = useCallback(({ item }: { item: FeedItem }) => <FeedCard item={item} />, []);
+  // The first cards rise in once, the first time the feed shows
+  const entrance = useListEntrance(!feed.isPending);
+  const renderItem = useCallback(
+    ({ item, index }: { item: FeedItem; index: number }) => (
+      <EntranceItem entrance={entrance} index={index}>
+        <FeedCard item={item} />
+      </EntranceItem>
+    ),
+    [entrance],
+  );
 
   // The page runs under the status bar and the header floats over it, so
   // cards scroll behind the frosted header (FEED-01b). On iOS the list's

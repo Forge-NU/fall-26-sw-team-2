@@ -14,11 +14,13 @@ import { TripCard } from '@/components/content/trip-card';
 import { PlanningTripRow } from '@/components/saved/planning-trip-row';
 import { SavedPlacesList } from '@/components/saved/saved-places-list';
 import { AppText } from '@/components/ui/app-text';
+import { EntranceItem } from '@/components/ui/entrance-item';
 import { Screen } from '@/components/ui/screen';
 import { TabBar } from '@/components/ui/tab-bar';
 import { YujiHeader } from '@/components/yuji-header';
 import { Spacing } from '@/constants/theme';
 import { useInfiniteList } from '@/hooks/use-infinite-list';
+import { useListEntrance } from '@/hooks/use-list-entrance';
 import { useOpenProfile } from '@/hooks/use-open-profile';
 import { useCurrentUser } from '@/lib/current-user';
 import { engagementKeys, uniqueById, type SaveTarget } from '@/lib/engagement-cache';
@@ -36,6 +38,8 @@ const SavedTabs: { key: SavedTab; label: string }[] = [
 /** Your saved trips, posts and places. Only you can see them: the API has no route to anyone else's. */
 export function SavedView() {
   const [activeTab, setActiveTab] = useState<SavedTab>('trip');
+  // The Trips list rises in on the first open only, not when you come back to it from Posts or Places
+  const [switched, setSwitched] = useState(false);
 
   return (
     <Screen
@@ -45,11 +49,18 @@ export function SavedView() {
         <View>
           <YujiHeader />
           <View style={styles.gutter}>
-            <TabBar items={SavedTabs} value={activeTab} onChange={setActiveTab} />
+            <TabBar
+              items={SavedTabs}
+              value={activeTab}
+              onChange={(tab) => {
+                setActiveTab(tab);
+                setSwitched(true);
+              }}
+            />
           </View>
         </View>
       }>
-      {activeTab === 'trip' && <SavedTrips />}
+      {activeTab === 'trip' && <SavedTrips firstOpen={!switched} />}
       {activeTab === 'post' && <SavedPosts />}
       {activeTab === 'place' && (
         <SavedPlacesList header={<Intro />} contentContainerStyle={styles.content} />
@@ -84,7 +95,7 @@ type TripSection = { key: 'planning' | 'saved'; title: string | null; data: Trip
  * Then the trips you saved. The headings only show when there's a Planning
  * list, so with none the tab is just your saved trips.
  */
-function SavedTrips() {
+function SavedTrips({ firstOpen }: { firstOpen: boolean }) {
   const user = useCurrentUser();
   const queryClient = useQueryClient();
   const planning = useInfiniteList<PlanningTripResponse>({
@@ -111,6 +122,7 @@ function SavedTrips() {
   const [refreshing, setRefreshing] = useState(false);
 
   const planningTrips = uniqueById(planning.items);
+  const entrance = useListEntrance(firstOpen && !planning.isPending && !trips.isPending);
 
   const showPlanning = planningTrips.length > 0 || planning.isError;
   const sections: TripSection[] = [
@@ -148,23 +160,28 @@ function SavedTrips() {
           </AppText>
         ) : null
       }
-      renderItem={({ item, index, section }) =>
-        item.kind === 'planning' ? (
-          <PlanningTripRow
-            trip={item.trip}
-            meId={user.id}
-            onPress={() => router.push({ pathname: '/trips/[id]', params: { id: item.trip.id, tab: 'bucket' } })}
-          />
-        ) : (
-          <View style={(index > 0 || section.title !== null) && styles.card}>
-            <TripCard
+      renderItem={({ item, index, section }) => (
+        // Planning's rows first, then the saved trips, counted as one list
+        <EntranceItem
+          entrance={entrance}
+          index={section.key === 'planning' ? index : (showPlanning ? planningTrips.length : 0) + index}>
+          {item.kind === 'planning' ? (
+            <PlanningTripRow
               trip={item.trip}
-              variant="compact"
-              onPress={() => router.push({ pathname: '/trips/[id]', params: { id: item.trip.id } })}
+              meId={user.id}
+              onPress={() => router.push({ pathname: '/trips/[id]', params: { id: item.trip.id, tab: 'bucket' } })}
             />
-          </View>
-        )
-      }
+          ) : (
+            <View style={(index > 0 || section.title !== null) && styles.card}>
+              <TripCard
+                trip={item.trip}
+                variant="compact"
+                onPress={() => router.push({ pathname: '/trips/[id]', params: { id: item.trip.id } })}
+              />
+            </View>
+          )}
+        </EntranceItem>
+      )}
       renderSectionFooter={({ section }) => {
         if (section.key === 'planning') {
           return section.data.length > 0 ? (
