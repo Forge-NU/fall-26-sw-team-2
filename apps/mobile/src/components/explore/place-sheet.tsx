@@ -218,11 +218,15 @@ function TitleRow({ title, subtitle, onClose, location, newPlace }: { title: str
   return (
     <View style={styles.titleRow}>
       <View style={styles.titleText}>
-<View style={styles.nameRow}>
-        <AppText variant="title" accessibilityRole="header" style={styles.name}>
-          {title}
-        </AppText>
-        {location ? <LocationSave place={location} /> : newPlace ? <NewPlaceSave place={newPlace} /> : null}
+        <View style={styles.nameRow}>
+          <AppText variant="title" accessibilityRole="header" style={styles.name}>
+            {title}
+          </AppText>
+          {/* The 44 point target overhangs the 28 point name line, so the area
+              sits just under the name (MAP-03a) */}
+          <View style={styles.save}>
+            {location ? <LocationSave place={location} /> : newPlace ? <NewPlaceSave place={newPlace} /> : null}
+          </View>
         </View>
         {subtitle === null ? (
           <Skeleton width="60%" />
@@ -301,6 +305,7 @@ export function PlaceActions({ onLogVisit }: ActionsProps) {
 
 const styles = StyleSheet.create({
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  save: { marginVertical: -Spacing.two },
   name: { flexShrink: 1 },
   content: { paddingHorizontal: Spacing.three, paddingBottom: Spacing.four },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.twelve, paddingTop: Spacing.two, paddingBottom: Spacing.three },
