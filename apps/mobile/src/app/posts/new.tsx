@@ -115,10 +115,7 @@ export default function NewPostScreen() {
     setAddingPhotos(true);
     try {
       const result = await choosePhotos(POST_LIMITS.media - photos.length);
-      if (result.status === 'denied') {
-        showToast({ message: 'Allow photo access in Settings to add photos.', variant: 'error' });
-        return;
-      }
+      if (result.status === 'denied') return;
       if (result.status === 'canceled') return;
       // Resize before saving so drafts and uploads use the small JPEG (DOC-1).
       // A photo that can't be converted is left out: the server only takes JPEG.

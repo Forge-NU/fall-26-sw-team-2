@@ -14,6 +14,7 @@ const placeSavePath = (locationId: string) => `/api/locations/${encodeURICompone
 
 /** Idempotent. 404 for an unknown place, 400 for a custom location. */
 export const savePlace = withMock<[locationId: string], PlaceSaveStatusResponse>({
+  queueOffline: true,
   live: true, // #135 PLACE-1
   real: (locationId) => apiRequest('POST', placeSavePath(locationId)),
   mock: async (locationId) => {
@@ -26,6 +27,7 @@ export const savePlace = withMock<[locationId: string], PlaceSaveStatusResponse>
 
 /** Idempotent. 404 for an unknown place. */
 export const unsavePlace = withMock<[locationId: string], PlaceSaveStatusResponse>({
+  queueOffline: true,
   live: true, // #135 PLACE-1
   real: (locationId) => apiRequest('DELETE', placeSavePath(locationId)),
   mock: async (locationId) => {

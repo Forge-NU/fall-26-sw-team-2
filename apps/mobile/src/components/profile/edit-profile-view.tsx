@@ -166,7 +166,6 @@ function EditProfileForm({ profile }: { profile: UserResponse }) {
   async function applyPicked(pick: () => Promise<PickPhotoResult>) {
     const result = await pick();
     if (result.status === 'denied') {
-      showToast({ message: 'Allow photo access in Settings to change your photo.', variant: 'error' });
       return;
     }
     if (result.status !== 'picked') return;
