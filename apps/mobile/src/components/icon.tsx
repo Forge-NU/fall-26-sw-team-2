@@ -14,6 +14,8 @@ const Icons = {
   'arrow-right': { glyph: 'arrow-forward' },
   // Ionicons has no plain diagonal arrow, so the forward arrow is turned 45°.
   'arrow-up-right': { glyph: 'arrow-forward', rotate: '-45deg' },
+  // Blocked accounts (PROF-09a)
+  ban: { glyph: 'ban-outline' },
   bed: { glyph: 'bed-outline' },
   'badge-check': { glyph: 'checkmark-circle-outline' },
   bell: { glyph: 'notifications-outline' },

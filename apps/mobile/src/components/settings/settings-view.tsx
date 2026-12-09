@@ -1,9 +1,11 @@
-import { useIsMutating, useMutation } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQuery } from '@tanstack/react-query';
 import { Stack, router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { getErrorMessage } from '@/api/client';
 import { deleteMe } from '@/api/profiles';
+import { queryKeys } from '@/api/query-keys';
+import { listBlockedUsers } from '@/api/safety';
 import { Screen } from '@/components/ui/screen';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { SettingsRow, SettingsSection } from '@/components/ui/settings-row';
@@ -51,6 +53,10 @@ export function SettingsView() {
   // Nothing else may run, and you can't leave, while the account is being deleted
   const deleting = useIsMutating({ mutationKey: DeleteAccountKey }) > 0;
   const busy = deleting || signingOut.isPending;
+  // How many you've blocked, next to the row (PROF-09a). Shares the Blocked
+  // accounts screen's query, so unblocking there updates it.
+  const blocked = useQuery({ queryKey: queryKeys.blockedUsers, queryFn: ({ signal }) => listBlockedUsers(signal) });
+  const blockedCount = blocked.data?.items.length ?? 0;
 
   function back() {
     if (router.canGoBack()) router.back();
@@ -96,14 +102,15 @@ export function SettingsView() {
         <SettingsSection title="Account">
           {/* Opens Edit profile as a sheet (REB-11 #168) */}
           <SettingsRow
-            icon="edit"
+            icon="user-round"
             label="Edit profile"
             disabled={busy}
             onPress={() => router.push('/profile/edit')}
           />
           <SettingsRow
-            icon="circle-minus"
+            icon="ban"
             label="Blocked accounts"
+            value={blockedCount ? String(blockedCount) : undefined}
             disabled={busy}
             onPress={() => router.push({ pathname: '/profile/blocked' })}
           />

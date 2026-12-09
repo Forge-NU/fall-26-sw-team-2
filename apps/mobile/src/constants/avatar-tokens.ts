@@ -29,6 +29,10 @@ export const AvatarTokens = {
     large: {
       diameter: 80,
     },
+    // Edit profile's photo picker (PROF-06)
+    picker: {
+      diameter: 96,
+    },
   },
 } as const;
 
