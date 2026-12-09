@@ -8,6 +8,10 @@ export const AvatarTokens = {
     compact: {
       diameter: 20,
     },
+    // Who added a bucket place (SHARE-08 Adder)
+    adder: {
+      diameter: 24,
+    },
     // The map's person chip (MAP-4 #95)
     chip: {
       diameter: 28,

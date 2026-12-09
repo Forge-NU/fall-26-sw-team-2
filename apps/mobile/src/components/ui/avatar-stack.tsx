@@ -26,7 +26,8 @@ export function AvatarStack({ people, max = T.maxFaces }: AvatarStackProps) {
     <View style={styles.faces} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {shown.map((person, i) => (
         <View key={person.id} style={[styles.face, i > 0 && styles.overlap]}>
-          <Avatar name={displayName(person)} uri={person.avatarUrl} size="chip" />
+          {/* Avatar stack (58:3): 28 across, the 2 point ring included */}
+          <Avatar name={displayName(person)} uri={person.avatarUrl} size="adder" />
         </View>
       ))}
     </View>

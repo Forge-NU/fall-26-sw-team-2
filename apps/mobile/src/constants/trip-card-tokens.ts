@@ -17,7 +17,7 @@ export const TripCardTokens = {
   planningRow: {
     paddingVertical: 12,
     gap: 12,
-    thumbSize: 52,
+    thumbSize: 64, // Planning row Cover (58:43)
     thumbRadius: 14, // radius/md
     textGap: 4,
     chevronSize: 20,

@@ -13,12 +13,18 @@ export type UserRowProps = {
   subtitle?: string;
   subtitleIcon?: IconName;
   verified?: boolean;
-  /** A list row (POST-06): 8 above and below, and the border/divider hairline under it */
+  /** Gray Footnote text on the right instead of a button, like "Owner" (SHARE-05a) */
+  trailingLabel?: string;
+  /** A glyph before the trailing label: the check on "Invited" (SHARE-03) */
+  trailingIcon?: IconName;
+  /** The User row's own 8 above and below (26:266), for lists with 4 between rows */
+  padded?: boolean;
+  /** A list row (POST-06): padded, and the border/divider hairline under it */
   divided?: boolean;
   onPress?: () => void;
-  /** A small button on the right. tinted (the default) for Follow or Invite, secondary for Following or Remove. */
+  /** A small button on the right. tinted (the default) for Follow, primary for Invite (SHARE-03), secondary for Following or Remove. */
   action?: Pick<ButtonProps, "title" | "onPress" | "loading" | "disabled"> & {
-    variant?: "tinted" | "secondary";
+    variant?: "primary" | "tinted" | "secondary";
   };
 };
 
@@ -27,7 +33,10 @@ export function UserRow({
   subtitle,
   subtitleIcon,
   verified,
+  padded = false,
   divided = false,
+  trailingLabel,
+  trailingIcon,
   onPress,
   action,
 }: UserRowProps) {
@@ -69,7 +78,7 @@ export function UserRow({
     </>
   );
   return (
-    <View style={[styles.row, divided && styles.divided]}>
+    <View style={[styles.row, (padded || divided) && styles.padded, divided && styles.divided]}>
       {onPress ? (
         <Pressable
           accessibilityRole="button"
@@ -82,6 +91,14 @@ export function UserRow({
       ) : (
         <View style={styles.identity}>{identity}</View>
       )}
+      {trailingLabel && !action ? (
+        <View style={styles.trailing}>
+          {trailingIcon ? <Icon name={trailingIcon} size={SUBTITLE_ICON} color="neutral500" /> : null}
+          <AppText variant="footnote" color="textSecondary">
+            {trailingLabel}
+          </AppText>
+        </View>
+      ) : null}
       {action && (
         <View style={styles.actionArea}>
           <Button
@@ -106,8 +123,9 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: Spacing.two,
   },
+  padded: { paddingVertical: Spacing.two },
+  trailing: { flexDirection: "row", alignItems: "center", gap: Spacing.one },
   divided: {
-    paddingVertical: Spacing.two,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: Theme.colors.border,
   },
