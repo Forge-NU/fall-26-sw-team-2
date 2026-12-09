@@ -1,9 +1,13 @@
-import { useState, type ReactNode } from 'react';
-import { Animated, PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import { type ReactNode } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
 import { AppText } from '@/components/ui/app-text';
+import { MotionTokens } from '@/constants/motion-tokens';
 import { PlaceListTokens as T } from '@/constants/place-list-tokens';
 import { Colors } from '@/constants/theme';
+import { useMotion } from '@/hooks/use-motion';
 
 type SwipeRowProps = {
   /** What tapping the revealed Remove does. The row slides back first. */
@@ -20,7 +24,50 @@ type SwipeRowProps = {
  * "remove" accessibility action instead.
  */
 export function SwipeRow({ onRemove, enabled = true, children }: SwipeRowProps) {
-  const [{ x, pan, settle }] = useState(createSwipe);
+  const { reduceMotion } = useMotion();
+  // How far the row is open, 0 to -removeWidth
+  const x = useSharedValue(0);
+  const start = useSharedValue(0);
+
+  /** Snaps open or shut: the soft spring carrying the finger's speed, or a short timing with Reduce Motion on */
+  const settle = (to: number, velocity = 0) => {
+    'worklet';
+    x.set(
+      reduceMotion
+        ? withTiming(to, { duration: MotionTokens.duration.fade })
+        : withSpring(to, { ...MotionTokens.spring.soft, velocity }),
+    );
+  };
+
+  const pan = usePanGesture({
+    enabled,
+    // Horizontal drags only, so the list still scrolls
+    activeOffsetX: [-T.dragThreshold, T.dragThreshold],
+    failOffsetY: [-T.dragThreshold, T.dragThreshold],
+    onActivate: () => {
+      'worklet';
+      start.set(x.get());
+    },
+    onUpdate: (e) => {
+      'worklet';
+      x.set(Math.max(-T.removeWidth, Math.min(0, start.get() + e.translationX)));
+    },
+    onDeactivate: (e) => {
+      'worklet';
+      if (e.canceled) {
+        settle(0);
+        return;
+      }
+      // A flick opens or shuts it whatever the distance
+      const projected = x.get() + e.velocityX * 0.15;
+      settle(projected < -T.removeWidth / 2 ? -T.removeWidth : 0, e.velocityX);
+    },
+  });
+
+  // The row narrows from the right rather than sliding, so its name stays
+  // put and truncates while the trailing control moves up to Remove
+  const rowStyle = useAnimatedStyle(() => ({ marginRight: -x.get() }));
+
   if (!enabled) return <View>{children}</View>;
 
   return (
@@ -37,41 +84,11 @@ export function SwipeRow({ onRemove, enabled = true, children }: SwipeRowProps) 
           Remove
         </AppText>
       </Pressable>
-      {/* The row narrows from the right rather than sliding, so its name stays
-          put and truncates while the trailing control moves up to Remove */}
-      <Animated.View {...pan.panHandlers} style={{ marginRight: Animated.multiply(x, -1) }}>
-        {children}
-      </Animated.View>
+      <GestureDetector gesture={pan}>
+        <Animated.View style={rowStyle}>{children}</Animated.View>
+      </GestureDetector>
     </View>
   );
-}
-
-// The gesture owns mutable offsets outside React's render state.
-function createSwipe() {
-  // How far the row is open, 0 to -removeWidth
-  const x = new Animated.Value(0);
-  let start = 0;
-  let offset = 0;
-  const settle = (value: number) => {
-    offset = value;
-    Animated.spring(x, {
-      toValue: value,
-      useNativeDriver: false,
-      damping: T.damping,
-      stiffness: T.stiffness,
-    }).start();
-  };
-  const pan = PanResponder.create({
-    onMoveShouldSetPanResponder: (_, g) =>
-      Math.abs(g.dx) > T.dragThreshold && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
-    onPanResponderGrant: () => {
-      start = offset;
-    },
-    onPanResponderMove: (_, g) => x.setValue(Math.max(-T.removeWidth, Math.min(0, start + g.dx))),
-    onPanResponderRelease: (_, g) => settle(start + g.dx < -T.removeWidth / 2 ? -T.removeWidth : 0),
-    onPanResponderTerminate: () => settle(0),
-  });
-  return { x, pan, settle };
 }
 
 const styles = StyleSheet.create({
