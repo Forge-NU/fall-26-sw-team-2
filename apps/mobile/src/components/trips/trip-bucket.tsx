@@ -20,6 +20,7 @@ import { openPlaceOnMap } from '@/lib/map/place-on-map';
 import { placeArea } from '@/lib/places/area';
 import { canUseBuckets } from '@/lib/places/sheet-state';
 import { uniqueById } from '@/lib/engagement-cache';
+import { PlaceAttribution, placeSources } from '@/components/location/place-attribution';
 import { EntranceItem } from '@/components/ui/entrance-item';
 import { useListEntrance } from '@/hooks/use-list-entrance';
 
@@ -114,7 +115,14 @@ export function TripBucket({ header, tripId, meId, isOwner, bottomInset, onRefre
             style={styles.empty}
           />
         }
-        ListFooterComponent={available ? <ListFooter list={bucket} /> : undefined}
+        ListFooterComponent={
+          available ? (
+            <>
+              <ListFooter list={bucket} />
+              <PlaceAttribution sources={placeSources(items.map((item) => item.location))} />
+            </>
+          ) : undefined
+        }
         onEndReached={bucket.loadMore}
         onEndReachedThreshold={0.5}
         refreshing={refreshing}

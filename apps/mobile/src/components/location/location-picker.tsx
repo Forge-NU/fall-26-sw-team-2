@@ -218,7 +218,7 @@ function LocationSearchSheet({ trip, onPick, onClose }: LocationSearchSheetProps
                   No places found. Use the name you typed instead.
                 </AppText>
               ) : suggestions.length > 0 ? (
-                <PlaceAttribution />
+                <PlaceAttribution sources={['google']} />
               ) : undefined
             }
             renderItem={({ item }) => {

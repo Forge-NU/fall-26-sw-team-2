@@ -12,6 +12,7 @@ import {
 import type { SavedPlaceResponse } from 'shared-types';
 
 import { listSavedPlaces } from '@/api/places';
+import { PlaceAttribution, placeSources } from '@/components/location/place-attribution';
 import { ListEmpty, ListFooter } from '@/components/content/list-states';
 import { AppText } from '@/components/ui/app-text';
 import { LocationSave } from '@/components/saved/place-save-provider';
@@ -70,7 +71,12 @@ export function SavedPlacesList({ contentContainerStyle }: Props) {
           errorWhat="your saved places"
         />
       }
-      ListFooterComponent={<ListFooter list={list} />}
+      ListFooterComponent={
+        <>
+          <ListFooter list={list} />
+          <PlaceAttribution sources={placeSources(items.map((item) => item.location))} />
+        </>
+      }
       onEndReached={list.loadMore}
       onEndReachedThreshold={0.5}
       // Background reconciliation after Remove/Undo must not pull the native

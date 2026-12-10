@@ -6,7 +6,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { LocationDetailResponse, LocationPeopleSort, LocationRating, LocationResponse } from 'shared-types';
 
 import type { ProviderPlace } from '@/api/locations';
-import { PlaceAttribution } from '@/components/location/place-attribution';
+import { PlaceAttribution, placeSources } from '@/components/location/place-attribution';
 import { getLocationDetail, getLocationPeople, getLocationPhotos, mapScope, type MapFilters } from '@/api/map';
 import { queryKeys } from '@/api/query-keys';
 import { Icon } from '@/components/icon';
@@ -50,7 +50,7 @@ export function PlaceSheetBody({ place, filters, onClose, onShowEveryone }: Body
           <NoRatings />
           <NoPosts />
         </View>
-        <PlaceAttribution />
+        <PlaceAttribution sources={['google']} />
       </ScrollView>
     );
   }
@@ -111,6 +111,7 @@ function YujiPlace({
       ) : (
         <PlaceContent location={location} filters={filters} />
       )}
+      <PlaceAttribution sources={placeSources([location])} />
       {onShowEveryone ? (
         <Button
           title="See everyone’s posts here"

@@ -579,7 +579,7 @@ export default function ExploreScreen({
           pointerEvents="box-none"
           onLayout={(e) => setIdleStackH(Math.round(e.nativeEvent.layout.height))}>
           {/* Credit for the category chip's places from search (LOC-4) */}
-          {map.newPlaces.length > 0 ? <PlaceAttribution style={styles.mapAttribution} /> : null}
+          {map.newPlaces.length > 0 ? <PlaceAttribution sources={['google']} style={styles.mapAttribution} /> : null}
           <AroundCard
             title={aroundTitle(map.pins)}
             subtitle={aroundSubtitle(

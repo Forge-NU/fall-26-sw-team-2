@@ -63,9 +63,27 @@ test('a paged list keeps only its first page', () => {
   assert.equal(feed.state.data.pages.length, 2);
 });
 
-test('plain data passes through untouched', () => {
+test('plain data is saved as it is', () => {
   const profile = query(['me', 'profile'], { id: me });
-  assert.equal(trimForStorage([profile])[0], profile);
+  assert.deepEqual(trimForStorage([profile])[0], profile);
+});
+
+test("Google's place names and addresses are never saved (LOC-8)", () => {
+  const google = {
+    id: 'loc-1', provider: 'google', providerPlaceId: 'ChIJ_tatte', name: 'Tatte Bakery & Cafe',
+    address: '1288 Massachusetts Ave', city: 'Cambridge', region: 'MA', countryCode: 'US', area: 'Harvard Square',
+    latitude: 42.37, longitude: -71.11, category: 'food', rating: null,
+  };
+  const geoapify = { ...google, id: 'loc-2', provider: 'geoapify', providerPlaceId: 'n1', name: 'Pastéis de Belém' };
+  const feed = query(['feed', 'friends'], { pages: [{ items: [{ post: { location: google } }, { post: { location: geoapify } }] }], pageParams: [null] });
+  const [saved] = trimForStorage([feed]);
+  const [first, second] = saved.state.data.pages[0].items;
+  assert.deepEqual(first.post.location, {
+    ...google, name: 'Place', address: null, city: null, region: null, countryCode: null, area: null,
+  });
+  assert.equal(second.post.location.name, 'Pastéis de Belém');
+  // What's on screen keeps its names
+  assert.equal(google.name, 'Tatte Bakery & Cafe');
 });
 
 test('only the most recently loaded trips are kept, each with its posts', () => {
