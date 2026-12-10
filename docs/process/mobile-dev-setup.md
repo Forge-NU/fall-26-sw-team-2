@@ -76,6 +76,17 @@ from the repo root offers to create a new Expo project. Sign in once with
 `npx eas-cli@latest login`, using an account in the `forgeyuji` Expo
 organization.
 
+### Google Maps key
+
+iOS builds draw Google's map (LOC-10 #265), so every development, staging and
+store build needs `GOOGLE_MAPS_IOS_API_KEY`, the iOS-only key restricted to
+`com.forgenu.yuji`. Ask a lead for it. For EAS builds it's an EAS env var in
+the `development`, `preview` and `production` environments (an EAS iOS build
+without it fails right away). For a build on your Mac (`npx expo run:ios`), put
+it in `apps/mobile/.env` or your shell. Never commit it. `npm start` with Expo
+Go doesn't need it: Expo Go has no Google Maps SDK and shows Apple's map, which
+is fine for development but never for testers.
+
 ### Build profiles
 
 `apps/mobile/eas.json`:
