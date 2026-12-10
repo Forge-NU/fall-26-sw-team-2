@@ -7,11 +7,14 @@ import {
   createTestApp,
   createTestUser,
   defaultGeoapify,
-  geoapifyFeature,
   geoapifyMock,
+  googleMock,
+  googlePlace,
+  resetGoogleMock,
 } from './utils/test-app';
 
-// LOC-4 #217: the app's place search goes through these, never to Geoapify
+// LOC-4 #217, LOC-6 #261: the app's place search goes through these, never
+// to Google or Geoapify
 describe('Places (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
@@ -25,6 +28,7 @@ describe('Places (e2e)', () => {
   afterEach(() => {
     geoapifyMock.get.mockReset();
     geoapifyMock.get.mockImplementation(defaultGeoapify);
+    resetGoogleMock();
   });
 
   afterAll(async () => {
@@ -46,46 +50,86 @@ describe('Places (e2e)', () => {
   );
 
   describe('GET /api/places/autocomplete', () => {
-    it('returns suggestions for amenities in the viewport', async () => {
-      geoapifyMock.get.mockResolvedValue({
-        results: [
+    it('returns Google points of interest, biased to the viewport', async () => {
+      googleMock.post.mockResolvedValue({
+        suggestions: [
           {
-            place_id: '5146f35b',
-            name: 'Tivoli Gardens',
-            address_line1: 'Tivoli Gardens',
-            address_line2: 'Vesterbrogade, 1609 Copenhagen, Denmark',
-            result_type: 'amenity',
-            category: 'entertainment.theme_park',
-            lat: 55.67,
-            lon: 12.57,
+            placePrediction: {
+              placeId: 'ChIJ_chelsea_high_school',
+              structuredFormat: {
+                mainText: { text: 'Chelsea High School' },
+                secondaryText: { text: 'Everett Avenue, Chelsea, MA, USA' },
+              },
+              types: ['secondary_school', 'establishment'],
+            },
+          },
+          {
+            placePrediction: {
+              placeId: 'ChIJ_chelsea_city',
+              structuredFormat: { mainText: { text: 'Chelsea' } },
+              types: ['locality', 'political'],
+            },
           },
         ],
       });
       const res = await get('autocomplete', {
-        q: 'tivoli',
-        west: 12.5,
-        south: 55.6,
-        east: 12.6,
-        north: 55.7,
+        q: 'Chelsea High School',
+        west: -71.1,
+        south: 42.3,
+        east: -71.0,
+        north: 42.4,
+        sessionToken: 'b1946ac9-2492-4a6b-9e1f-4e9c5a5f0b1d',
       }).expect(200);
       expect(res.body).toEqual([
         {
-          placeId: '5146f35b',
-          name: 'Tivoli Gardens',
-          description: 'Vesterbrogade, 1609 Copenhagen, Denmark',
+          placeId: 'ChIJ_chelsea_high_school',
+          name: 'Chelsea High School',
+          description: 'Everett Avenue, Chelsea, MA, USA',
           featureType: 'poi',
-          latitude: 55.67,
-          longitude: 12.57,
-          category: 'activities',
+          latitude: null,
+          longitude: null,
+          category: null,
         },
       ]);
-      expect(geoapifyMock.get).toHaveBeenCalledWith(
-        '/v1/geocode/autocomplete',
+      expect(geoapifyMock.get).not.toHaveBeenCalled();
+      expect(googleMock.post).toHaveBeenCalledWith(
+        '/places:autocomplete',
+        expect.any(String),
         expect.objectContaining({
-          type: 'amenity',
-          filter: 'circle:12.55,55.65,50000',
+          input: 'Chelsea High School',
+          sessionToken: 'b1946ac9-2492-4a6b-9e1f-4e9c5a5f0b1d',
+          locationBias: expect.objectContaining({
+            rectangle: expect.any(Object) as unknown,
+          }) as unknown,
         }),
       );
+    });
+
+    it('still finds cities and countries at Geoapify for scope=area', async () => {
+      geoapifyMock.get.mockImplementation((_path, params) =>
+        Promise.resolve({
+          results:
+            params.type === 'city'
+              ? [
+                  {
+                    place_id: '51a1b2c3d4e5f60718',
+                    name: 'Medellín',
+                    result_type: 'city',
+                    lat: 6.24,
+                    lon: -75.58,
+                  },
+                ]
+              : [],
+        }),
+      );
+      const res = await get('autocomplete', {
+        q: 'Medellin',
+        scope: 'area',
+      }).expect(200);
+      expect(res.body).toEqual([
+        expect.objectContaining({ name: 'Medellín', featureType: 'place' }),
+      ]);
+      expect(googleMock.post).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -95,14 +139,43 @@ describe('Places (e2e)', () => {
       [{ q: 'tivoli', west: 'x' }],
       [{ q: 'tivoli', radiusKm: 5000 }],
       [{ q: 'tivoli', countryCode: 'DNK' }],
+      [{ q: 'tivoli', sessionToken: 'has spaces in it' }],
     ])('rejects %p', async (query) => {
       await get('autocomplete', query).expect(400);
       expect(geoapifyMock.get).not.toHaveBeenCalled();
+      expect(googleMock.post).not.toHaveBeenCalled();
     });
   });
 
   describe('GET /api/places/details', () => {
-    it('returns the place with its stable ID', async () => {
+    it('looks a Google place ID up at Google', async () => {
+      const res = await get('details', {
+        id: 'ChIJ_tatte_harvard',
+        sessionToken: 'b1946ac9-2492-4a6b-9e1f-4e9c5a5f0b1d',
+      }).expect(200);
+      expect(res.body).toMatchObject({
+        kind: 'place',
+        placeId: 'ChIJ_tatte_harvard',
+        name: 'Place ChIJ_tatte_harvard',
+        city: 'Cambridge',
+        countryCode: 'US',
+        category: 'food',
+      });
+      expect(googleMock.get).toHaveBeenCalledWith(
+        '/places/ChIJ_tatte_harvard',
+        expect.any(String),
+        {
+          languageCode: 'en',
+          sessionToken: 'b1946ac9-2492-4a6b-9e1f-4e9c5a5f0b1d',
+        },
+      );
+    });
+
+    it('is a 404 for a place Google does not know', async () => {
+      await get('details', { id: 'EiQ_not_a_real_place' }).expect(404);
+    });
+
+    it('returns a Geoapify place with its stable ID', async () => {
       const res = await get('details', { id: 'w314752241' }).expect(200);
       expect(res.body).toMatchObject({
         kind: 'place',
@@ -121,9 +194,17 @@ describe('Places (e2e)', () => {
   });
 
   describe('GET /api/places/category', () => {
-    it('returns places of the category in the box', async () => {
-      geoapifyMock.get.mockResolvedValue({
-        features: [geoapifyFeature({ osmId: 'n42', name: 'Casa' })],
+    it('returns Google places of the category in the box', async () => {
+      googleMock.post.mockResolvedValue({
+        places: [
+          googlePlace({
+            id: 'ChIJ_casa_lisbon',
+            name: 'Casa',
+            latitude: 38.7,
+            longitude: -9.15,
+            types: ['restaurant'],
+          }),
+        ],
       });
       const res = await get('category', {
         category: 'food',
@@ -133,8 +214,18 @@ describe('Places (e2e)', () => {
         north: 38.73,
       }).expect(200);
       expect(res.body).toEqual([
-        expect.objectContaining({ placeId: 'n42', category: 'food' }),
+        expect.objectContaining({
+          placeId: 'ChIJ_casa_lisbon',
+          category: 'food',
+        }),
       ]);
+      expect(googleMock.post).toHaveBeenCalledWith(
+        '/places:searchNearby',
+        expect.any(String),
+        expect.objectContaining({
+          includedTypes: expect.arrayContaining(['restaurant']) as unknown,
+        }),
+      );
     });
 
     it('needs the whole box', async () => {

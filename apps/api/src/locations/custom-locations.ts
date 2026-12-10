@@ -9,10 +9,11 @@ import { Prisma } from '../generated/prisma/client';
 
 export const CUSTOM_PROVIDER = 'custom';
 
-// Places from search (LOC-4 #217). Rows from before that have provider
-// 'mapbox' until the staging cleanup; code that asks "is this a shared place?"
-// checks provider !== CUSTOM_PROVIDER so those keep working meanwhile.
-export const PLACE_PROVIDER = 'geoapify';
+// Places from search are 'google' (points of interest, LOC-6 #261) or
+// 'geoapify' (areas, and points of interest from before LOC-6); rows from
+// before LOC-4 are 'mapbox' until the staging cleanup. Code that asks "is
+// this a shared place?" checks provider !== CUSTOM_PROVIDER, so all of them
+// count. placeProviderOf (places/google-mapping.ts) picks one for a new row.
 
 // How long a pin nobody attached is kept, so a composer left open (or a post
 // draft waiting on uploads) can still use it. The cleanup job deletes older ones.

@@ -7,6 +7,7 @@ import { Construct } from 'constructs';
 import {
   CLERK_SECRET_KEYS,
   GEOAPIFY_SECRET_KEYS,
+  GOOGLE_PLACES_SECRET_KEYS,
   DATABASE_NAME,
   DATABASE_USER,
   POSTGRES_FULL_VERSION,
@@ -25,6 +26,7 @@ export class DataStack extends Stack {
   readonly databaseSecret: secretsmanager.ISecret;
   readonly clerkSecret: secretsmanager.Secret;
   readonly geoapifySecret: secretsmanager.Secret;
+  readonly googlePlacesSecret: secretsmanager.Secret;
 
   constructor(scope: Construct, id: string, props: StackProps) {
     super(scope, id, { terminationProtection: true, ...props });
@@ -120,9 +122,20 @@ export class DataStack extends Stack {
       removalPolicy: RemovalPolicy.RETAIN,
     });
 
+    // Same pattern: the Google Places API key for points of interest (#261 LOC-6)
+    this.googlePlacesSecret = new secretsmanager.Secret(this, 'GooglePlacesSecret', {
+      secretName: SECRET_NAMES.googlePlaces,
+      description: 'Google Places API key for Yuji staging place search. Fill in the value in the console.',
+      secretObjectValue: Object.fromEntries(
+        GOOGLE_PLACES_SECRET_KEYS.map((key) => [key, SecretValue.unsafePlainText('replace-me')]),
+      ),
+      removalPolicy: RemovalPolicy.RETAIN,
+    });
+
     new CfnOutput(this, 'MediaBucketName', { value: this.mediaBucket.bucketName });
     new CfnOutput(this, 'DatabaseEndpoint', { value: this.database.dbInstanceEndpointAddress });
     new CfnOutput(this, 'ClerkSecretName', { value: SECRET_NAMES.clerk });
     new CfnOutput(this, 'GeoapifySecretName', { value: SECRET_NAMES.geoapify });
+    new CfnOutput(this, 'GooglePlacesSecretName', { value: SECRET_NAMES.googlePlaces });
   }
 }

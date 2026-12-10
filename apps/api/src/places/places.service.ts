@@ -9,7 +9,23 @@ import type {
 } from 'shared-types';
 import { GeoapifyBadRequestError, GeoapifyClient } from './geoapify.client';
 import {
-  GEOAPIFY_CATEGORIES,
+  GooglePlaceNotFoundError,
+  GooglePlacesBadRequestError,
+  GooglePlacesClient,
+} from './google-places.client';
+import {
+  AUTOCOMPLETE_FIELDS,
+  DETAILS_FIELDS,
+  GOOGLE_CATEGORY_TYPES,
+  NEARBY_FIELDS,
+  placeProviderOf,
+  toProviderPlaceFromGoogle,
+  toSuggestionFromGoogle,
+  type GoogleAutocompleteResponse,
+  type GooglePlace,
+  type GooglePlaces,
+} from './google-mapping';
+import {
   featureType,
   parseOsmId,
   toProviderPlace,
@@ -20,24 +36,15 @@ import {
 } from './geoapify-mapping';
 
 const SUGGESTION_LIMIT = 8;
-// Ask for more than are shown: transit stops and the chip's other categories
-// are dropped after
-const REQUEST_LIMIT = 20;
-const CATEGORY_PLACES_LIMIT = 25;
-// A map viewport is searched as a circle around its center at least this wide,
-// so a zoomed-in map still finds the place a few streets off screen (a rect
-// filter left two results for "fenway" on a zoomed-in Boston map). Capped
-// at the radius the DTO allows.
-const MIN_VIEWPORT_RADIUS_M = 50_000;
-const MAX_VIEWPORT_RADIUS_M = 1_000_000;
-// Amenities nobody posts about that crowd out the places people do ("Fenway"
-// returned four Green Line and bus stops)
-const NOISE_CATEGORIES = ['public_transport', 'rental', 'parking', 'service'];
+// Nearby Search returns at most 20
+const CATEGORY_PLACES_LIMIT = 20;
+// Google's largest circle, for a location bias or a Nearby Search restriction
+const MAX_GOOGLE_RADIUS_M = 50_000;
 // Geoapify's type filter takes one type, so an area search asks for each
 const AREA_TYPES = ['country', 'state', 'city'] as const;
 const AREA_LIMIT_PER_TYPE = 4;
 
-// About 10 m: map moves smaller than that reuse the cached response
+// About 10 m
 const round = (n: number) => Math.round(n * 10_000) / 10_000;
 
 type Box = { west: number; south: number; east: number; north: number };
@@ -48,59 +55,42 @@ const hasBox = (q: Partial<Box>): q is Box =>
   q.east !== undefined &&
   q.north !== undefined;
 
-// A map box snaps outward to a 0.01° grid (about 1 km), so small pans ask for
-// the same box and hit the cache. Outward keeps the whole viewport covered.
-// The epsilon keeps float noise (38.73 * 100 = 3873.0000000000005) from
-// growing the box by a step.
-const GRID = 100;
-const floorToGrid = (n: number) => Math.floor(n * GRID + 1e-9) / GRID;
-const ceilToGrid = (n: number) => Math.ceil(n * GRID - 1e-9) / GRID;
-
-// Geoapify's rect filter can't cross the antimeridian
-const rect = ({ west, south, east, north }: Box) =>
-  west > east
-    ? null
-    : `rect:${[
-        floorToGrid(west),
-        floorToGrid(south),
-        ceilToGrid(east),
-        ceilToGrid(north),
-      ].join(',')}`;
-
 /**
- * Place search for the app (LOC-4 #217). The app never calls a map provider:
- * these wrap Geoapify, and POST /api/locations/resolve uses details() to
- * store what Geoapify returns rather than what the app sent.
+ * Place search for the app. The app never calls a place provider: points of
+ * interest come from Google Places (LOC-6 #261), and cities, countries and
+ * geocoding from Geoapify (LOC-4 #217). POST /api/locations/resolve uses
+ * details() to store what the provider returns rather than what the app sent.
  */
 @Injectable()
 export class PlacesService {
-  constructor(private readonly geoapify: GeoapifyClient) {}
+  constructor(
+    private readonly geoapify: GeoapifyClient,
+    private readonly google: GooglePlacesClient,
+  ) {}
 
   async autocomplete(
     query: PlaceAutocompleteQuery,
   ): Promise<PlaceSuggestion[]> {
     if (query.scope === 'area') return this.searchAreas(query.q);
 
-    // type=amenity plus a viewport, circle or country. Location bias alone
-    // lets same-named streets on other continents win ("Tivoli Gardens" in
-    // Copenhagen returned a street 6,000 km away).
-    const { filter, bias } = scopeOf(query);
-    const data = await this.geoapify.get<GeoapifyResults>(
-      '/v1/geocode/autocomplete',
+    // Points of interest come from Google (LOC-6 #261). Cities and
+    // countries are left to scope=area (Geoapify), which New trip stores as
+    // text; the map search asks for both.
+    const data = await this.google.post<GoogleAutocompleteResponse>(
+      '/places:autocomplete',
+      AUTOCOMPLETE_FIELDS,
       {
-        text: query.q,
-        type: 'amenity',
-        limit: String(REQUEST_LIMIT),
-        lang: 'en',
-        format: 'json',
-        ...(filter && { filter }),
-        ...(bias && { bias }),
+        input: query.q,
+        languageCode: 'en',
+        ...(query.sessionToken && { sessionToken: query.sessionToken }),
+        ...googleScopeOf(query),
       },
     );
-    return data.results
-      .filter((r) => !isNoise(r))
-      .map(toSuggestion)
+    return (data.suggestions ?? [])
+      .flatMap((s) => (s.placePrediction ? [s.placePrediction] : []))
+      .map(toSuggestionFromGoogle)
       .filter((s): s is PlaceSuggestion => s !== null)
+      .filter((s) => s.featureType === 'poi')
       .filter((s) => !query.category || s.category === query.category)
       .slice(0, SUGGESTION_LIMIT);
   }
@@ -129,8 +119,49 @@ export class PlacesService {
       .slice(0, SUGGESTION_LIMIT);
   }
 
-  /** A place by a placeId from autocomplete, category or an earlier details call */
-  async details(placeId: string): Promise<ProviderPlace> {
+  /**
+   * A place by a placeId from autocomplete, category or an earlier details
+   * call: a Google place ID for points of interest, a Geoapify or
+   * OpenStreetMap ID for cities and countries (scope=area) and older rows.
+   * A sessionToken from autocomplete closes Google's autocomplete session, so
+   * its keystrokes aren't billed one by one.
+   */
+  async details(
+    placeId: string,
+    sessionToken?: string,
+  ): Promise<ProviderPlace> {
+    const place =
+      placeProviderOf(placeId) === 'google'
+        ? await this.googleDetails(placeId, sessionToken)
+        : await this.geoapifyDetails(placeId);
+    if (!place) throw new NotFoundException('Place not found');
+    return place;
+  }
+
+  private async googleDetails(
+    placeId: string,
+    sessionToken?: string,
+  ): Promise<ProviderPlace | null> {
+    const data = await this.google
+      .get<GooglePlace>(
+        `/places/${encodeURIComponent(placeId)}`,
+        DETAILS_FIELDS,
+        { languageCode: 'en', ...(sessionToken && { sessionToken }) },
+      )
+      .catch((e: unknown) => {
+        if (
+          e instanceof GooglePlaceNotFoundError ||
+          e instanceof GooglePlacesBadRequestError
+        )
+          return null;
+        throw e;
+      });
+    return data ? toProviderPlaceFromGoogle(data) : null;
+  }
+
+  private async geoapifyDetails(
+    placeId: string,
+  ): Promise<ProviderPlace | null> {
     const osm = parseOsmId(placeId);
     const data = await this.geoapify
       .get<GeoapifyFeatures>('/v2/place-details', {
@@ -146,25 +177,38 @@ export class PlacesService {
         throw e;
       });
     const feature = data.features?.[0];
-    const place = feature ? toProviderPlace(feature) : null;
-    if (!place) throw new NotFoundException('Place not found');
-    return place;
+    return feature ? toProviderPlace(feature) : null;
   }
 
-  /** Up to 25 named places of one category in a map box (MAP-3 #47) */
+  /**
+   * Up to 20 places of one category in a map box (MAP-3 #47), from Google's
+   * Nearby Search: a circle around the box (at most 50 km across, Google's
+   * limit), then only those inside the box.
+   */
   async category(query: PlaceCategoryQuery): Promise<ProviderPlace[]> {
-    const filter = rect(query);
-    if (!filter) return [];
-    const data = await this.geoapify.get<GeoapifyFeatures>('/v2/places', {
-      categories: GEOAPIFY_CATEGORIES[query.category],
-      conditions: 'named',
-      filter,
-      limit: String(CATEGORY_PLACES_LIMIT),
-      lang: 'en',
-    });
-    return data.features
-      .map(toProviderPlace)
+    if (query.west > query.east) return [];
+    const center = {
+      latitude: round((query.south + query.north) / 2),
+      longitude: round((query.west + query.east) / 2),
+    };
+    const radius = Math.max(
+      1,
+      Math.round(Math.min(halfDiagonalMeters(query), MAX_GOOGLE_RADIUS_M)),
+    );
+    const data = await this.google.post<GooglePlaces>(
+      '/places:searchNearby',
+      NEARBY_FIELDS,
+      {
+        includedTypes: GOOGLE_CATEGORY_TYPES[query.category],
+        maxResultCount: CATEGORY_PLACES_LIMIT,
+        languageCode: 'en',
+        locationRestriction: { circle: { center, radius } },
+      },
+    );
+    return (data.places ?? [])
+      .map(toProviderPlaceFromGoogle)
       .filter((p): p is ProviderPlace => p !== null)
+      .filter((p) => inBox(p, query))
       .map((p) => withCategory(p, query.category));
   }
 
@@ -198,13 +242,6 @@ const withCategory = (
 
 const importance = (r: GeoapifyResult) => r.rank?.importance ?? 0;
 
-const isNoise = (r: GeoapifyResult) =>
-  (r.category ?? '')
-    .split(';')
-    .some((c) =>
-      NOISE_CATEGORIES.some((n) => c === n || c.startsWith(`${n}.`)),
-    );
-
 // Half the viewport's diagonal, in meters (equirectangular is plenty here)
 function halfDiagonalMeters({ west, south, east, north }: Box): number {
   const rad = Math.PI / 180;
@@ -213,26 +250,26 @@ function halfDiagonalMeters({ west, south, east, north }: Box): number {
   return (Math.sqrt(x * x + y * y) * 6_371_000) / 2;
 }
 
-// The autocomplete filter and bias for a poi search: a circle around the
-// viewport if there is one, else the circle, else the country. Unscoped only
-// when the app has none of them (no trip, no location permission).
-function scopeOf(query: PlaceAutocompleteQuery): {
-  filter: string | null;
-  bias: string | null;
-} {
-  const box = hasBox(query) && rect(query) ? query : null;
-  if (box) {
-    const lon = round((box.west + box.east) / 2);
-    const lat = round((box.south + box.north) / 2);
-    const meters = Math.round(
-      Math.min(
-        Math.max(halfDiagonalMeters(box), MIN_VIEWPORT_RADIUS_M),
-        MAX_VIEWPORT_RADIUS_M,
-      ),
-    );
+const inBox = (p: { latitude: number; longitude: number }, box: Box) =>
+  p.latitude >= box.south &&
+  p.latitude <= box.north &&
+  p.longitude >= box.west &&
+  p.longitude <= box.east;
+
+// Google's location bias for a poi search: the viewport if there is one, else
+// the circle (Google caps it at 50 km), else only the country. Bias, not a
+// filter: Google ranks nearby places first but still finds the one far away
+// the person typed exactly ("Ichiran" from Boston), which Geoapify needed a
+// hard filter for. Unscoped when the app has none of them.
+function googleScopeOf(query: PlaceAutocompleteQuery): Record<string, unknown> {
+  if (hasBox(query) && query.west <= query.east) {
     return {
-      filter: `circle:${lon},${lat},${meters}`,
-      bias: `proximity:${lon},${lat}`,
+      locationBias: {
+        rectangle: {
+          low: { latitude: query.south, longitude: query.west },
+          high: { latitude: query.north, longitude: query.east },
+        },
+      },
     };
   }
   if (
@@ -240,19 +277,20 @@ function scopeOf(query: PlaceAutocompleteQuery): {
     query.longitude !== undefined &&
     query.radiusKm !== undefined
   ) {
-    const lon = round(query.longitude);
-    const lat = round(query.latitude);
-    const meters = Math.round(query.radiusKm * 1000);
     return {
-      filter: `circle:${lon},${lat},${meters}`,
-      bias: `proximity:${lon},${lat}`,
+      locationBias: {
+        circle: {
+          center: {
+            latitude: round(query.latitude),
+            longitude: round(query.longitude),
+          },
+          radius: Math.min(query.radiusKm * 1000, MAX_GOOGLE_RADIUS_M),
+        },
+      },
     };
   }
   if (query.countryCode) {
-    return {
-      filter: `countrycode:${query.countryCode.toLowerCase()}`,
-      bias: null,
-    };
+    return { includedRegionCodes: [query.countryCode.toLowerCase()] };
   }
-  return { filter: null, bias: null };
+  return {};
 }

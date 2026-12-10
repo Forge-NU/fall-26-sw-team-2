@@ -119,7 +119,9 @@ reached.
    the Clerk **development** instance's keys (`CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`).
    Leave `CLERK_WEBHOOK_SIGNING_SECRET` for step 9.
    Do the same for `yuji/staging/geoapify`: replace `GEOAPIFY_API_KEY` with the key from
-   [myprojects.geoapify.com](https://myprojects.geoapify.com) (#217 LOC-4, place search).
+   [myprojects.geoapify.com](https://myprojects.geoapify.com) (#217 LOC-4, place search),
+   and for `yuji/staging/google-places`: replace `GOOGLE_PLACES_API_KEY` with the server key
+   from Google Cloud, restricted to Places API (New) (#261 LOC-6, points of interest).
    Added after the first deploy: on an existing environment, deploy `YujiStagingData` by
    hand and fill it in **before** merging the change that adds it, or CI's API deploy fails
    on the missing export.

@@ -21,6 +21,7 @@ export const SECRET_NAMES = {
   database: 'yuji/staging/database',
   clerk: 'yuji/staging/clerk',
   geoapify: 'yuji/staging/geoapify',
+  googlePlaces: 'yuji/staging/google-places',
 } as const;
 
 // Keys of the Clerk secret, as the API reads them from the environment.
@@ -32,3 +33,7 @@ export const CLERK_SECRET_KEYS = [
 
 // Keys of the Geoapify secret (#217 LOC-4: place search runs on the API).
 export const GEOAPIFY_SECRET_KEYS = ['GEOAPIFY_API_KEY'] as const;
+
+// Keys of the Google Places secret (#261 LOC-6: points of interest come from
+// Google Places API (New)). The server key, restricted to Places API (New).
+export const GOOGLE_PLACES_SECRET_KEYS = ['GOOGLE_PLACES_API_KEY'] as const;

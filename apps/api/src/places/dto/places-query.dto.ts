@@ -32,10 +32,15 @@ const NumberParam = () =>
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 
-// A Geoapify place_id (hex) or an OpenStreetMap ID like "w314752241"
-// (geoapify-mapping.ts stablePlaceId). Checked so only IDs of those shapes
-// reach Geoapify.
-export const PLACE_ID_PATTERN = /^(?:[nwr]\d{1,20}|[0-9a-f]{16,256})$/;
+// A Google place ID ("ChIJ...", LOC-6 #261), a Geoapify place_id (hex) or an
+// OpenStreetMap ID like "w314752241" (geoapify-mapping.ts stablePlaceId).
+// Checked so only IDs of those shapes reach a provider; placeProviderOf
+// (google-mapping.ts) tells them apart.
+export const PLACE_ID_PATTERN =
+  /^(?:[nwr]\d{1,20}|[0-9a-f]{16,256}|[A-Za-z0-9_-]{16,300})$/;
+
+// A Google autocomplete session token: URL-safe, at most 36 characters
+export const SESSION_TOKEN_PATTERN = /^[A-Za-z0-9_-]{8,36}$/;
 
 export class PlaceAutocompleteQueryDto implements PlaceAutocompleteQuery {
   // DOC-1: search waits for 2 characters
@@ -64,10 +69,19 @@ export class PlaceAutocompleteQueryDto implements PlaceAutocompleteQuery {
   )
   @Matches(/^[A-Z]{2}$/)
   countryCode?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(SESSION_TOKEN_PATTERN)
+  sessionToken?: string;
 }
 
 export class PlaceDetailsQueryDto {
   @IsString() @Matches(PLACE_ID_PATTERN) id!: string;
+  @IsOptional()
+  @IsString()
+  @Matches(SESSION_TOKEN_PATTERN)
+  sessionToken?: string;
 }
 
 export class PlaceCategoryQueryDto implements PlaceCategoryQuery {

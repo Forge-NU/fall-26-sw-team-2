@@ -1,7 +1,7 @@
 # Locations: Place Search and the Resolve Endpoint
 
 Status: Built
-Issues: #37 (LOC-1), #94 (LOC-2, dropped pins), #46 (MAP-2, categories), #217 (LOC-4, Geoapify on the server)
+Issues: #37 (LOC-1), #94 (LOC-2, dropped pins), #46 (MAP-2, categories), #217 (LOC-4, Geoapify on the server), #261 (LOC-6, Google Places for points of interest)
 
 ## Overview
 
@@ -25,7 +25,7 @@ Three kinds of location, or none:
 
 | Kind | Stored as | Coordinates | On the map and in radius search | Place search | Rated |
 |---|---|---|---|---|---|
-| Place from search | A shared `locations` row, `provider = 'geoapify'`. Two posts at the same place share it. | Yes | Yes | Yes | Yes, averaged over every post there |
+| Place from search | A shared `locations` row, `provider = 'google'` (points of interest, LOC-6) or `'geoapify'` (cities, countries and older rows). Two posts at the same place share it. | Yes | Yes | Yes | Yes, averaged over every post there |
 | Dropped pin | Its own `locations` row, `provider = 'custom'`, used by one post or story | Yes | Yes, labeled with the typed name | No | Yes, the one post's rating |
 | Custom name | `posts.custom_location_name` / `stories.custom_location_name`, no row | No | No | No | No |
 | No location | Both columns `NULL` | No | No | No | No |
@@ -45,39 +45,56 @@ Three kinds of location, or none:
 
 ## Place search: `/api/places/*`
 
-#217 (LOC-4). The app never calls a map provider and holds no provider key. These endpoints call [Geoapify](https://apidocs.geoapify.com) with `GEOAPIFY_API_KEY` (`apps/api/.env` locally, the `yuji/staging/geoapify` secret on staging) and return the shared-types shapes. All need a signed-in user, so the quota is spent on Yuji's users.
+#217 (LOC-4), #261 (LOC-6). The app never calls a place provider and holds no provider key. Points of interest come from [Google Places API (New)](https://developers.google.com/maps/documentation/places/web-service/op-overview) with `GOOGLE_PLACES_API_KEY`; cities, countries and geocoding from [Geoapify](https://apidocs.geoapify.com) with `GEOAPIFY_API_KEY`. Locally both keys go in `apps/api/.env`; on staging they're the `yuji/staging/google-places` and `yuji/staging/geoapify` secrets. All endpoints need a signed-in user, so the quotas are spent on Yuji's users.
 
-| Endpoint | Geoapify call | Returns |
+Why two providers: Google found the right place first in all 17 searches of a side-by-side test (2026-12-09: Chelsea High School, Ichiran in Tokyo, cafes in Hallstatt) where Geoapify missed several. But nothing Google returns can be stored except place IDs (and coordinates for 30 days), and a trip's destination is stored as text, so destination search stays on Geoapify, whose terms allow storing.
+
+| Endpoint | Provider call | Returns |
 |---|---|---|
-| `GET /api/places/autocomplete?q=` | `/v1/geocode/autocomplete` | Up to 8 `PlaceSuggestion`s |
-| `GET /api/places/details?id=` | `/v2/place-details` | A `ProviderPlace`, `404` if Geoapify doesn't know it |
-| `GET /api/places/category?category=&west=&south=&east=&north=` | `/v2/places` with `conditions=named` | Up to 25 `ProviderPlace`s of one category in the box, for the map's category chips. A box across the antimeridian gets none. |
-| `GET /api/places/geocode?q=` | `/v1/geocode/search` | `{ point }`: where a trip's destination is, its kind and country, or `null`. Never stored. |
+| `GET /api/places/autocomplete?q=` (`scope=poi`, the default) | Google `places:autocomplete` | Up to 8 `PlaceSuggestion`s, points of interest only, with `latitude`/`longitude` null (Google's autocomplete has no coordinates) |
+| `GET /api/places/autocomplete?q=&scope=area` | Geoapify `/v1/geocode/autocomplete` | Up to 8 cities, regions and countries, with coordinates |
+| `GET /api/places/details?id=` | Google Place Details for a Google place ID; Geoapify `/v2/place-details` for an OSM or Geoapify ID | A `ProviderPlace`, `404` if the provider doesn't know it |
+| `GET /api/places/category?category=&west=&south=&east=&north=` | Google `places:searchNearby` | Up to 20 `ProviderPlace`s of one category in the box, for the map's category chips. A box across the antimeridian gets none. |
+| `GET /api/places/geocode?q=` | Geoapify `/v1/geocode/search` | `{ point }`: where a trip's destination is, its kind and country, or `null`. Never stored. |
 
-**Autocomplete scope.** `scope=poi` (the default) asks for `type=amenity` with one filter: a circle around the viewport's center (`west`, `south`, `east`, `north`) if sent, covering the whole viewport and at least 50 km across so a zoomed-in map still finds places just off screen (a rect filter left two results for "fenway" on a zoomed-in Boston map), else a circle (`latitude`, `longitude`, `radiusKm`, at most 1,000), else `countryCode`. Location bias alone isn't enough: "Tivoli Gardens" near Copenhagen returned a street 6,000 km away. Unscoped only when the app has nothing to go on (no trip, no location permission). `scope=area` is New trip's destination search: Geoapify's `type` takes one value, so it asks for countries, states and cities and merges them by Geoapify's importance. `category` keeps only that category's points of interest (the map search's chips). It asks Geoapify for 20 and shows 8, after dropping transit stops, bike and car rentals, parking and services (`NOISE_CATEGORIES`), which crowd out the places people post about.
+`placeProviderOf` (`apps/api/src/places/google-mapping.ts`) tells the IDs apart: an OSM ID (`n`, `w` or `r` then digits) or 16-256 hex characters is Geoapify's, anything else URL-safe is Google's (`ChIJ...`).
+
+**Autocomplete scope.** A poi search sends Google a location bias: the map's viewport (`west`, `south`, `east`, `north`) as a rectangle if sent, else the circle (`latitude`, `longitude`, `radiusKm`, capped at Google's 50 km), else only the country (`includedRegionCodes`). It's a bias, not a filter: nearby places rank first, but "Ichiran" typed in Boston still finds Tokyo's, which Geoapify needed a hard filter for. Results that are areas rather than places (`locality`, `country`, `route`...) are dropped, since `scope=area` covers those and the map search asks for both. `category` keeps only that category's places (the map search's chips). `scope=area` is New trip's destination search: Geoapify's `type` takes one value, so it asks for countries, states and cities and merges them by Geoapify's importance.
+
+**Sessions.** Every keystroke of one search sends the same `sessionToken` (a UUID from the app, `usePlaceSearch`), and so does the call that ends it: `GET /api/places/details` from the map, or `POST /api/locations/resolve` from the location picker. Google then bills the search as one session. A search abandoned without a pick is billed per request.
 
 Where the app scopes:
 
 - **Location picker** (`lib/search-area.ts`): the trip's destination, geocoded. A country searches the whole country, a region 250 km around it, a city or anything else 60 km. Then the trip's latest post with a place, then where the device is (only if permission was already given), else unscoped.
 - **Map search**: the map's viewport. Without a category chip it also asks for areas, listing up to 3 cities or countries under the points of interest, so a search can move the map elsewhere.
 
-**Place IDs.** Geoapify's `place_id` isn't stable across its endpoints: autocomplete, place details and places each return a different one for Tivoli. So the ID a row stores, and the `placeId` that details and category return, is the OpenStreetMap type and ID when there is one: `w314752241` is way 314752241 (`n` node, `r` relation). Otherwise it's Geoapify's `place_id`. Autocomplete only has Geoapify's `place_id`; resolve and details accept either. The map search hides a suggestion that's already a Yuji place by name and distance (same name within 200 m, `lib/search/world-places.ts`), since its ID can't be compared.
+**Field masks and cost.** Every Google call names its fields (`X-Goog-FieldMask`), and the most expensive field asked for prices the whole call. `displayName` is the only Pro field Yuji asks for; everything else is Essentials (`id`, `formattedAddress`, `addressComponents`, `location`, `types`). Fields like `primaryType` or `businessStatus` would make a call Pro on their own, so they're left out. Prices on 2026-12-09, per month:
 
-**Area.** `areaOf` in the same file sets `locations.area` (`LocationResponse.area`, #136 BUCKET-1): the most local named area Geoapify gives (`suburb`, `quarter`, `neighbourhood`, `district`), else its `street` field, written as the address writes it when the address's first part names that street ("R. de Belém 84-92"), else the street and `housenumber`. The street never comes from the address text alone, so a postcode line like "1100-148 Lisboa" can't become the area. Anything that only repeats the name or the city is skipped. Bucket and Saved > Places rows show it under the name. It's null for dropped pins and when Geoapify has none. Rows resolved before it existed get it the next time they're resolved: the one field resolve changes on an existing row, from one Geoapify details call (if that fails, the place still resolves without it).
+| Call | SKU | Free | Then, per 1,000 |
+|---|---|---|---|
+| Autocomplete request | Autocomplete Requests | 10,000 | $2.83 |
+| Place Details (`displayName` + Essentials) | Place Details Pro | 5,000 | $17 |
+| Nearby Search (category chips) | Nearby Search Pro | 5,000 | $32 |
 
-**Categories.** `categoryFromGeoapify` in `apps/api/src/places/geoapify-mapping.ts` maps Geoapify's categories onto the four, first rule wins: `accommodation` is hotels; `catering` and `commercial.food_and_drink` are food; museums and culture are sightseeing; the rest of `entertainment`, `sport`, beaches, nightlife and `leisure` are activities; `tourism`, heritage, places of worship, historic buildings and parks are sightseeing. `GEOAPIFY_CATEGORIES` lists what each chip asks `/v2/places` for.
+Google's pricing page says a session that ends in a Place Details call with Pro fields is billed as Place Details Enterprise + Atmosphere ($25 per 1,000 after 1,000 free) instead. Check the usage report in Google Cloud against these numbers once beta traffic is real.
 
-**Cache.** Successful Geoapify responses are cached in memory for a day (`TtlCache`, at most 5,000 entries per API task), keyed on the path and params. Coordinates are rounded to 4 decimals (about 10 m) first, so small map moves reuse an entry. That keeps a busy day inside the free tier (3,000 credits) and skips Geoapify's 0.5-1.3 s on repeat searches. Geoapify's terms allow storing and caching.
+**Place IDs.** Google's place ID is stable: the one autocomplete returns is the one a row stores, so the map search hides a Google suggestion that's already a Yuji place by comparing IDs (`lib/search/world-places.ts`). Geoapify's `place_id` isn't stable across its endpoints (autocomplete, place details and places each return a different one for Tivoli), so for Geoapify the ID a row stores is the OpenStreetMap type and ID when there is one: `w314752241` is way 314752241 (`n` node, `r` relation), otherwise Geoapify's `place_id`. Geoapify suggestions are matched to Yuji places by name and distance (same name within 200 m).
 
-**Errors.** No key, or Geoapify answering `401`, `402`, `403` or `429` (bad key, quota used up): `503` "Place search is unavailable". A timeout (8 s) or other failure: `502`. The key is never logged or returned.
+**Area.** For Google places, `googleAreaOf` takes the neighbourhood or sublocality from `addressComponents`, else the street and number. For Geoapify, `areaOf` in `geoapify-mapping.ts` sets `locations.area` (`LocationResponse.area`, #136 BUCKET-1): the most local named area Geoapify gives (`suburb`, `quarter`, `neighbourhood`, `district`), else its `street` field, written as the address writes it when the address's first part names that street ("R. de Belém 84-92"), else the street and `housenumber`. The street never comes from the address text alone, so a postcode line like "1100-148 Lisboa" can't become the area. Anything that only repeats the name or the city is skipped. Bucket and Saved > Places rows show it under the name. It's null for dropped pins and when Geoapify has none. Rows resolved before it existed get it the next time they're resolved: the one field resolve changes on an existing row, from one Geoapify details call (if that fails, the place still resolves without it).
 
-**Attribution.** `components/location/place-attribution.tsx` shows "Powered by Geoapify · © OpenStreetMap contributors", linked, under place search results (location picker, New trip, map search) and a new place's sheet, and on the map while it shows places from search.
+**Categories.** `categoryFromGoogle` in `apps/api/src/places/google-mapping.ts` maps Google's place types onto the four, first rule wins: lodging types are hotels; restaurants (any `*_restaurant`), cafes, bakeries, bars and pubs are food; museums, galleries, landmarks and monuments are sightseeing; amusement and water parks, zoos, aquariums, stadiums, nightclubs, beaches and the like are activities; tourist attractions, parks and places of worship are sightseeing. `GOOGLE_CATEGORY_TYPES` lists what each chip asks Nearby Search for (checked against the API on 2026-12-09; `place_of_worship` isn't accepted there, so churches go in as `church`). `categoryFromGeoapify` in `geoapify-mapping.ts` does the same for Geoapify rows: `accommodation` is hotels; `catering` and `commercial.food_and_drink` are food; museums and culture are sightseeing; the rest of `entertainment`, `sport`, beaches, nightlife and `leisure` are activities; `tourism`, heritage, places of worship, historic buildings and parks are sightseeing.
+
+**Cache.** Nothing Google returns is cached on the server. Google's terms (Maps Platform Terms 3.2.3, and the Places policies page) allow caching or storing content "only as expressly permitted", and the only exceptions are place IDs (indefinitely) and coordinates (up to 30 consecutive days). Names and addresses have no time-limited exemption, so even a short cache isn't allowed. Successful Geoapify responses are cached in memory for a day (`TtlCache`, at most 5,000 entries per API task), keyed on the path and params; Geoapify's terms allow storing and caching.
+
+**Limits and errors.** Each client counts its requests per UTC day in memory and stops at a cap: `GOOGLE_PLACES_DAILY_LIMIT` (default 1,500) and `GEOAPIFY_DAILY_LIMIT` (default 2,500, under the 3,000 free credits). Google Cloud also has a daily quota on Places API (New) and a budget alert, set by whoever owns the Google Cloud project. No key, the daily cap reached, or the provider answering `401`, `403` or `429` (Geoapify also `402`): `503` "Place search is unavailable". A timeout (8 s) or other failure: `502`. Keys are never logged or returned; Google's goes in a header, and its logs leave out place IDs and session tokens.
+
+**Attribution.** Google's attribution for Places content is LOC-8 (#263). Until then `components/location/place-attribution.tsx` shows "Powered by Geoapify · © OpenStreetMap contributors", linked, under place search results (location picker, New trip, map search) and a new place's sheet, and on the map while it shows places from search.
 
 ## `POST /api/locations/resolve`
 
 Auth: signed in (`ClerkAuthGuard`). Otherwise `401`.
 
-Finds the `locations` row for a place from search, creating it from Geoapify's place details if needed. For a dropped pin, always creates a new row owned by the caller. For a custom name, it validates the name and returns it without writing anything.
+Finds the `locations` row for a place from search, creating it from the provider's place details if needed (Google for a Google place ID, Geoapify otherwise). For a dropped pin, always creates a new row owned by the caller. For a custom name, it validates the name and returns it without writing anything.
 
 ### Request
 
@@ -90,7 +107,8 @@ Place from search: only its ID, from autocomplete, the category chips or details
 | Field | Required | Rules |
 |---|---|---|
 | `kind` | Yes | `place`, `pin` or `custom` |
-| `placeId` | For `place` | An OSM ID (`n`, `w` or `r` then digits) or a Geoapify `place_id` (16 to 256 hex characters) |
+| `placeId` | For `place` | A Google place ID, an OSM ID (`n`, `w` or `r` then digits) or a Geoapify `place_id` (16 to 256 hex characters) |
+| `sessionToken` | No, `place` only | The Google autocomplete session the place was picked from (see [Sessions](#place-search-apiplaces)); the details call that creates the row ends it |
 | `name` | For `pin` and `custom` | Trimmed, not empty, at most 100 characters counted as Unicode code points, the way Postgres counts them (matches `posts.custom_location_name`), so `❤️` counts as 2 |
 | `latitude` | For `pin` | Number, -90 to 90. Stored to 6 decimal places. |
 | `longitude` | For `pin` | Number, -180 to 180. Stored to 6 decimal places. |
@@ -168,12 +186,12 @@ A place with any field besides `placeId` and `category`, a custom request with a
 |---|---|
 | `400` | Validation failed. `message` is a list of strings. |
 | `401` | Not signed in |
-| `404` | A `place` Geoapify doesn't know |
-| `502`, `503` | Geoapify failed or is unavailable (see [Place search](#place-search-apiplaces)) |
+| `404` | A `place` the provider doesn't know |
+| `502`, `503` | The provider failed or is unavailable (see [Place search](#place-search-apiplaces)) |
 
 ### Behavior
 
-- **Looked up on the server.** A `placeId` already on Yuji (`provider = 'geoapify'`, that `provider_place_id`) is returned without calling Geoapify. Otherwise the API calls place details, which gives the stable OSM ID, and stores the name (English when OSM has one), point, address, city, region, country and category Geoapify returns. The app's only say is `category`.
+- **Looked up on the server.** A `placeId` already on Yuji (`provider = 'google'` for a Google place ID, else `'geoapify'`, and that `provider_place_id`) is returned without calling the provider. Otherwise, for a Google place ID the API calls Google's Place Details and stores the row under `provider = 'google'`. For a Geoapify ID the API calls place details, which gives the stable OSM ID, and stores the name (English when OSM has one), point, address, city, region, country and category Geoapify returns. The app's only say is `category`.
 - **Deduplication.** Rows are unique on `(provider, provider_place_id)`, and the stored ID is the OSM ID whichever ID the app sent, so picking a place from autocomplete and from a map chip gives one row. Pins are never deduplicated.
 - **First write wins.** If the row already exists, it's returned unchanged, including its `category`.
 - **Concurrency.** If two requests create the same place at once, one hits the unique constraint and returns the row the other created.

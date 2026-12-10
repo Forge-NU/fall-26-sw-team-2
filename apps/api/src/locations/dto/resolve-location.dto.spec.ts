@@ -20,10 +20,32 @@ describe('ResolveLocationDto', () => {
     'w314752241',
     'r6476337',
     '5146f35bcf6b23294059c80caf7f32d64b40f00102f901f1bcc21200000000c0',
+    // Google place IDs (LOC-6 #261)
+    'ChIJN1t_tDeuEmsRUsoyG83frY4',
+    'EiQxMjMgTWFpbiBTdCwgQm9zdG9u',
   ])('accepts a place with placeId %p', async (placeId) => {
     await expect(errorsFor({ ...place, placeId })).resolves.toMatchObject({
       fields: [],
     });
+  });
+
+  it('accepts a place with a Google session token', async () => {
+    const { fields } = await errorsFor({
+      ...place,
+      sessionToken: 'b1946ac9-2492-4a6b-9e1f-4e9c5a5f0b1d',
+    });
+    expect(fields).toEqual([]);
+  });
+
+  it('rejects a session token with a pin', async () => {
+    const { fields } = await errorsFor({
+      kind: 'pin',
+      name: 'Cove',
+      latitude: 1,
+      longitude: 2,
+      sessionToken: 'b1946ac9-2492-4a6b-9e1f-4e9c5a5f0b1d',
+    });
+    expect(fields.length).toBeGreaterThan(0);
   });
 
   it('accepts a place with a category', async () => {
@@ -35,9 +57,9 @@ describe('ResolveLocationDto', () => {
     '',
     'x123',
     'n12a',
-    'dXJuOm1ieHBvaTpwYXN0ZWlz',
     'abc',
-    'a'.repeat(257),
+    'a'.repeat(301),
+    'ChIJ with spaces in it',
     '../../v1/geocode',
   ])('rejects placeId %p', async (placeId) => {
     const { fields } = await errorsFor({ ...place, placeId });

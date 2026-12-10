@@ -387,7 +387,11 @@ export default function ExploreScreen({
     if (openingWorldId) return;
     setOpeningWorldId(suggestion.placeId);
     try {
-      const found = await getPlaceDetails(suggestion.placeId);
+      const found = await getPlaceDetails(
+        suggestion.placeId,
+        suggestion.featureType === 'poi' ? worldPois.sessionToken : undefined,
+      );
+      if (suggestion.featureType === 'poi') worldPois.endSession();
       closeSearch();
       // A city or country just moves the map; a point of interest opens its sheet
       if (suggestion.featureType && suggestion.featureType !== 'poi') {

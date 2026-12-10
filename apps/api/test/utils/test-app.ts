@@ -13,6 +13,10 @@ import { HttpExceptionFilter } from '../../src/common/filters/http-exception.fil
 import { PrismaService } from '../../src/prisma/prisma.service';
 import { StorageService } from '../../src/storage/storage.service';
 import { GeoapifyClient } from '../../src/places/geoapify.client';
+import {
+  GooglePlaceNotFoundError,
+  GooglePlacesClient,
+} from '../../src/places/google-places.client';
 
 // E2E tests run against the local Postgres (docker compose up -d, then
 // npx prisma migrate deploy). Clerk is replaced by an `x-test-user` header,
@@ -89,6 +93,66 @@ export function geoapifyFeature({
   };
 }
 
+// Google Places is never called from tests either (LOC-6 #261). By default
+// Place Details answers any place ID starting "ChIJ" with a place of that ID
+// named "Place <id>", and anything else with a 404; autocomplete and Nearby
+// Search find nothing. Tests set other answers with googleMock.get/post.
+export function defaultGoogleGet(path: string) {
+  const id = decodeURIComponent(path.replace(/^\/places\//, ''));
+  if (path.startsWith('/places/') && id.startsWith('ChIJ')) {
+    return Promise.resolve(googlePlace({ id, name: `Place ${id}` }));
+  }
+  return Promise.reject(new GooglePlaceNotFoundError());
+}
+
+export function defaultGooglePost(path: string) {
+  if (path === '/places:autocomplete') return Promise.resolve({});
+  return Promise.resolve({ places: [] });
+}
+
+export const googleMock = {
+  get: jest.fn<Promise<unknown>, [string, string, Record<string, string>?]>(
+    defaultGoogleGet,
+  ),
+  post: jest.fn<Promise<unknown>, [string, string, unknown]>(defaultGooglePost),
+};
+
+export function resetGoogleMock() {
+  googleMock.get.mockReset();
+  googleMock.get.mockImplementation(defaultGoogleGet);
+  googleMock.post.mockReset();
+  googleMock.post.mockImplementation(defaultGooglePost);
+}
+
+/** A Google place, as Place Details and Nearby Search return it */
+export function googlePlace({
+  id,
+  name,
+  latitude = 42.3726,
+  longitude = -71.117,
+  types = ['cafe', 'bakery'],
+}: {
+  id: string;
+  name: string;
+  latitude?: number;
+  longitude?: number;
+  types?: string[];
+}) {
+  return {
+    id,
+    displayName: { text: name },
+    formattedAddress: '1288 Massachusetts Ave, Cambridge, MA 02138, USA',
+    location: { latitude, longitude },
+    types,
+    addressComponents: [
+      { longText: 'Harvard Square', types: ['neighborhood'] },
+      { longText: 'Cambridge', types: ['locality'] },
+      { longText: 'Massachusetts', types: ['administrative_area_level_1'] },
+      { longText: 'United States', shortText: 'US', types: ['country'] },
+    ],
+  };
+}
+
 const fakeAuthGuard = {
   canActivate(context: ExecutionContext) {
     const request = context.switchToHttp().getRequest<Request>();
@@ -107,6 +171,8 @@ export async function createTestApp() {
     .useValue(storageMock)
     .overrideProvider(GeoapifyClient)
     .useValue(geoapifyMock)
+    .overrideProvider(GooglePlacesClient)
+    .useValue(googleMock)
     .compile();
 
   // rawBody, like main.ts, so the Clerk webhook can verify its signature

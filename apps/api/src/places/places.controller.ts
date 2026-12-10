@@ -15,7 +15,8 @@ import {
 } from './dto/places-query.dto';
 import { PlacesService } from './places.service';
 
-// Signed in only, so the Geoapify quota is spent on Yuji's users (LOC-4 #217)
+// Signed in only, so the Google and Geoapify quotas are spent on Yuji's
+// users (LOC-4 #217, LOC-6 #261)
 @Controller('places')
 @UseGuards(ClerkAuthGuard, UserThrottlerGuard)
 @PerMinute(PLACES_PER_MINUTE)
@@ -31,7 +32,7 @@ export class PlacesController {
 
   @Get('details')
   details(@Query() query: PlaceDetailsQueryDto): Promise<ProviderPlace> {
-    return this.placesService.details(query.id);
+    return this.placesService.details(query.id, query.sessionToken);
   }
 
   @Get('category')

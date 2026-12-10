@@ -33,6 +33,7 @@ export function createStacks(app: App) {
     databaseSecret: data.databaseSecret,
     clerkSecret: data.clerkSecret,
     geoapifySecret: data.geoapifySecret,
+    googlePlacesSecret: data.googlePlacesSecret,
     corsOriginPattern: app.node.tryGetContext('yuji:corsOriginPattern') as string | undefined,
   });
   const ci = new CiStack(app, 'YujiCi', {

@@ -10,6 +10,8 @@ import {
   defaultGeoapify,
   geoapifyFeature,
   geoapifyMock,
+  googleMock,
+  resetGoogleMock,
 } from './utils/test-app';
 
 describe('Locations (e2e)', () => {
@@ -28,11 +30,17 @@ describe('Locations (e2e)', () => {
   afterEach(() => {
     geoapifyMock.get.mockReset();
     geoapifyMock.get.mockImplementation(defaultGeoapify);
+    resetGoogleMock();
   });
 
   afterAll(async () => {
     await prisma.location.deleteMany({
-      where: { providerPlaceId: { startsWith: osmId } },
+      where: {
+        OR: [
+          { providerPlaceId: { startsWith: osmId } },
+          { providerPlaceId: { startsWith: `ChIJ_${osmId}` } },
+        ],
+      },
     });
     await prisma.user.delete({ where: { id: user.id } });
     await app.close();
@@ -88,6 +96,31 @@ describe('Locations (e2e)', () => {
       features: 'details',
       lang: 'en',
     });
+  });
+
+  it("stores a Google place under provider 'google' and its place ID (LOC-6)", async () => {
+    const googleId = `ChIJ_${osmId}_tatte`;
+    const res = await resolve(place(googleId)).expect(200);
+    expect(res.body).toMatchObject({
+      kind: 'place',
+      location: {
+        provider: 'google',
+        providerPlaceId: googleId,
+        latitude: 42.3726,
+        category: 'food',
+      },
+    });
+    expect(geoapifyMock.get).not.toHaveBeenCalled();
+
+    // Already on Yuji: the same row, without asking Google again
+    googleMock.get.mockClear();
+    const again = await resolve(place(googleId)).expect(200);
+    expect(idOf(again)).toBe(idOf(res));
+    expect(googleMock.get).not.toHaveBeenCalled();
+  });
+
+  it('is a 404 for a Google place ID Google does not know', async () => {
+    await resolve(place(`EiQ_${osmId}_missing`)).expect(404);
   });
 
   it('gives two picks of the same place one row, whichever ID the app sent', async () => {
