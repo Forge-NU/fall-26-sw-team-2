@@ -80,6 +80,7 @@ Cost: one Essentials call per stored Google place a month (Place Details Essenti
 | Place sheet | 1 |
 | Map | Distinct Google places among the pins in view, at most 50 |
 | Place search (submit) | Autocomplete requests; the pick adds 1 Essentials call (resolve) or 1 Pro call (details) |
+| Search (`GET /api/search`, LOC-9) | 1 Text Search IDs-only call (free) per request for All, Places or Posts, plus names for the Google places in the results |
 
 These are counts from the code. Measure them against Google Cloud's usage report on staging once beta traffic is real, and compare with the estimate (about 165 Pro calls per active user a month, $50-170 a month at 50-90 users).
 
@@ -149,6 +150,7 @@ Where the app scopes:
 | Autocomplete request | Autocomplete Requests | 10,000 | $2.83 |
 | Place Details (`displayName` + Essentials) | Place Details Pro | 5,000 | $17 |
 | Nearby Search (category chips) | Nearby Search Pro | 5,000 | $32 |
+| Text Search, `places.id` only (`GET /api/search`, LOC-9) | Text Search Essentials (IDs Only) | Unlimited | $0 |
 
 Google's pricing page says a session that ends in a Place Details call with Pro fields is billed as Place Details Enterprise + Atmosphere ($25 per 1,000 after 1,000 free) instead. Check the usage report in Google Cloud against these numbers once beta traffic is real.
 

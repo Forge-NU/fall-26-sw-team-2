@@ -17,6 +17,7 @@ import { TripsService } from '../src/trips/trips.service';
 import { SearchService } from '../src/search/search.service';
 import { RateLimitModule } from '../src/common/throttling/rate-limit.module';
 import { SearchPage, SearchPreview, SearchType } from 'shared-types';
+import { GooglePlacesClient } from '../src/places/google-places.client';
 
 jest.mock('../src/auth/clerk.client', () => ({
   clerkClient: {
@@ -45,6 +46,10 @@ describeDatabase('Advanced search HTTP + PostgreSQL', () => {
   const locations = Array.from({ length: 4 }, () => randomUUID());
   const posts = Array.from({ length: 8 }, () => randomUUID());
   let queryCount = 0;
+  // Google Text Search (LOC-9): no places unless a test says otherwise
+  const googlePost = jest.fn<Promise<unknown>, [string, string, unknown]>(() =>
+    Promise.resolve({}),
+  );
 
   beforeAll(async () => {
     pool = new Pool({ connectionString: url });
@@ -134,6 +139,8 @@ describeDatabase('Advanced search HTTP + PostgreSQL', () => {
     })
       .overrideProvider(PrismaService)
       .useValue(prisma)
+      .overrideProvider(GooglePlacesClient)
+      .useValue({ get: jest.fn(), post: googlePost })
       .overrideProvider(StorageService)
       .useValue({
         deleteObjects: () => Promise.resolve(),
@@ -508,5 +515,204 @@ describeDatabase('Advanced search HTTP + PostgreSQL', () => {
     expect(remaining.items.some((item) => item.id === first.items[0].id)).toBe(
       false,
     );
+  });
+  // Google rows store no name (LOC-7), so search asks Google for the text's
+  // place IDs and matches those (LOC-9 #264)
+  describe('Google places (LOC-9)', () => {
+    const tatte = randomUUID();
+    const tatteBackBay = randomUUID();
+    const tatteStored = randomUUID();
+    const tattePosts = [randomUUID(), randomUUID()];
+    const kitchenPost = randomUUID();
+    const textSearch = (...ids: string[]) =>
+      googlePost.mockResolvedValue({ places: ids.map((id) => ({ id })) });
+
+    beforeAll(async () => {
+      const fetched = new Date();
+      await prisma.location.createMany({
+        data: [
+          {
+            id: tatte,
+            provider: 'google',
+            providerPlaceId: 'ChIJ_tatte_harvard_square',
+            name: null,
+            latitude: 42.3726,
+            longitude: -71.117,
+            coordinatesFetchedAt: fetched,
+            category: 'food',
+          },
+          {
+            id: tatteBackBay,
+            provider: 'google',
+            providerPlaceId: 'ChIJ_tatte_back_bay',
+            name: null,
+            latitude: 42.3497,
+            longitude: -71.0782,
+            coordinatesFetchedAt: fetched,
+            category: 'food',
+          },
+          // An older Geoapify row, still matched by its stored name
+          {
+            id: tatteStored,
+            provider: 'geoapify',
+            providerPlaceId: 'w123456789',
+            name: 'Tatte Bakery Fenway',
+            city: 'Boston',
+            latitude: 42.345,
+            longitude: -71.1,
+            category: 'food',
+          },
+        ],
+      });
+      await prisma.post.createMany({
+        data: [
+          {
+            id: tattePosts[0],
+            tripId: trips[0],
+            locationId: tatte,
+            caption: 'Morning pastry',
+            rating: 5,
+            visitedOn: new Date('2026-09-13'),
+          },
+          {
+            id: tattePosts[1],
+            tripId: trips[1],
+            locationId: tatteBackBay,
+            caption: 'Shakshuka',
+            rating: 3,
+            visitedOn: new Date('2026-09-13'),
+          },
+          {
+            id: randomUUID(),
+            tripId: trips[2],
+            locationId: tatteStored,
+            caption: 'Latte',
+            visitedOn: new Date('2026-09-13'),
+          },
+          {
+            id: kitchenPost,
+            tripId: trips[3],
+            customLocationName: 'Tatte test kitchen',
+            caption: 'Sneak peek',
+            visitedOn: new Date('2026-09-13'),
+          },
+        ],
+      });
+      await prisma.$transaction((tx) =>
+        refreshLocationRatings(tx, [tatte, tatteBackBay, tatteStored]),
+      );
+    });
+    beforeEach(() => googlePost.mockClear());
+    afterAll(() => googlePost.mockImplementation(() => Promise.resolve({})));
+
+    const ids = (body: unknown) =>
+      (body as SearchPage<'places' | 'posts'>).items.map((item) => item.id);
+
+    it("finds Google places by Google's answer, in Google's order, with stored-name places merged in", async () => {
+      textSearch(
+        'ChIJ_tatte_back_bay',
+        'ChIJ_not_on_yuji',
+        'ChIJ_tatte_harvard_square',
+      );
+      const response = await get({ q: 'Tatte', type: 'places' }).expect(200);
+      expect(ids(response.body)).toEqual([tatteBackBay, tatte, tatteStored]);
+      expect(googlePost).toHaveBeenCalledTimes(1);
+      const [path, fields, body] = googlePost.mock.calls[0];
+      expect([path, fields]).toEqual(['/places:searchText', 'places.id']);
+      expect(body).toMatchObject({ textQuery: 'Tatte' });
+    });
+
+    // A Google score must fit the cursor's 6 decimals, or page 2 is a 400
+    it('pages past Google places one at a time', async () => {
+      textSearch('ChIJ_tatte_back_bay', 'ChIJ_tatte_harvard_square');
+      for (const type of ['places', 'posts'] as const) {
+        const full = await get({ q: 'Tatte', type, limit: 50 }).expect(200);
+        const seen: string[] = [];
+        let cursor: string | undefined;
+        do {
+          const page = await get({
+            q: 'Tatte',
+            type,
+            limit: 1,
+            ...(cursor && { cursor }),
+          }).expect(200);
+          seen.push(...ids(page.body));
+          cursor =
+            (page.body as SearchPage<typeof type>).nextCursor ?? undefined;
+        } while (cursor && seen.length < 20);
+        expect(seen).toEqual(ids(full.body));
+        expect(seen).toEqual(
+          expect.arrayContaining(
+            type === 'places' ? [tatteBackBay, tatte] : tattePosts,
+          ),
+        );
+      }
+    });
+
+    it('keeps the distance, rating and category filters on Google places', async () => {
+      textSearch('ChIJ_tatte_harvard_square', 'ChIJ_tatte_back_bay');
+      // Harvard Square, 1 km: Back Bay (4 km away) and Fenway drop out
+      const near = await get({
+        q: 'Tatte',
+        type: 'places',
+        lat: 42.3736,
+        lng: -71.1189,
+        radiusKm: 1,
+      }).expect(200);
+      expect(ids(near.body)).toEqual([tatte]);
+      expect(googlePost.mock.calls[0][2]).toMatchObject({
+        locationBias: { circle: { radius: 1000 } },
+      });
+      const rated = await get({
+        q: 'Tatte',
+        type: 'places',
+        minRating: 4,
+      }).expect(200);
+      expect(ids(rated.body)).toEqual([tatte]);
+      await get({ q: 'Tatte', type: 'places', category: 'hotels' }).expect(
+        200,
+        { items: [], nextCursor: null },
+      );
+    });
+
+    it('finds posts at those places alongside caption and custom name matches', async () => {
+      textSearch('ChIJ_tatte_harvard_square', 'ChIJ_tatte_back_bay');
+      const response = await get({ q: 'Tatte', type: 'posts' }).expect(200);
+      const found = ids(response.body);
+      expect(found).toEqual(
+        expect.arrayContaining([...tattePosts, kitchenPost]),
+      );
+      // Google's first place before its second
+      expect(found.indexOf(tattePosts[0])).toBeLessThan(
+        found.indexOf(tattePosts[1]),
+      );
+      const near = await get({
+        q: 'Tatte',
+        type: 'posts',
+        lat: 42.3736,
+        lng: -71.1189,
+        radiusKm: 1,
+      }).expect(200);
+      expect(ids(near.body)).toEqual([tattePosts[0]]);
+    });
+
+    it('makes one Google call per search, and none when no tab needs it', async () => {
+      textSearch('ChIJ_tatte_harvard_square');
+      const preview = (await get({ q: 'Tatte' }).expect(200))
+        .body as SearchPreview;
+      expect(preview.places.map((p) => p.id)).toContain(tatte);
+      expect(preview.posts.map((p) => p.id)).toContain(tattePosts[0]);
+      expect(googlePost).toHaveBeenCalledTimes(1);
+      await get({ q: 'Tatte', type: 'trips' }).expect(200);
+      await get({ q: 'Tatte', type: 'people' }).expect(200);
+      await get({ q: 'Ta', type: 'places' }).expect(200);
+      expect(googlePost).toHaveBeenCalledTimes(1);
+    });
+
+    it('still answers from stored names when Google fails', async () => {
+      googlePost.mockRejectedValue(new Error('Place search is unavailable'));
+      const response = await get({ q: 'Tatte', type: 'places' }).expect(200);
+      expect(ids(response.body)).toEqual([tatteStored]);
+    });
   });
 });

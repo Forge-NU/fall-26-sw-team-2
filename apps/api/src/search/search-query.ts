@@ -42,12 +42,35 @@ function dateRange(query: SearchQueryDto, type: SearchType) {
     AND ${query.to ? Prisma.sql`${start} <= ${query.to}::date` : Prisma.sql`TRUE`}`;
 }
 
+// Google rows store no name (LOC-7 #262), so text can't find them. The search
+// looks the text up at Google first (LOC-9 #264) and these match its place
+// IDs: `l` is the location alias.
+function googleHit(googleIds: readonly string[], alias = 'l'): Prisma.Sql {
+  if (googleIds.length === 0) return Prisma.sql`FALSE`;
+  const l = Prisma.raw(alias);
+  return Prisma.sql`(${l}.provider = 'google' AND ${l}.provider_place_id = ANY(${[...googleIds]}::text[]))`;
+}
+// Google's order as a score: 1st is 0.99, 20th 0.80. Places add 1 so they
+// rank above every text match (similarity is at most 1); posts don't, so a
+// caption that matches exactly still comes first. Rounded to 6 places like
+// matching()'s score: the cursor only takes 6 decimals.
+function googleScore(
+  googleIds: readonly string[],
+  base: number,
+  alias = 'l',
+): Prisma.Sql {
+  if (googleIds.length === 0) return Prisma.sql`0`;
+  const l = Prisma.raw(alias);
+  return Prisma.sql`COALESCE(CASE WHEN ${l}.provider = 'google' THEN round(${base + 1}::numeric - array_position(${[...googleIds]}::text[], ${l}.provider_place_id::text)::numeric / 100, 6) END, 0)`;
+}
+
 export function buildSearchSql(
   type: SearchType,
   query: SearchQueryDto,
   publishedStatus: string,
   limit: number,
   cursor?: SearchCursor,
+  googleIds: readonly string[] = [],
 ): Prisma.Sql {
   let source: Prisma.Sql;
   const published = Prisma.sql`t.status = ${publishedStatus}::trip_status`;
@@ -69,8 +92,10 @@ export function buildSearchSql(
       [Prisma.sql`l.name`, Prisma.sql`l.city`, Prisma.sql`l.region`],
       query.q,
     );
-    source = Prisma.sql`SELECT l.id::text AS id, ${match.score} AS score, l.created_at AS newest FROM locations l
-      WHERE l.provider <> 'custom' AND ${match.where} AND ${distance(query)} AND ${rating(query)} AND ${category(query)}
+    // Geoapify rows match on their stored name, Google rows on Google's
+    // answer for the text
+    source = Prisma.sql`SELECT l.id::text AS id, GREATEST(${match.score}, ${googleScore(googleIds, 1)}) AS score, l.created_at AS newest FROM locations l
+      WHERE l.provider <> 'custom' AND (${match.where} OR ${googleHit(googleIds)}) AND ${distance(query)} AND ${rating(query)} AND ${category(query)}
       AND EXISTS (SELECT 1 FROM posts p JOIN trips t ON t.id = p.trip_id WHERE p.location_id = l.id AND ${published})`;
   } else if (type === 'trips') {
     // Trips have no description any more (#163 REB-6)
@@ -100,12 +125,14 @@ export function buildSearchSql(
       query.q,
     );
     const placeMatch = matching([Prisma.sql`place.name`], query.q);
-    source = Prisma.sql`SELECT p.id::text AS id, ${match.score} AS score, p.created_at AS newest FROM posts p
+    source = Prisma.sql`SELECT p.id::text AS id, GREATEST(${match.score}, ${googleScore(googleIds, 0)}) AS score, p.created_at AS newest FROM posts p
       JOIN trips t ON t.id = p.trip_id LEFT JOIN locations l ON l.id = p.location_id
       WHERE ${published} AND p.id IN (
         SELECT candidate.id FROM posts candidate WHERE ${postMatch.where}
         UNION
         SELECT candidate.id FROM posts candidate JOIN locations place ON place.id = candidate.location_id WHERE ${placeMatch.where}
+        UNION
+        SELECT candidate.id FROM posts candidate JOIN locations place ON place.id = candidate.location_id WHERE ${googleHit(googleIds, 'place')}
       ) AND ${dateRange(query, type)} AND ${distance(query)} AND ${rating(query)}`;
   }
   const sort =

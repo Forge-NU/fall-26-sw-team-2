@@ -53,6 +53,9 @@ export const DETAILS_FIELDS =
 export const POINT_FIELDS = 'id,location,types';
 // What a response shows for a stored Google place (LOC-8 #263), fetched live
 export const NAMES_FIELDS = 'id,displayName,formattedAddress,addressComponents';
+// Text Search for Yuji's own search (LOC-9 #264): IDs only, which Google
+// doesn't bill
+export const TEXT_SEARCH_ID_FIELDS = 'places.id';
 export const NEARBY_FIELDS = DETAILS_FIELDS.split(',')
   .map((f) => `places.${f}`)
   .join(',');
