@@ -1,7 +1,7 @@
 # Locations: Place Search and the Resolve Endpoint
 
 Status: Built
-Issues: #37 (LOC-1), #94 (LOC-2, dropped pins), #46 (MAP-2, categories), #217 (LOC-4, Geoapify on the server), #261 (LOC-6, Google Places for points of interest)
+Issues: #37 (LOC-1), #94 (LOC-2, dropped pins), #46 (MAP-2, categories), #217 (LOC-4, Geoapify on the server), #261 (LOC-6, Google Places for points of interest), #262 (LOC-7, what's stored for Google places)
 
 ## Overview
 
@@ -25,10 +25,38 @@ Three kinds of location, or none:
 
 | Kind | Stored as | Coordinates | On the map and in radius search | Place search | Rated |
 |---|---|---|---|---|---|
-| Place from search | A shared `locations` row, `provider = 'google'` (points of interest, LOC-6) or `'geoapify'` (cities, countries and older rows). Two posts at the same place share it. | Yes | Yes | Yes | Yes, averaged over every post there |
+| Place from search | A shared `locations` row, `provider = 'google'` (points of interest, LOC-6; only the place ID, coordinates and category are stored, see [Google places](#google-places-what-is-stored)) or `'geoapify'` (cities, countries and older rows). Two posts at the same place share it. | Yes | Yes | Yes | Yes, averaged over every post there |
 | Dropped pin | Its own `locations` row, `provider = 'custom'`, used by one post or story | Yes | Yes, labeled with the typed name | No | Yes, the one post's rating |
 | Custom name | `posts.custom_location_name` / `stories.custom_location_name`, no row | No | No | No | No |
 | No location | Both columns `NULL` | No | No | No | No |
+
+## Google places: what is stored
+
+#262 (LOC-7). Google's terms allow keeping a place's **place ID** forever and its **latitude/longitude for up to 30 consecutive days**. Nothing else Google returns can be stored. So a `provider = 'google'` row has:
+
+| Column | Google row |
+|---|---|
+| `provider_place_id` | Google's place ID |
+| `latitude`, `longitude` | From Place Details, refreshed every 27 days; `NULL` if they couldn't be refreshed by day 30 |
+| `coordinates_fetched_at` | When they were fetched (set on Google rows only) |
+| `category` | Ours, mapped from Google's types when the row is created; the person can pick another then |
+| `unavailable_at` | When Google answered `NOT_FOUND` for the place |
+| `name`, `address`, `city`, `region`, `country_code`, `area` | Always `NULL` |
+
+Check constraints (migration `20261210130000_google_storage`) enforce it: Google rows can't hold a name or address, every other row must have a name, only Google rows have `coordinates_fetched_at` and `unavailable_at`, and only a Google row may have no coordinates. Geoapify and custom rows are unchanged: Geoapify's terms allow storing, and pins are ours.
+
+`LocationResponse.name` for a Google row is filled in live from Google when the API answers (#263 LOC-8); until then, and when Google can't be reached, it's "Place". `LocationResponse.latitude`/`longitude` are null for a Google place whose coordinates were cleared, and `unavailable: true` marks a place Google removed. Map pins (`PinnedLocation`) always have coordinates.
+
+**Resolve.** A Google place ID already on Yuji returns its row with no Google call (dedup on `(provider, provider_place_id)`), unless its coordinates were cleared: then one Place Details call fetches them again. Otherwise one Place Details call with Essentials fields (`id,location,types`) creates the row. The app's `sessionToken` goes on that call, so it ends the search's autocomplete session.
+
+**Refresh job.** `GoogleCoordinatesService` (`apps/api/src/locations/google-coordinates.ts`) runs at the end of the hourly cleanup task (`stories/cleanup.main.ts`, which gets `GOOGLE_PLACES_API_KEY` too):
+
+1. Up to 200 Google rows a run whose coordinates are 27+ days old, oldest first, get one Essentials Place Details call each (`id,location,types`). 200 an hour covers 4,800 places a day.
+2. `NOT_FOUND`: the row is kept so its posts still work, and `unavailable_at` is set. The app shows "Place no longer available" (LOC-8).
+3. Google unavailable (daily cap, bad key): the run stops and the rest wait for the next hour. Three days of failed runs still leave room before day 30.
+4. Then any Google coordinates 30+ days old are cleared (`NULL`). The place drops off the map and out of distance search; resolving it again fetches new ones.
+
+Cost: one Essentials call per stored Google place a month (Place Details Essentials, 10,000 free a month, then $5 per 1,000).
 
 ## Dropped pins
 

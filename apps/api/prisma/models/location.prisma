@@ -35,32 +35,47 @@ enum LocationCategory {
 //   radius search (SRCH-3)
 // - map_locations_point: GiST on point(longitude, latitude), for the map's
 //   viewport box (MAP-2)
+// - locations_google_coordinates_idx: coordinates_fetched_at WHERE provider =
+//   'google', for the coordinate refresh job (LOC-7)
 model Location {
-  id              String   @id @default(uuid()) @db.Uuid
-  provider        String   @db.VarChar(20)
-  providerPlaceId String   @map("provider_place_id")
-  name            String
-  address         String?
-  latitude        Decimal  @db.Decimal(9, 6)
-  longitude       Decimal  @db.Decimal(9, 6)
-  city            String?
-  region          String?
-  countryCode     String?  @map("country_code") @db.Char(2)
+  id                   String            @id @default(uuid()) @db.Uuid
+  provider             String            @db.VarChar(20)
+  providerPlaceId      String            @map("provider_place_id")
+  // Null for Google rows (LOC-7 #262): Google's terms don't allow storing
+  // its names or addresses, so name, address, city, region, country_code and
+  // area stay empty and LOC-8 fills them into responses live. Check
+  // constraints keep them empty for Google and name set for everyone else.
+  name                 String?
+  address              String?
+  // Null only for a Google row whose coordinates couldn't be refreshed
+  // within 30 days (Google's limit for keeping them)
+  latitude             Decimal?          @db.Decimal(9, 6)
+  longitude            Decimal?          @db.Decimal(9, 6)
+  city                 String?
+  region               String?
+  countryCode          String?           @map("country_code") @db.Char(2)
   // The neighbourhood or street, without the city (#136 BUCKET-1), for bucket
   // and saved place rows. Set from the provider when the place is first
   // resolved. Null for custom pins and places resolved before it existed.
-  area            String?
-  category        LocationCategory?
+  area                 String?
+  category             LocationCategory?
+  // Google rows only: when the coordinates were fetched. The refresh job
+  // (locations/google-coordinates.ts) re-fetches them after 27 days and
+  // clears any older than 30.
+  coordinatesFetchedAt DateTime?         @map("coordinates_fetched_at")
+  // Google rows only: when Google said it no longer knows the place. The row
+  // stays so its posts keep working.
+  unavailableAt        DateTime?         @map("unavailable_at")
   // Totals of the ratings on posts here in published trips. Derived: only
   // refreshLocationRatings (locations/location-ratings.ts) writes them, by
   // recomputing. The average is rating_sum / rating_count.
-  ratingCount     Int      @default(0) @map("rating_count")
-  ratingSum       Int      @default(0) @map("rating_sum")
+  ratingCount          Int               @default(0) @map("rating_count")
+  ratingSum            Int               @default(0) @map("rating_sum")
   // Who dropped the pin, so only they can attach it. Null for places from search,
   // and for a pin whose user was deleted (the cleanup job removes those).
-  createdBy       String?  @map("created_by")
-  createdAt       DateTime @default(now()) @map("created_at")
-  updatedAt       DateTime @updatedAt @map("updated_at")
+  createdBy            String?           @map("created_by")
+  createdAt            DateTime          @default(now()) @map("created_at")
+  updatedAt            DateTime          @updatedAt @map("updated_at")
 
   creator     User?            @relation(fields: [createdBy], references: [id], onDelete: SetNull)
   posts       Post[]

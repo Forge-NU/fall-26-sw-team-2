@@ -73,8 +73,10 @@ export function latestPostPoint(posts: Pick<PostResponse, 'visitedOn' | 'created
       latest = post;
     }
   }
-  return latest?.location
-    ? { latitude: latest.location.latitude, longitude: latest.location.longitude }
+  const point = latest?.location;
+  // A Google place whose coordinates expired (LOC-7) has none to start from
+  return point && point.latitude !== null && point.longitude !== null
+    ? { latitude: point.latitude, longitude: point.longitude }
     : null;
 }
 

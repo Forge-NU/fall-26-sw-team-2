@@ -31,11 +31,16 @@ export type LocationResponse = {
   /** The place's ID at the provider (for geoapify, an OpenStreetMap ID such as
    * "w314752241"), or a generated id for a custom pin */
   providerPlaceId: string;
-  /** For a custom pin, the name the user typed */
+  /** For a custom pin, the name the user typed. For a Google place it isn't
+   * stored (LOC-7 #262): the API fills it in from Google when it answers. */
   name: string;
   address: string | null;
-  latitude: number;
-  longitude: number;
+  /** null only for a Google place whose coordinates couldn't be refreshed
+   * within 30 days, Google's limit for keeping them (LOC-7 #262). Such a
+   * place is off the map and out of distance search until it's resolved
+   * again. */
+  latitude: number | null;
+  longitude: number | null;
   city: string | null;
   region: string | null;
   countryCode: string | null;
@@ -49,11 +54,17 @@ export type LocationResponse = {
   category: LocationCategory | null;
   /** null until a post in a published trip rates the place */
   rating: LocationRating | null;
+  /** Set (true) on a Google place Google no longer knows (LOC-7 #262). Its
+   * posts keep working; the app shows "Place no longer available". */
+  unavailable?: true;
   /** In post, trip and search responses: saved in My Places or a Bucket of
    * a trip the viewer owns or has joined. Always false for custom pins.
    * Omitted by endpoints that do not load viewer save state. */
   savedByMe?: boolean;
 };
+
+/** A location that's on the map, so it has coordinates (map pins) */
+export type PinnedLocation = LocationResponse & { latitude: number; longitude: number };
 
 /**
  * What kind of thing a search result is, for how far the map zooms to it.

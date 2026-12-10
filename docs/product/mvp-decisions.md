@@ -141,7 +141,7 @@ Cut from the MVP: interest tags, tagging other users in posts, several locations
 
 ## Locations
 
-- A location is either a **place from search** (picked from search, stored with its provider ID, name, address, and coordinates as the provider returns them) or a **custom location** (a name the user typed when search had no result).
+- A location is either a **place from search** (picked from search and stored with its provider ID; for Geoapify places also the name, address and coordinates the provider returns, for Google places only the coordinates, see below) or a **custom location** (a name the user typed when search had no result).
 - A custom location can have a **dropped pin** (#94 LOC-2). The user places it on a map, and the app warns that anyone can see the pin.
   - A pinned custom location gets coordinates, so it shows on the map, appears in post and trip distance filters, and can be rated.
   - Each pin is its own location row and belongs to the one post or story that made it. Pins are never merged, and deleting the post or story, or changing its location, deletes the pin.
@@ -149,9 +149,18 @@ Cut from the MVP: interest tags, tagging other users in posts, several locations
 - A custom name without a pin has no coordinates, so it shows on the post but not on the map, and it can't be rated.
 - Two posts tagged at the same place share one location row. That shared row is what lets the map and place search group posts by place.
 - A place's rating is the average of the ratings on posts at that place in published trips, shown with how many ratings it has (#91 RATE-1).
-- **Place provider: Geoapify** (decided 2026-12-04, #217 LOC-4; closes the storage decision opened for #37 LOC-1).
+- **Place providers for beta: Google for points of interest, Geoapify for destinations** (decided 2026-12-09, #261 LOC-6 to #266 LOC-11; replaces the Geoapify-only decision below for points of interest).
+  - **Why Google:** in a side-by-side test on 2026-12-09 (17 searches in Boston, Lisbon, Tokyo, Seoul, Matera, Hallstatt, Bangkok, Mexico City and Medellín), Google returned the right place first every time. Geoapify missed Chelsea High School, ranked "Ichihana" above Ichiran, and found no cafes in Hallstatt. Geoapify's points of interest are too thin for beta.
+  - **Why Geoapify stays for destinations:** New trip's city and country search and the geocoding behind it work well on Geoapify, and a trip's destination is text we store, which Google's terms don't allow.
+  - **Why not Apple:** its terms ban storing coordinates and require an Apple map next to any Apple place data, which would rule out distance search and put a mini map on every card.
+  - **What we store for a Google place** (#262 LOC-7): its place ID (allowed forever), its coordinates and when they were fetched (allowed for 30 days), and our own category. Never its name, address, city, region, country or neighbourhood. Database checks enforce it.
+  - **Coordinates are refreshed** by the hourly cleanup task from day 27; any it couldn't refresh by day 30 are cleared, and the place drops off the map until someone picks it again. A place Google no longer knows keeps its row, so its posts keep working, and shows as no longer available.
+  - **Names are fetched live** (#263 LOC-8) when the API answers, never cached on the server: Google's terms allow no caching of names or addresses.
+  - **Google's map** (#265 LOC-10): Google's places can only be shown on a Google map, so Explore and the pin map draw Google's map on iOS.
+  - Cost estimate at 50-90 beta users: about $50-170 a month. Google Cloud has a daily quota and a budget alert, and the API stops at its own daily cap.
+- **Place provider: Geoapify** (decided 2026-12-04, #217 LOC-4; closes the storage decision opened for #37 LOC-1). Still the provider for destinations and for points of interest stored before LOC-6.
   - **Why not Mapbox:** Search Box results can't be stored at all, its places may only be shown on a Mapbox map (ours is an Apple map, `react-native-maps`), and permanent geocoding has no points of interest and no free tier. ([Search Box API](https://docs.mapbox.com/api/search/search-box/), [temporary vs. permanent](https://docs.mapbox.com/help/dive-deeper/understand-temporary-vs-permanent-geocoding/))
-  - **Why not Apple or Google:** both forbid storing their places beyond a place ID.
+  - **Why not Apple or Google:** both forbid storing their places beyond a place ID. (Revisited 2026-12-09: Google's quality won, and we store only its place IDs and coordinates, above.)
   - **Geoapify** (OpenStreetMap data) allows storing results and showing them on any map, with attribution. The free tier is 3,000 credits a day.
   - A test on 2026-12-04 found 22 of 22 places from our trips (Lisbon, Sintra, Porto, Copenhagen, Tokyo, Boston, NYC), restaurants included, once queries were scoped to points of interest in an area. Cities and countries resolved correctly. Hotel coverage looks thin in Tokyo.
   - **The app never calls the provider.** Search goes through the API, which holds the key, caches responses for a day, and looks a place up itself when it's stored, rather than trusting what the app sends.

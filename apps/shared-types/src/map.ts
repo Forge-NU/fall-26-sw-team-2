@@ -1,6 +1,6 @@
 import type { PostResponse } from './content.js';
 import type { UserSummary } from './index.js';
-import type { LocationCategory, LocationRating, LocationResponse } from './locations.js';
+import type { LocationCategory, LocationRating, LocationResponse, PinnedLocation } from './locations.js';
 
 // The map (MAP-2 #46). Endpoints, limits and rules: docs/architecture/map.md.
 // Only posts in published trips are on the map, except your own drafts on your
@@ -49,7 +49,7 @@ export interface MapBounds {
 export interface MapPlacePin {
   kind: 'place';
   /** location.rating is the stored all-time rating; use the pin's rating below */
-  location: LocationResponse;
+  location: PinnedLocation;
   /** Posts here that match the filters */
   postCount: number;
   /**

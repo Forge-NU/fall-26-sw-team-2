@@ -5,8 +5,8 @@ import type {
   LocationPeopleSort,
   LocationPhotosResponse,
   LocationRating,
-  LocationResponse,
   MapAudience,
+  PinnedLocation,
   MapBounds,
   MapFilterQuery,
   MapPin,
@@ -119,7 +119,7 @@ export const getLocationPeople = withMock({
 // Mock data: a few places in Lisbon and Porto, with what each audience sees
 
 type MockStats = { postCount: number; rating: LocationRating | null };
-type MockPlace = { location: LocationResponse; stats: Record<MapAudience, MockStats> };
+type MockPlace = { location: PinnedLocation; stats: Record<MapAudience, MockStats> };
 
 const rating = (average: number, count: number): LocationRating => ({ average, count });
 const NONE: MockStats = { postCount: 0, rating: null };

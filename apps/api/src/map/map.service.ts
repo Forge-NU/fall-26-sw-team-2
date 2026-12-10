@@ -19,6 +19,7 @@ import { toLocationRating } from '../locations/location-ratings';
 import { CUSTOM_PROVIDER } from '../locations/custom-locations';
 import { PaginationQueryDto } from '../common/pagination';
 import type {
+  PinnedLocation,
   LocationDetailResponse,
   LocationPeopleResponse,
   LocationPhotosResponse,
@@ -284,12 +285,16 @@ export class MapService {
     const byId = new Map(locations.map((l) => [l.id, l]));
     // In the query's order. A place deleted in between is skipped.
     return rows.flatMap((row) => {
-      const location = byId.get(row.id);
-      if (!location) return [];
+      const found = byId.get(row.id);
+      if (!found) return [];
+      // A Google place whose coordinates expired in between (LOC-7) is off
+      // the map
+      const location = toLocation(found);
+      if (location.latitude === null || location.longitude === null) return [];
       return [
         {
           kind: 'place' as const,
-          location: toLocation(location),
+          location: location as PinnedLocation,
           postCount: row.post_count,
           rating: ratingOf(row),
         },

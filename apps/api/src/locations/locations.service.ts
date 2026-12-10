@@ -11,7 +11,7 @@ import type {
   ResolveLocationRequest,
   ResolveLocationResponse,
 } from 'shared-types';
-import { CUSTOM_PROVIDER } from './custom-locations';
+import { CUSTOM_PROVIDER, GOOGLE_PROVIDER } from './custom-locations';
 import { toLocationRating } from './location-ratings';
 
 @Injectable()
@@ -65,6 +65,9 @@ export class LocationsService {
     userId: string,
     req: Extract<ResolveLocationRequest, { kind: 'place' }>,
   ): Promise<LocationResponse> {
+    if (placeProviderOf(req.placeId) === 'google') {
+      return this.resolveGooglePlace(userId, req);
+    }
     const existing = await this.findPlace(userId, req.placeId);
     if (existing) {
       if (existing.area !== null) return toLocation(existing);
@@ -121,6 +124,76 @@ export class LocationsService {
     return toLocation(await this.fillArea(userId, row, place.area));
   }
 
+  // A Google place stores only its place ID, coordinates, when they were
+  // fetched, and our category (LOC-7 #262): Google's terms don't allow
+  // keeping its names or addresses. LOC-8 fills those into responses live.
+  private async resolveGooglePlace(
+    userId: string,
+    req: Extract<ResolveLocationRequest, { kind: 'place' }>,
+  ): Promise<LocationResponse> {
+    const existing = await this.findPlace(userId, req.placeId);
+    if (existing) {
+      // Coordinates the refresh job couldn't renew in time were cleared;
+      // fetch them again now (best effort: the place still resolves)
+      if (existing.latitude === null && existing.unavailableAt === null) {
+        const point = await this.places
+          .googlePoint(req.placeId, req.sessionToken)
+          .catch(() => null);
+        if (point) {
+          const now = new Date();
+          await this.prisma.location.update({
+            where: { id: existing.id },
+            data: {
+              latitude: point.latitude,
+              longitude: point.longitude,
+              coordinatesFetchedAt: now,
+            },
+          });
+          return toLocation({
+            ...existing,
+            latitude: new Prisma.Decimal(point.latitude),
+            longitude: new Prisma.Decimal(point.longitude),
+            coordinatesFetchedAt: now,
+          });
+        }
+      }
+      return toLocation(existing);
+    }
+
+    const point = await this.places.googlePoint(req.placeId, req.sessionToken);
+    const create = {
+      provider: GOOGLE_PROVIDER,
+      providerPlaceId: req.placeId,
+      latitude: point.latitude,
+      longitude: point.longitude,
+      coordinatesFetchedAt: new Date(),
+      category: req.category ?? point.category,
+    };
+    try {
+      return toLocation(
+        await this.prisma.location.upsert({
+          where: placeKey(req.placeId),
+          create,
+          update: {},
+          include: locationSaveInclude(userId),
+        }),
+      );
+    } catch (e) {
+      if (
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === 'P2002'
+      ) {
+        return toLocation(
+          await this.prisma.location.findUniqueOrThrow({
+            where: placeKey(req.placeId),
+            include: locationSaveInclude(userId),
+          }),
+        );
+      }
+      throw e;
+    }
+  }
+
   // Sets a place's area if it has none. The only field that changes on an
   // existing row: everything else stays as the first resolve wrote it.
   private async fillArea(
@@ -152,6 +225,9 @@ export const placeKey = (providerPlaceId: string) => ({
     providerPlaceId,
   },
 });
+
+/** The name a Google place shows until its live name is filled in */
+export const UNNAMED_PLACE = 'Place';
 
 // The one LocationResponse shape, used by resolve, posts, stories, search and
 // the map.
@@ -191,16 +267,18 @@ export function toLocation(
     id: row.id,
     provider: row.provider as LocationProvider,
     providerPlaceId: row.providerPlaceId,
-    name: row.name,
+    // A Google row stores no name (LOC-7 #262); LOC-8 fills it in live
+    name: row.name ?? UNNAMED_PLACE,
     address: row.address,
-    latitude: row.latitude.toNumber(),
-    longitude: row.longitude.toNumber(),
+    latitude: row.latitude?.toNumber() ?? null,
+    longitude: row.longitude?.toNumber() ?? null,
     city: row.city,
     region: row.region,
     countryCode: row.countryCode,
     area: row.area,
     category: row.category,
     rating: toLocationRating(row),
+    ...(row.unavailableAt && { unavailable: true as const }),
     ...(row.saves && row.bucketItems
       ? {
           savedByMe:

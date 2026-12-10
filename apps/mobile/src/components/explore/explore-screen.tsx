@@ -320,7 +320,10 @@ export default function ExploreScreen({
       Keyboard.dismiss();
       setMenuOpen(false);
       const at = place.kind === 'yuji' ? place.location : place.place;
-      flyTo(at, PLACE_DELTA, true);
+      // A Google place whose coordinates expired (LOC-7) opens without moving the map
+      if (at.latitude !== null && at.longitude !== null) {
+        flyTo({ latitude: at.latitude, longitude: at.longitude }, PLACE_DELTA, true);
+      }
       setSelected(place);
     },
     [flyTo],
@@ -454,6 +457,11 @@ export default function ExploreScreen({
   );
 
   const selectedKey = selected ? placeKey(selected) : null;
+  const selectedAt = selected ? (selected.kind === 'yuji' ? selected.location : selected.place) : null;
+  const selectedPoint =
+    selectedAt && selectedAt.latitude !== null && selectedAt.longitude !== null
+      ? { latitude: selectedAt.latitude, longitude: selectedAt.longitude }
+      : null;
   const logVisit =
     selected && (selected.kind === 'new' || selected.location.provider !== 'custom')
       ? () =>
@@ -551,15 +559,15 @@ export default function ExploreScreen({
           );
         })}
         {/* A place opened from search that has no pin in view */}
-        {selected &&
+        {selectedPoint &&
         !map.pins.some((p) => p.kind === 'place' && p.location.id === selectedKey) &&
         !map.newPlaces.some((p) => newPlaceKey(p) === selectedKey) ? (
           <MapPin
             key={`search-${selectedKey}`}
             id={selectedKey ?? ''}
-            coordinate={selected.kind === 'yuji' ? selected.location : selected.place}
-            pin={{ kind: 'selected', name: selected.kind === 'yuji' ? selected.location.name : selected.place.name }}
-            accessibilityLabel={selected.kind === 'yuji' ? selected.location.name : selected.place.name}
+            coordinate={selectedPoint}
+            pin={{ kind: 'selected', name: selectedAt?.name ?? '' }}
+            accessibilityLabel={selectedAt?.name ?? ''}
             onPress={() => undefined}
           />
         ) : null}

@@ -111,6 +111,21 @@ describe('Locations (e2e)', () => {
       },
     });
     expect(geoapifyMock.get).not.toHaveBeenCalled();
+    // LOC-7: only the ID, coordinates, fetch time and category are stored
+    const stored = await prisma.location.findUniqueOrThrow({
+      where: { id: idOf(res) },
+    });
+    expect(stored).toMatchObject({
+      name: null,
+      address: null,
+      city: null,
+      region: null,
+      countryCode: null,
+      area: null,
+      category: 'food',
+    });
+    expect(stored.coordinatesFetchedAt).not.toBeNull();
+    expect(googleMock.get.mock.calls[0][1]).toBe('id,location,types');
 
     // Already on Yuji: the same row, without asking Google again
     googleMock.get.mockClear();
