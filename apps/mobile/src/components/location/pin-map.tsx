@@ -3,8 +3,10 @@ import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import MapView from 'react-native-maps';
 
+import { googleMap, mapProvider } from '@/components/explore/map-provider';
 import { mapStyle } from '@/components/explore/map-style';
 import { PinTokens } from '@/constants/pin-tokens';
+import { Radii } from '@/constants/theme';
 import { regionFor } from '@/lib/map-zoom';
 import type { LatLng, PinStart } from '@/lib/pin-start';
 
@@ -30,6 +32,10 @@ export function PinMap({ start, onCenterChange }: PinMapProps) {
       }}>
       {aspect !== null ? (
         <MapView
+          provider={mapProvider}
+          // Keeps Google's logo clear of the rounded corner (LOC-10). Even on
+          // every side, so the centre under the pin doesn't move.
+          mapPadding={googleMap ? LOGO_PADDING : undefined}
           style={StyleSheet.absoluteFill}
           initialRegion={regionFor(start.center, start.latitudeDelta, aspect)}
           customMapStyle={mapStyle}
@@ -59,6 +65,8 @@ export function PinMap({ start, onCenterChange }: PinMapProps) {
     </View>
   );
 }
+
+const LOGO_PADDING = { top: Radii.lg / 2, right: Radii.lg / 2, bottom: Radii.lg / 2, left: Radii.lg / 2 };
 
 const styles = StyleSheet.create({
   root: { flex: 1 },

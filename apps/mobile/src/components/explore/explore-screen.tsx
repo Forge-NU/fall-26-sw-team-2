@@ -20,6 +20,7 @@ import { getLocationDetail, lookupPlace, type MapFilters } from '@/api/map';
 import { getMyProfile, getProfile } from '@/api/profiles';
 import { queryKeys } from '@/api/query-keys';
 import { AroundCard, PersonFilterChip, TravelerEmptyCard } from '@/components/explore/map-cards';
+import { googleMap, mapProvider } from '@/components/explore/map-provider';
 import { mapStyle } from '@/components/explore/map-style';
 import { MapTop } from '@/components/explore/map-top';
 import { PlaceActions, PlaceSheetBody, type SheetPlace } from '@/components/explore/place-sheet';
@@ -183,6 +184,8 @@ export default function ExploreScreen({
   const half = Math.round(screenH * 0.52);
   const full = Math.max(half + 1, Math.round(screenH - headerTop - MapTokens.searchBarHeight - Spacing.twelve));
   const snapPoints = useMemo(() => [half, full], [half, full]);
+  // The idle card stack's height, so Google's logo can sit above it
+  const [idleStackH, setIdleStackH] = useState(0);
 
   const mode = selected ? 'detail' : searchOpen || query.trim() ? 'results' : 'idle';
   // Search stays open (text, tab, filters) while a result is opened on top and
@@ -211,6 +214,16 @@ export default function ExploreScreen({
     ),
   );
 
+  // Google requires its logo to stay visible (LOC-10 #265). Padding the map's
+  // bottom by the card or the sheet's resting height moves the logo above it;
+  // Google also centres the camera in what's left, so a place opened in the
+  // sheet lands above it without flyTo's offset.
+  const mapPadding = useMemo(() => {
+    if (!googleMap) return undefined;
+    const bottom = mode === 'idle' ? (idleStackH > 0 ? idleStackH + Spacing.three : 0) : half;
+    return { top: 0, right: 0, bottom, left: 0 };
+  }, [mode, idleStackH, half]);
+
   useEffect(() => {
     if (mode === 'idle') sheetHeight.set(0);
   }, [mode, sheetHeight]);
@@ -231,7 +244,9 @@ export default function ExploreScreen({
   const aspect = screenW / screenH;
   const flyTo = useCallback(
     (c: LatLng, delta: number, leaveRoomForSheet = false) => {
-      const center = { latitude: c.latitude - (leaveRoomForSheet ? delta * 0.22 : 0), longitude: c.longitude };
+      // Google's map already centres above the sheet (mapPadding)
+      const offset = leaveRoomForSheet && !googleMap ? delta * 0.22 : 0;
+      const center = { latitude: c.latitude - offset, longitude: c.longitude };
       mapRef.current?.animateToRegion(regionFor(center, delta, aspect), 450);
     },
     [aspect],
@@ -471,6 +486,8 @@ export default function ExploreScreen({
       }}>
       <MapView
         ref={mapRef}
+        provider={mapProvider}
+        mapPadding={mapPadding}
         style={StyleSheet.absoluteFill}
         initialRegion={WORLD_REGION}
         customMapStyle={mapStyle}
@@ -557,7 +574,10 @@ export default function ExploreScreen({
       </MapView>
 
       {mode === 'idle' && !(travelerId && travelerPins.empty) && (
-        <View style={styles.idleStack} pointerEvents="box-none">
+        <View
+          style={styles.idleStack}
+          pointerEvents="box-none"
+          onLayout={(e) => setIdleStackH(Math.round(e.nativeEvent.layout.height))}>
           {/* Credit for the category chip's places from search (LOC-4) */}
           {map.newPlaces.length > 0 ? <PlaceAttribution style={styles.mapAttribution} /> : null}
           <AroundCard
