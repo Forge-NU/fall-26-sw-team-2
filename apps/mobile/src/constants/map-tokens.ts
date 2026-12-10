@@ -9,7 +9,6 @@ export const MapStyleColors = {
   labelHalo: '#F7F5F0',
   countryBorder: '#B8C4BD',
   provinceBorder: '#D3D9D3',
-  neighborhoodLabel: '#7D8883',
   manMade: '#E9E5DC',
   natural: '#EFEDE4',
   park: '#D2E2C5',
