@@ -46,15 +46,17 @@ Match the title to recent ones (`gh pr list --state merged --limit 10`), for exa
 
 Pick one release label: `release:patch` for most changes, or `release:minor` / `release:major` (see `docs/release-process.md`).
 
-## 4. Have the person approve their two sections
+## 4. Have the person approve what reviewers will read
 
-**What does this PR do?** and **Review notes** are the author's words: they answer for them in review. Show both drafts in your reply, exactly as they would appear (write "none" if you propose no Review notes), and ask them to approve or edit. Then stop and wait. Silence, or a reply about something else, is not approval.
+**What does this PR do?**, **Review notes** and **Verification** go out under the author's name: they answer for them in review. Show all three drafts in your reply, in full and exactly as they would appear (write "none" if you propose no Review notes), and ask them to approve or edit. Then stop and wait. Silence, or a reply about something else, is not approval.
 
 - Use their edits word for word. Don't polish or re-expand them. If an edit contradicts the diff or goes past the template's limits, say so once; their answer settles it.
 - If they ask you to rewrite a section, show the new version and ask again.
+- In Verification they can change wording, order and what gets emphasis, but it can't claim a check, case or step that didn't happen. If they say they checked something themselves, add it and mark it as checked by them.
+- Save the approved Verification text back to `.verification/<branch>.md`, keeping the `checked:` line, so a later update starts from their wording.
 - Approval of these sections is also the go-ahead to push and open the PR. Say that when you ask, so someone who wants to test first can say so.
 
-Everything else follows from the branch and the report, so handle it yourself without asking: title, base, related issue, Before merging, Verification, checklist, release label. Ask only when something can't be worked out or looks wrong: uncommitted changes, a failing check, no issue number to be found, or a change that might need `release:minor` or `release:major`.
+Everything else follows from the branch, so handle it yourself without asking: title, base, related issue, Before merging, checklist, release label. Ask only when something can't be worked out or looks wrong: uncommitted changes, a failing check, no issue number to be found, or a change that might need `release:minor` or `release:major`.
 
 ## 5. Create or update
 
@@ -65,7 +67,7 @@ git push -u origin <branch>
 gh pr create --base <base> --title "<title>" --body-file <file> --label release:patch
 ```
 
-**Existing PR:** if the new commits don't change what the PR does, push and replace only the Verification section, with no approval step, so edits to the rest survive. If they do, run step 4 first, starting from the text now in the PR so the author's wording survives.
+**Existing PR:** run step 4 first, starting from the text now in the PR, since the author may have edited it on GitHub. If the new commits don't change what the PR does, show only the Verification section, then push and replace just that, so the rest survives.
 
 ```bash
 node .github/scripts/set-pr-section.mjs <number> verification .verification/<branch>.md
