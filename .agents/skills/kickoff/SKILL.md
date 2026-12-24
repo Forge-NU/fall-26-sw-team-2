@@ -1,6 +1,7 @@
 ---
 name: kickoff
-description: Start work on a GitHub issue in the Yuji repo - fetch the issue and everything it links, decide whether it starts from main or stacks on another branch, create its branch, and list the open questions that need answers before anyone plans or writes code. Use this whenever someone hands over an issue number or link to begin ("kickoff 266", "start on 221", "let's pick up LOC-11", "what do we need to know before this ticket"), even if they don't say "kickoff".
+description: Optional helper for starting a GitHub issue in the Yuji repo - fetch it, choose the base branch, create the branch and list open questions. Use only when asked for by name ("kickoff 266", "/kickoff LOC-11"). Do not use it just because someone starts or mentions an issue.
+disable-model-invocation: true
 ---
 
 # Kick off an issue

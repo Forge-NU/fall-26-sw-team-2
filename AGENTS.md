@@ -20,10 +20,12 @@ Node 24 (`.nvmrc`). Install from the repo root: `npm install`, then `npm run bui
 
 ## Working on an issue
 
-1. **Kick off** (`kickoff` skill): fetch the issue, choose the base branch, create the branch, list open questions.
-2. **Plan and build**, once the blocking questions are answered.
-3. **Verify** (`verify-work` skill, [verification.md](docs/process/verification.md)): checks, edge cases, simulator, saved report.
-4. **Open the PR** (`open-pr` skill): the author approves the summary; the report goes in the description.
+Work however suits you. The one requirement: every PR carries a **verification report** in the format of [verification.md](docs/process/verification.md), showing what was checked, what wasn't, and how a reviewer can reproduce it. The `verify-work` skill writes it.
+
+Two optional helpers, for when they're useful:
+
+- `kickoff` (run it by name, e.g. `/kickoff 266`): choose the base branch, create the branch and list open questions before planning.
+- `open-pr`: fill in the PR template and attach the report; the author approves the summary.
 
 Skills live in `.agents/skills/`. If your agent doesn't load them by itself, open the matching `SKILL.md` and follow it.
 

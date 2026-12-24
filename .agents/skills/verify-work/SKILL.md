@@ -24,7 +24,7 @@ If your agent can run commands in the background, start a full run that way and 
 Follow [`docs/process/verification-simulator.md`](../../../docs/process/verification-simulator.md). Its terminal commands work from any agent. In Claude Code, use these tools in place of them:
 
 - `mcp__Claude_Code_iOS_Simulator__control`: call `attach` first, before any build, so the person can watch. Screenshot before the first tap and after each tap or swipe, start swipes more than 4 points from the screen edge, and use `set_appearance` for dark mode. `mcp__Claude_Code_iOS_Simulator__build` can do the development build.
-- `preview_start` with a configuration from `.claude/launch.json`, in place of running Metro or the API in a shell: `mobile-expo-go-mocks-ios-8084` (default; `mobile-expo-go-mocks-8084` clears the cache), `api-dev-3000` with `mobile-expo-go-local-api-8083` (local API), `mobile-dev-client-mocks-8081` or `mobile-dev-client-8081` (development build). Check `preview_list` before starting a second server, read errors with `preview_logs`, and `preview_stop` when done unless the person will keep using the app.
+- Run Metro and the API with the commands in that doc, in the background. Reuse a server that is already running, and stop the ones you started unless the person will keep using the app.
 
 ## Handing off
 
