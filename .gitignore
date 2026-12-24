@@ -51,3 +51,9 @@ Thumbs.db
 .expo-shared/
 *.ipa
 *.apk
+
+# Saved verification reports and screenshots (see docs/process/verification.md)
+.verification/
+
+# Saved kickoff questions (see .agents/skills/kickoff)
+.kickoff/
