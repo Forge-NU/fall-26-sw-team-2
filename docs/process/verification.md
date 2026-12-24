@@ -200,7 +200,7 @@ Setup: `cd apps/mobile && EXPO_PUBLIC_API_MOCKS=all npx expo start --go --ios`
 
 - **Local CI**: each area from step 3 that your change touches, with pass, fail or not run and why.
 - **Tests**: one line each on what behaviour it protects, not how it's written.
-- **Edge cases**: say how each covered one was checked (test, simulator or by hand). List the ones you thought of and didn't check; that's as useful as the covered list.
+- **Edge cases**: only cases that weren't obvious to test; routine checks don't belong here, and "None" is a fine answer. Say how each covered one was checked (test, simulator or by hand). List the ones you thought of and didn't check; that's as useful as the covered list.
 - **Simulator / device**: what you ran it on. Say plainly if you didn't, and don't claim a device you didn't use.
 - **How to reproduce**: setup first (mocks or real API, migrations, env vars, dev build), then numbered steps with what the reviewer should see. Only write steps you've run. If nothing is visible in the app, give the command or request to run instead.
 
