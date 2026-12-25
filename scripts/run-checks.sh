@@ -1,30 +1,4 @@
 #!/usr/bin/env bash
-# Runs the same checks as the PR workflows (.github/workflows/lint-and-test.yml,
-# build-check.yml, pr-version.yml,
-# verification.yml's script tests) on this machine, for the parts of the repo a
-# change touches. Run it from anywhere inside the repo.
-#
-#   run-checks.sh                 # pick areas from the diff against main
-#   run-checks.sh mobile export   # run only these areas
-#   run-checks.sh all             # every area
-#   run-checks.sh fingerprint     # print an ID for the code as it is now,
-#                                 # uncommitted and untracked files included
-#   run-checks.sh since <id>      # run only what changed since that ID can affect
-#
-# DRY_RUN=1 prints what would run and stops.
-#
-# Areas:
-#   api      shared-types build, prisma generate, lint, jest, nest build
-#   e2e      API e2e tests against a throwaway "yuji_e2e" database in the local
-#            docker-compose Postgres (port 5433); your dev "yuji" data is untouched
-#   mobile   expo lint, tsc, test:ui
-#   export   npx expo export --platform all (CI's mobile build check; slow)
-#   infra    tsc, tests, cdk synth (no AWS credentials needed)
-#   release  tests for the scripts in .github/scripts
-#
-# Every area runs even if an earlier one fails. Exit code is non-zero if any failed.
-# Logs: $LOG_DIR (printed at the end); the tail of each failing log is printed.
-
 set -u
 ROOT=$(git rev-parse --show-toplevel) || exit 2
 cd "$ROOT" || exit 2
@@ -57,8 +31,6 @@ detect_areas() {
   echo "$a" | tr ' ' '\n' | grep -v '^$' | sort -u | tr '\n' ' '
 }
 
-# A git tree of the working files (ignored files left out), built in a throwaway
-# index so the real index is untouched.
 fingerprint() {
   local dir id
   dir=$(mktemp -d "${TMPDIR:-/tmp}/yuji-index.XXXXXX") || return 1
@@ -69,8 +41,6 @@ fingerprint() {
   return $status
 }
 
-# Sets AREAS (run in full) and MOBILE_TESTS, API_TESTS, E2E_TESTS, INFRA_TESTS
-# (single files, relative to their package) from what changed since a fingerprint.
 plan_since() {
   local now files f a=""
   now=$(fingerprint) || exit 2
@@ -78,7 +48,6 @@ plan_since() {
   while IFS= read -r f; do
     case "$f" in
       ''|*.md|docs/*|site/*) ;;
-      # A deleted test file has nothing to run, so it falls through to its area.
       apps/mobile/scripts/*.test.mjs)
         [ -f "$f" ] && MOBILE_TESTS="$MOBILE_TESTS ${f#apps/mobile/}" || a="$a mobile" ;;
       apps/mobile/scripts/*) a="$a mobile" ;;
@@ -102,7 +71,6 @@ plan_since() {
 
 has_area() { case " $AREAS " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 
-# step <area> <label> <command...>: runs in a subshell, logs, records the result
 step() {
   local area=$1 label=$2; shift 2
   local log="$LOG_DIR/${area}-$(echo "$label" | tr ' /' '__').log"
@@ -145,7 +113,6 @@ lint_api() {
   fi
 }
 
-# The *_files functions cover a change that only touched test files.
 run_api_files() {
   echo "api (changed tests)"
   step api "build shared-types" shared_types || return
@@ -183,7 +150,6 @@ run_e2e() {
   local url="postgresql://yuji:yuji@localhost:5433/yuji_e2e?schema=public"
   step e2e "prisma generate" bash -c 'cd apps/api && npx prisma generate' || return
   step e2e "prisma migrate deploy" env DATABASE_URL="$url" bash -c 'cd apps/api && npx prisma migrate deploy' || return
-  # Arguments, if any, are the only suites to run.
   step e2e "test:e2e" env DATABASE_URL="$url" FOLLOW_TEST_DATABASE_URL="$url" SEARCH_TEST_DATABASE_URL="$url" \
     bash -c "cd apps/api && npm run test:e2e -- $*"
 }
@@ -197,7 +163,6 @@ run_mobile() {
 
 run_export() {
   echo "export"
-  # CI writes to dist/; use a temp dir so a local dist/ isn't clobbered.
   step export "expo export --platform all" bash -c "cd apps/mobile && npx expo export --platform all --output-dir '$LOG_DIR/export'"
 }
 
@@ -226,7 +191,6 @@ elif [ "$1" = fingerprint ]; then
   fingerprint
   exit
 elif [ "$1" = since ]; then
-  # Old unreferenced trees can be garbage collected; then there's nothing to compare.
   if ! git cat-file -e "${2:-none}^{tree}" 2>/dev/null; then
     echo "Unknown fingerprint '${2:-}'. Run the checks without 'since'." >&2
     exit 2
@@ -246,7 +210,6 @@ fi
 
 [ -n "${DRY_RUN:-}" ] && exit 0
 
-# A full area run already includes its changed test files.
 if [ -n "$API_TESTS" ] && ! has_area api; then run_api_files; fi
 if [ -n "$E2E_TESTS" ] && ! has_area e2e; then run_e2e $E2E_TESTS; fi
 if [ -n "$MOBILE_TESTS" ] && ! has_area mobile; then run_mobile_files; fi

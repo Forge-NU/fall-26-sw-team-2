@@ -1,7 +1,3 @@
-// Checks that a pull request's description carries a verification report with every
-// heading filled in (format: docs/process/verification.md, section 6). It can't tell
-// whether the report is true.
-//   PR_BODY="..." node .github/scripts/check-verification.mjs
 import { pathToFileURL } from 'node:url';
 
 export const HEADINGS = [

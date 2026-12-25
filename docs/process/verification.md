@@ -117,6 +117,8 @@ bash scripts/run-checks.sh since <fingerprint from the report>
 | Infra | Infra checks |
 | `shared-types`, `package.json`, `package-lock.json`, `.nvmrc` | Every area that depends on it |
 
+Prefix either form with `DRY_RUN=1` to see what would run without running it.
+
 The script picks the areas; whether a screen needs another look in the simulator
 is your call. A merge from `main` counts as a change. If you're unsure what a
 change affects (a test helper, a config file), run the whole area. Keep the

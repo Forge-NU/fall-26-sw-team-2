@@ -52,5 +52,4 @@ Thumbs.db
 *.ipa
 *.apk
 
-# Saved verification reports and screenshots (see docs/process/verification.md)
 .verification/

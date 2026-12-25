@@ -1,6 +1,5 @@
 name: Verification Report
 
-# Every PR says how it was checked. Editing the description runs this again.
 on:
   pull_request:
     branches: [main]
@@ -16,7 +15,6 @@ permissions:
 jobs:
   report:
     name: Verification report
-    # Bots like Dependabot don't write reports.
     if: github.event.pull_request.user.type != 'Bot'
     runs-on: ubuntu-latest
     steps:
