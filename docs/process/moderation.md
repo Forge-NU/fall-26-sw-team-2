@@ -13,9 +13,12 @@ reports at least once a day.
   the other. Blocking drops follows in both directions and cancels pending trip
   invites between them. The blocked person isn't told. Unblock from Settings ›
   Blocked accounts; follows don't come back.
-  Block doesn't remove anyone from a shared trip: a collaborator can still open
-  that trip, but can't like, save or comment on it if its owner is on the other
-  side of the block.
+- **Block and shared trips:** the two can't both be on a trip, counting pending
+  invites. Whoever blocks leaves the trips they share. An owner can't leave their
+  own trip, so when the owner blocks, the other person is removed. If only one of
+  the two has joined, the other's pending invite is cancelled. No one can be
+  invited to, or accept an invite to, a trip that has someone on it across a block
+  from them. Unblocking doesn't put anyone back.
 - **Report** stores a row in `reports` with the target, a reason and the reporter.
   Reporting the same thing again while it's open doesn't add a row. Nothing is
   hidden automatically: a person reviews it.

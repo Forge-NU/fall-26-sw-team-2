@@ -176,13 +176,15 @@ The owner removes a collaborator, or a collaborator passes their own id to leave
 **`GET /api/me/trips/planning`** → 200 paginated `PlanningTripResponse`
 Trips you own or joined, drafts and published, by `startDate` then `id`, newest first. Each is a `TripResponse` plus `myRole`, `memberCount` (everyone, counting the owner) and `bucketCount`. Joined trips don't show on your profile's trips, though a collaborator sees the owner's draft there when they visit the owner's profile.
 
+Blocking someone also takes one of the two off every trip they share, without a notification: see [moderation.md](../process/moderation.md#what-the-app-does-on-its-own).
+
 ### Invites (#134 COLLAB-3, built)
 
 **`POST /api/trips/:id/invites`** body `CreateTripInviteRequest` `{ username }` → 201 `TripInviteResponse` (built)
 Owner only. Anyone can be invited; following isn't required. The username is matched case-insensitively. Creates a `trip_invite` notification for the invitee. Takes a lock on the trip so two invites can't both pass the cap.
 - 400 inviting yourself
 - 403 you're a collaborator, or it's a published trip you're not on
-- 404 no such trip, one you can't see, or no user with that username
+- 404 no such trip, one you can't see, no user with that username, or a block either way between them and anyone on the trip or invited to it
 - 409 they're already on the trip, already have a pending invite, or the trip has `MAX_TRIP_PEOPLE` people counting pending invites
 
 **`GET /api/trips/:id/invites`** → 200 `TripInvitesResponse` (built)
@@ -198,7 +200,7 @@ The owner cancels a pending invite. The invitee's notification stays and shows i
 
 **`POST /api/invites/:id/accept`** → 200 `TripInviteResponse` with `status: 'accepted'` (built)
 The invitee joins as a collaborator, the owner gets a `trip_invite_accepted` notification, and the invite's own notification is marked read. Pending invites already count toward the cap, so accepting can't go over it. The status change is one conditional update, so answering twice, or racing the owner cancelling, can't both succeed.
-- 404 no such invite, or someone else's (the owner can't answer for the invitee)
+- 404 no such invite, someone else's (the owner can't answer for the invitee), or a block either way between you and anyone on the trip
 - 409 it isn't pending anymore
 
 **`POST /api/invites/:id/decline`** → 200 `TripInviteResponse` with `status: 'declined'` (built)

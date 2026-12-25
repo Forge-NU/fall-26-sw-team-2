@@ -223,11 +223,11 @@ describe('Report and block (e2e)', () => {
     },
   );
 
-  it("won't let a blocked collaborator like or save", async () => {
-    await prisma.tripMember.create({
-      data: { tripId: bobTrip.id, userId: alice.id },
+  it("won't let a collaborator already across a block like or save", async () => {
+    await join(alice);
+    await prisma.block.create({
+      data: { blockerId: bob.id, blockedId: alice.id },
     });
-    await http().post(`/api/users/${alice.id}/block`).set(as(bob)).expect(204);
 
     await http()
       .post(`/api/posts/${bobPost.id}/like`)
@@ -265,6 +265,116 @@ describe('Report and block (e2e)', () => {
       .set(as(alice))
       .expect(404);
     expect(await prisma.comment.count({ where: { id: fromAlice } })).toBe(1);
+  });
+
+  const join = (user: User) =>
+    prisma.tripMember.create({
+      data: { tripId: bobTrip.id, userId: user.id },
+    });
+  const invite = (user: User) =>
+    prisma.tripInvite.create({
+      data: { tripId: bobTrip.id, inviterId: bob.id, inviteeId: user.id },
+    });
+  const block = (from: User, to: User) =>
+    http().post(`/api/users/${to.id}/block`).set(as(from)).expect(204);
+  const members = async () =>
+    (await prisma.tripMember.findMany({ where: { tripId: bobTrip.id } }))
+      .map((m) => m.userId)
+      .sort();
+  const statusOf = async (id: string) =>
+    (await prisma.tripInvite.findUniqueOrThrow({ where: { id } })).status;
+
+  it('leaves people blocked either way out of a likers list', async () => {
+    for (const user of [alice, carol]) {
+      await http()
+        .post(`/api/posts/${bobPost.id}/like`)
+        .set(as(user))
+        .expect(200);
+    }
+    await block(alice, carol);
+
+    for (const viewer of [alice, carol]) {
+      const res = await http()
+        .get(`/api/posts/${bobPost.id}/likes`)
+        .set(as(viewer))
+        .expect(200);
+      expect((res.body as Items).items.map((u) => u.id)).toEqual([viewer.id]);
+    }
+  });
+
+  it('takes a collaborator off the trip when they block the owner', async () => {
+    await join(alice);
+    await join(carol);
+    await block(alice, bob);
+    expect(await members()).toEqual([carol.id]);
+    await http().get(`/api/trips/${bobTrip.id}`).set(as(alice)).expect(404);
+  });
+
+  it('removes a collaborator the owner blocks', async () => {
+    await join(alice);
+    await block(bob, alice);
+    expect(await members()).toEqual([]);
+  });
+
+  it('takes the blocker off when both are collaborators', async () => {
+    await join(alice);
+    await join(carol);
+    await block(alice, carol);
+    expect(await members()).toEqual([carol.id]);
+  });
+
+  it('cancels the invite of someone a collaborator blocks', async () => {
+    await join(alice);
+    const { id } = await invite(carol);
+    await block(alice, carol);
+    expect(await statusOf(id)).toBe('cancelled');
+    expect(await members()).toEqual([alice.id]);
+  });
+
+  it("cancels the blocker's own invite to a trip they haven't joined", async () => {
+    await join(carol);
+    const { id } = await invite(alice);
+    await block(alice, carol);
+    expect(await statusOf(id)).toBe('cancelled');
+    expect(await members()).toEqual([carol.id]);
+  });
+
+  it("won't invite or join someone across a block with anyone on the trip", async () => {
+    await join(carol);
+    await block(alice, carol);
+    const send = () =>
+      http()
+        .post(`/api/trips/${bobTrip.id}/invites`)
+        .set(as(bob))
+        .send({ username: alice.username });
+
+    await send().expect(404);
+    const { id } = await invite(alice);
+    await http().post(`/api/invites/${id}/accept`).set(as(alice)).expect(404);
+    expect(await members()).toEqual([carol.id]);
+
+    await prisma.tripMember.deleteMany({ where: { userId: carol.id } });
+    await prisma.tripInvite.deleteMany({ where: { id } });
+    await invite(carol);
+    await send().expect(404);
+  });
+
+  it('never leaves both on a trip when an accept races a block', async () => {
+    for (let round = 0; round < 10; round++) {
+      await prisma.block.deleteMany({ where: { blockerId: alice.id } });
+      await prisma.tripMember.deleteMany({ where: { tripId: bobTrip.id } });
+      await prisma.tripInvite.deleteMany({ where: { tripId: bobTrip.id } });
+      await join(alice);
+      const { id } = await invite(carol);
+
+      const [accepted] = await Promise.all([
+        http().post(`/api/invites/${id}/accept`).set(as(carol)),
+        block(alice, carol),
+      ]);
+
+      expect([200, 404, 409]).toContain(accepted.status);
+      expect((await members()).length).toBeLessThan(2);
+    }
   });
 
   it("won't block yourself or someone who doesn't exist", async () => {

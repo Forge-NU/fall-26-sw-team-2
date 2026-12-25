@@ -27,3 +27,10 @@ export async function lockTripForShare(
 ) {
   await tx.$queryRaw`SELECT id FROM trips WHERE id = ${tripId}::uuid FOR SHARE`;
 }
+
+export async function lockTripsForUpdate(
+  tx: Prisma.TransactionClient,
+  tripIds: string[],
+) {
+  await tx.$queryRaw`SELECT id FROM trips WHERE id = ANY(${tripIds}::uuid[]) ORDER BY id FOR UPDATE`;
+}

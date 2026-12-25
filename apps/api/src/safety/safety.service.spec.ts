@@ -17,7 +17,7 @@ describe('BlocksService', () => {
       user: { findUnique: jest.fn().mockResolvedValue({ id: 'bob' }) },
       block: { upsert: jest.fn().mockResolvedValue({}) },
       follow: { deleteMany: jest.fn().mockResolvedValue({ count: 2 }) },
-      tripInvite: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      trip: { findMany: jest.fn().mockResolvedValue([]) },
     };
     const prisma = {
       $transaction: jest.fn((fn: (t: typeof tx) => Promise<unknown>) => fn(tx)),
@@ -34,7 +34,7 @@ describe('BlocksService', () => {
     };
   };
 
-  it('blocks, drops follows both ways and cancels pending invites', async () => {
+  it('blocks and drops follows both ways', async () => {
     const { tx, service } = setup();
     await service.block('alice', 'bob');
 
@@ -51,16 +51,7 @@ describe('BlocksService', () => {
         ],
       },
     });
-    expect(tx.tripInvite.updateMany).toHaveBeenCalledWith({
-      where: {
-        status: 'pending',
-        OR: [
-          { inviterId: 'alice', inviteeId: 'bob' },
-          { inviterId: 'bob', inviteeId: 'alice' },
-        ],
-      },
-      data: { status: 'cancelled', respondedAt: expect.any(Date) as Date },
-    });
+    expect(tx.trip.findMany).toHaveBeenCalledTimes(1);
   });
 
   it("won't block yourself", async () => {

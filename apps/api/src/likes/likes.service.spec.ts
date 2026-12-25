@@ -7,6 +7,8 @@ import { LikesService } from './likes.service';
 import { decodeCursor, encodeCursor } from '../common/pagination';
 
 const postId = '22222222-2222-4222-8222-222222222222';
+import { notBlockedWith } from '../common/blocks';
+
 const ownerId = 'user_owner';
 const viewerId = 'user_viewer';
 
@@ -149,7 +151,7 @@ describe('LikesService', () => {
 
       expect(prisma.postLike.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { postId },
+          where: { postId, user: notBlockedWith(viewerId) },
           orderBy: [{ createdAt: 'desc' }, { userId: 'desc' }],
           take: 21,
         }),
