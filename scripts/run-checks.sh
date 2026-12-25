@@ -13,6 +13,8 @@ if [ "$have_node" != "${want_node%%.*}" ]; then
   echo "warning: node $(node -v) but .nvmrc wants $want_node; CI uses .nvmrc" >&2
 fi
 
+SOURCE_FILES='\.(ts|tsx|js|jsx|mjs|cjs|sh|prisma)$'
+
 detect_areas() {
   local base files
   base=$(git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD main 2>/dev/null)
@@ -28,6 +30,7 @@ detect_areas() {
       package.json|package-lock.json|.nvmrc) a="$a api e2e mobile export infra" ;;
     esac
   done <<< "$files"
+  grep -qE "$SOURCE_FILES" <<< "$files" && a="$a comments"
   echo "$a" | tr ' ' '\n' | grep -v '^$' | sort -u | tr '\n' ' '
 }
 
@@ -66,6 +69,7 @@ plan_since() {
       package.json|package-lock.json|.nvmrc) a="$a api e2e mobile export infra" ;;
     esac
   done <<< "$files"
+  grep -qE "$SOURCE_FILES" <<< "$files" && a="$a comments"
   AREAS=$(echo "$a" | tr ' ' '\n' | grep -v '^$' | sort -u | tr '\n' ' ')
 }
 
@@ -178,6 +182,11 @@ run_release() {
   step release "workflow-script tests" node --test .github/scripts/*.test.mjs
 }
 
+run_comments() {
+  echo "comments"
+  step comments "no new comments" node .github/scripts/check-comments.mjs
+}
+
 MOBILE_TESTS="" API_TESTS="" E2E_TESTS="" INFRA_TESTS=""
 
 if [ $# -eq 0 ]; then
@@ -203,7 +212,7 @@ elif [ "$1" = since ]; then
   echo "Areas changed since $2: ${AREAS:-none}"
   echo "Test files changed:${MOBILE_TESTS}${API_TESTS}${E2E_TESTS}${INFRA_TESTS}"
 elif [ "$1" = all ]; then
-  AREAS="api e2e mobile export infra release"
+  AREAS="api e2e mobile export infra release comments"
 else
   AREAS="$*"
 fi
@@ -223,6 +232,7 @@ for area in $AREAS; do
     export) run_export ;;
     infra) run_infra ;;
     release) run_release ;;
+    comments) run_comments ;;
     *) echo "unknown area: $area" >&2; FAILED=1 ;;
   esac
 done

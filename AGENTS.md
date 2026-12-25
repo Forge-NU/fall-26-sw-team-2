@@ -27,6 +27,7 @@ Work however suits you: no particular agent, skill or workflow is required. What
 
 ## Rules
 
+- Follow the [coding standards](docs/process/coding-standards.md). No new code comments.
 - Never say "done" or "fixed" without having run something that would have failed if the change were wrong.
 - Never commit secrets, API keys or `.env` files, and never print their values.
 - Work on a branch, never directly on `main`. Push only when asked.

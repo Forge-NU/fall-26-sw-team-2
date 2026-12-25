@@ -1,7 +1,8 @@
 ## What does this PR do?
 <!-- Under 120 words. One or two sentences on what changes and why, then up to
 five bullets on changed behavior, API or schema. No file-by-file walkthrough:
-long reasoning goes in docs/architecture/ or in comments on the diff. -->
+long reasoning goes in docs/architecture/ or in review comments on the PR, never
+in code comments. -->
 
 ## Review notes
 <!-- Optional, delete if empty. Up to three bullets: where to start, decisions

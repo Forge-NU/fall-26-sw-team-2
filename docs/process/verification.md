@@ -85,6 +85,7 @@ bash scripts/run-checks.sh all        # everything
 | `mobile` | lint-and-test-mobile | `expo lint`, `tsc --noEmit`, `test:ui` |
 | `export` | build-mobile | `expo export --platform all` (a few minutes) |
 | `infra` | build-infra | typecheck, tests, `cdk synth` (no AWS credentials needed) |
+| `comments` | Coding Standards workflow | rejects comments added to source files |
 | `release` | Release Version and Verification Report workflows | tests for the scripts in `.github/scripts` |
 
 The full run can take several minutes. Run targeted areas while fixing, then one final full run of the detected areas on the finished code; a pass from before your last edit doesn't count.
