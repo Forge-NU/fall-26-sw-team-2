@@ -1,21 +1,29 @@
 ## What does this PR do?
+<!-- Under 120 words. One or two sentences on what changes and why, then up to
+five bullets on changed behavior, API or schema. No file-by-file walkthrough:
+long reasoning goes in docs/architecture/ or in comments on the diff. -->
 
+## Review notes
+<!-- Optional, delete if empty. Up to three bullets: where to start, decisions
+worth questioning, which PR this is stacked on. -->
+
+## Before merging
+<!-- Optional, delete if empty. Manual steps: deploys, secrets, env vars,
+migrations. -->
 
 ## Related Issue
 Closes #
 
-## Type of Change
-- [ ] New feature
-- [ ] Bug fix
-- [ ] Refactor / chore
-- [ ] Documentation
+## Verification
+<!-- How you checked it and how a reviewer can, in the format from section 6 of
+docs/process/verification.md. All five headings are required. Screenshots go
+in here. -->
+<!-- verification:start -->
+<!-- verification:end -->
 
 ## Checklist
-- [ ] I tested this locally
+- [ ] I tested this myself
 - [ ] I did not commit secrets, API keys, or `.env` files
 - [ ] I updated docs/README if needed
-- [ ] I requested at least one reviewer
+- [ ] I read the summary and Review notes, and they're accurate
 - [ ] UI change: I went through the [UI checklist](https://github.com/Forge-NU/fall-26-sw-team-2/blob/main/docs/process/ui-checklist.md)
-
-## Screenshots (if UI change)
-

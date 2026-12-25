@@ -7,13 +7,13 @@
 ## Git Workflow (minimum bar for every Forge repo)
 - Work on a feature branch off `main` (or `dev` if the team uses one) — never commit directly to `main`.
 - Name branches something legible, e.g. `feature/login-page` or `fix/broken-signup`.
-- Open a Pull Request when your branch is ready. **At least one reviewer must approve before merging.**
+- Open a Pull Request when your branch is ready. **CI must pass before merging.** Approval is not required.
 - Write meaningful commit messages — not "fix stuff" or "wip".
 - Never commit secrets, API keys, or `.env` files. If you accidentally do, tell your PL immediately — rotating the key matters more than the embarrassment.
 - Reference the issue your PR closes: include `Closes #12` (or `Fixes #12`) in the PR description so the ticket auto-closes on merge.
 
 ## Code Review
-- Every PR needs at least 1 approval before merging.
+- Every PR needs passing CI, including a filled-in [verification report](docs/process/verification.md#6-report). Ask for a review when you want a second pair of eyes.
 - Reviewers: check for correctness, but also readability — could the next person maintain this?
 
 ## Questions
