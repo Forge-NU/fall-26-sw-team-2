@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "app-store-compliance": {
+      "commit": "151a4da2d6de1bd92fd27d9907aa049d6fb8d934",
+      "computedHash": "e63c98e5b1f79bf7e79b38510bd744d8646a9ca3862fb428ef4aace29634c961",
+      "skillPath": "skills/compliance/app-store-compliance/SKILL.md",
+      "source": "cookieMonsterDev/agents-skills",
+      "sourceType": "github"
+    },
+    "tos-clause-scanner": {
+      "commit": "f15154d1a0380f014e242f7cd8360e86856895f0",
+      "computedHash": "906a66c6a0ac3a8eadbe2245118100b9e24697bfb6b756969895d00313618e17",
+      "skillPath": "skills/tos-clause-scanner/SKILL.md",
+      "source": "zebbern/claude-code-guide",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
