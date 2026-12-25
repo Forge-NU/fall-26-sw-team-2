@@ -54,6 +54,3 @@ Thumbs.db
 
 # Saved verification reports and screenshots (see docs/process/verification.md)
 .verification/
-
-# Saved kickoff questions (see .agents/skills/kickoff)
-.kickoff/

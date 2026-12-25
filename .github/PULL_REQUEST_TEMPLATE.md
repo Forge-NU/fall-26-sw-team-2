@@ -16,7 +16,8 @@ Closes #
 
 ## Verification
 <!-- How you checked it and how a reviewer can, in the format from section 6 of
-docs/process/verification.md. Screenshots go in here. -->
+docs/process/verification.md. All five headings are required. Screenshots go
+in here. -->
 <!-- verification:start -->
 <!-- verification:end -->
 
@@ -24,5 +25,5 @@ docs/process/verification.md. Screenshots go in here. -->
 - [ ] I tested this myself
 - [ ] I did not commit secrets, API keys, or `.env` files
 - [ ] I updated docs/README if needed
-- [ ] I requested at least one reviewer
+- [ ] I read the summary and Review notes, and they're accurate
 - [ ] UI change: I went through the [UI checklist](https://github.com/Forge-NU/fall-26-sw-team-2/blob/main/docs/process/ui-checklist.md)

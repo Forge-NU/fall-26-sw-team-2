@@ -70,12 +70,12 @@ Common places to look:
 
 ## 3. Run the CI checks locally
 
-`run-checks.sh` (in [`.agents/skills/verify-work/`](../../.agents/skills/verify-work/scripts/run-checks.sh)) runs the same steps as the PR workflows for the areas your diff touches, and prints a pass/fail summary with the tail of any failing log:
+`run-checks.sh` (in [`scripts/`](../../scripts/run-checks.sh)) runs the same steps as the PR workflows for the areas your diff touches, and prints a pass/fail summary with the tail of any failing log:
 
 ```bash
-bash .agents/skills/verify-work/scripts/run-checks.sh            # areas picked from the diff
-bash .agents/skills/verify-work/scripts/run-checks.sh mobile     # one area while fixing
-bash .agents/skills/verify-work/scripts/run-checks.sh all        # everything
+bash scripts/run-checks.sh            # areas picked from the diff
+bash scripts/run-checks.sh mobile     # one area while fixing
+bash scripts/run-checks.sh all        # everything
 ```
 
 | Area | CI job it mirrors | What runs |
@@ -85,7 +85,7 @@ bash .agents/skills/verify-work/scripts/run-checks.sh all        # everything
 | `mobile` | lint-and-test-mobile | `expo lint`, `tsc --noEmit`, `test:ui` |
 | `export` | build-mobile | `expo export --platform all` (a few minutes) |
 | `infra` | build-infra | typecheck, tests, `cdk synth` (no AWS credentials needed) |
-| `release` | Release label job | release-script tests |
+| `release` | Release Version and Verification Report workflows | tests for the scripts in `.github/scripts` |
 
 The full run can take several minutes. Run targeted areas while fixing, then one final full run of the detected areas on the finished code; a pass from before your last edit doesn't count.
 
@@ -104,7 +104,7 @@ A report covers the code as it was when the checks ran. When the code changes
 afterwards, re-run only what the change can affect:
 
 ```bash
-bash .agents/skills/verify-work/scripts/run-checks.sh since <fingerprint from the report>
+bash scripts/run-checks.sh since <fingerprint from the report>
 ```
 
 | Changed since the report | Re-run |
@@ -150,13 +150,13 @@ gh pr checks                       # status of each check
 gh run view <run-id> --log-failed  # the failing step's log
 ```
 
-A failure there that passes locally usually means a difference in environment: Node version (`.nvmrc`), a clean `npm ci` install, a file you forgot to commit (`git status`), or Linux vs macOS path case. The **Release label** check fails until the PR has exactly one of `release:patch`, `release:minor`, `release:major`; that's a label, not a code problem. The **App Preview** job builds an Expo Go preview that talks to staging, so screens calling endpoints that aren't on `main` yet will 404 there; that's expected and covered by mocks plus e2e locally.
+A failure there that passes locally usually means a difference in environment: Node version (`.nvmrc`), a clean `npm ci` install, a file you forgot to commit (`git status`), or Linux vs macOS path case. The **Release label** check fails until the PR has exactly one of `release:patch`, `release:minor`, `release:major`; that's a label, not a code problem. The **Verification report** check fails until the PR description has a [report](#6-report) with every heading filled in. The **App Preview** job builds an Expo Go preview that talks to staging, so screens calling endpoints that aren't on `main` yet will 404 there; that's expected and covered by mocks plus e2e locally.
 
 ## 6. Report
 
 Write this for the reviewer: what was checked, what was considered and left
 unchecked, and how to check it themselves. It goes in the Verification section
-of the PR description.
+of the PR description. CI fails the PR if a heading is missing or empty.
 
 Save it as `.verification/<branch>.md` (replace `/` in the branch name with
 `-`; git ignores the folder), with screenshots in `.verification/<branch>/`.
@@ -164,8 +164,9 @@ The first line records which code was checked. Get the value once the checks and
 any edits they caused are finished:
 
 ```bash
-bash .agents/skills/verify-work/scripts/run-checks.sh fingerprint
+bash scripts/run-checks.sh fingerprint
 ```
+
 Use these headings in this order, and keep a heading with "None" and the reason
 rather than dropping it.
 
@@ -205,3 +206,16 @@ Setup: `cd apps/mobile && EXPO_PUBLIC_API_MOCKS=all npx expo start --go --ios`
 - **How to reproduce**: setup first (mocks or real API, migrations, env vars, dev build), then numbered steps with what the reviewer should see. Only write steps you've run. If nothing is visible in the app, give the command or request to run instead.
 
 Put failures first and plainly, with the error, if anything is still failing. Don't round "mostly passing" up to "passing". If you changed files during verification (lint autofix, a fix for a failing test), say so.
+
+### Putting it in the PR
+
+The PR template has a Verification section between two marker comments. Paste
+the report there, or let the script replace just that section:
+
+```bash
+node .github/scripts/set-pr-section.mjs <pr-number> verification .verification/<branch>.md
+```
+
+After pushing more commits, [update the report](#after-more-changes) and run it
+again. Screenshots can't be uploaded from the command line: drag them into the
+section on GitHub, and add them again after each replacement.

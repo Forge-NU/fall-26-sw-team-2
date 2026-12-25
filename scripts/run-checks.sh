@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs the same checks as the PR workflows (.github/workflows/lint-and-test.yml,
-# build-check.yml, pr-version.yml) on this machine, for the parts of the repo a
+# build-check.yml, pr-version.yml,
+# verification.yml's script tests) on this machine, for the parts of the repo a
 # change touches. Run it from anywhere inside the repo.
 #
 #   run-checks.sh                 # pick areas from the diff against main
@@ -19,7 +20,7 @@
 #   mobile   expo lint, tsc, test:ui
 #   export   npx expo export --platform all (CI's mobile build check; slow)
 #   infra    tsc, tests, cdk synth (no AWS credentials needed)
-#   release  release-script tests
+#   release  tests for the scripts in .github/scripts
 #
 # Every area runs even if an earlier one fails. Exit code is non-zero if any failed.
 # Logs: $LOG_DIR (printed at the end); the tail of each failing log is printed.
@@ -209,7 +210,7 @@ run_infra() {
 
 run_release() {
   echo "release"
-  step release "release-script tests" node --test .github/scripts/release-scripts.test.mjs
+  step release "workflow-script tests" node --test .github/scripts/*.test.mjs
 }
 
 MOBILE_TESTS="" API_TESTS="" E2E_TESTS="" INFRA_TESTS=""

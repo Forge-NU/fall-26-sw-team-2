@@ -20,14 +20,10 @@ Node 24 (`.nvmrc`). Install from the repo root: `npm install`, then `npm run bui
 
 ## Working on an issue
 
-Work however suits you. The one requirement: every PR carries a **verification report** in the format of [verification.md](docs/process/verification.md), showing what was checked, what wasn't, and how a reviewer can reproduce it. The `verify-work` skill writes it.
+Work however suits you: no particular agent, skill or workflow is required. What every PR needs:
 
-Two optional helpers, for when they're useful:
-
-- `kickoff` (run it by name, e.g. `/kickoff 266`): choose the base branch, create the branch and list open questions before planning.
-- `open-pr`: fill in the PR template and attach the report; the author approves the summary.
-
-Skills live in `.agents/skills/`. If your agent doesn't load them by itself, open the matching `SKILL.md` and follow it.
+- Passing checks. Run them locally with `bash scripts/run-checks.sh`.
+- A **verification report** in the format of [verification.md](docs/process/verification.md), showing what was checked, what wasn't, and how someone else can reproduce it.
 
 ## Rules
 
@@ -35,6 +31,6 @@ Skills live in `.agents/skills/`. If your agent doesn't load them by itself, ope
 - Never commit secrets, API keys or `.env` files, and never print their values.
 - Work on a branch, never directly on `main`. Push only when asked.
 - Don't make a check pass by weakening it: no skipped tests, loosened assertions or new lint suppressions.
-- Every PR closes an issue, needs one approval and exactly one release label (see [release-process.md](docs/release-process.md)).
+- Every PR closes an issue, passes CI before merging, and has exactly one release label (see [release-process.md](docs/release-process.md)).
 - Add mobile dependencies with `npx expo install`. Never edit `apps/mobile/ios/` by hand.
 - UI changes follow the [UI checklist](docs/process/ui-checklist.md). We build for iOS only for now.
