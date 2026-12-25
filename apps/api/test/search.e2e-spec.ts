@@ -148,7 +148,7 @@ describeDatabase('Advanced search HTTP + PostgreSQL', () => {
           Promise.resolve(`https://media.invalid/${key}`),
       })
       .compile();
-    app = module.createNestApplication<App>();
+    app = module.createNestApplication();
     app.setGlobalPrefix('api');
     app.useGlobalPipes(
       new ValidationPipe({
@@ -305,13 +305,14 @@ describeDatabase('Advanced search HTTP + PostgreSQL', () => {
     ).rejects.toThrow('Invalid search cursor');
   });
   it('rejects invalid filter combinations with 400', async () => {
-    for (const filters of [
+    const invalid: Record<string, string | number>[] = [
       { radiusKm: 10 },
       { minRating: 6 },
       { from: '2026-09-20', to: '2026-09-01' },
       { from: '2026-02-30' },
       { cursor: 'bad!' },
-    ]) {
+    ];
+    for (const filters of invalid) {
       await get({ q: 'Lisbon', type: 'posts', ...filters }).expect(400);
     }
   });

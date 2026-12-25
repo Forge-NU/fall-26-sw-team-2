@@ -1,7 +1,6 @@
 # Coding standards
 
-For people and coding agents alike. Each rule says what enforces it. A rule that
-nothing enforces is a judgment call: apply it, and raise it in review.
+For people and coding agents alike. Each rule says what enforces it.
 
 ## No code comments
 
@@ -32,6 +31,35 @@ No skipped tests, loosened assertions or new lint suppressions to get to green.
 
 **Enforced by:** the comment check catches `eslint-disable` and `@ts-` comments.
 The rest is a judgment call.
+
+## File names
+
+kebab-case, with dotted suffixes such as `posts.service.spec.ts`. Expo Router's
+`_layout`, `+not-found` and `[id]` names are allowed.
+
+**Enforced by:** the `File names` check.
+
+## Imports
+
+In mobile, import with `@/`, not `../`. The apps share code only through
+`shared-types`.
+
+**Enforced by:** `no-restricted-imports` in each app's ESLint config.
+
+## Types
+
+No explicit `any`. The API compiles in strict mode, except property
+initialization.
+
+**Enforced by:** `no-explicit-any` in ESLint, and the typecheck step for each
+app.
+
+## Theme tokens
+
+Colors and sizes come from `src/constants`, not from values typed into a screen.
+See the [UI checklist](ui-checklist.md).
+
+**Enforced by:** mobile ESLint.
 
 ## Dependencies and generated files
 

@@ -38,4 +38,19 @@ module.exports = defineConfig([
       'no-restricted-syntax': ['error', ...tokenRules],
     },
   },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'error',
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { regex: '^\\.\\.(/|$)', message: 'Import with @/ instead of a ../ path.' },
+            { regex: '^api($|/)', message: 'Apps only share code through shared-types.' },
+          ],
+        },
+      ],
+    },
+  },
 ]);

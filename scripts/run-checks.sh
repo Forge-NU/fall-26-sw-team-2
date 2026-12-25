@@ -102,6 +102,7 @@ run_api() {
   step api "build shared-types" shared_types || return
   step api "prisma generate" bash -c 'cd apps/api && npx prisma generate' || return
   lint_api
+  step api "typecheck" bash -c 'cd apps/api && npm run typecheck'
   step api "jest" bash -c 'cd apps/api && npm test -- --silent'
   step api "nest build" bash -c 'cd apps/api && npm run build'
 }
@@ -122,6 +123,7 @@ run_api_files() {
   step api "build shared-types" shared_types || return
   step api "prisma generate" bash -c 'cd apps/api && npx prisma generate' || return
   lint_api
+  step api "typecheck" bash -c 'cd apps/api && npm run typecheck'
   step api "jest (changed files)" bash -c "cd apps/api && npx jest $API_TESTS"
 }
 
@@ -153,6 +155,7 @@ run_e2e() {
     [ "$exists" = 1 ] || docker compose exec -T db psql -U yuji -d yuji -c "CREATE DATABASE yuji_e2e"' || return
   local url="postgresql://yuji:yuji@localhost:5433/yuji_e2e?schema=public"
   step e2e "prisma generate" bash -c 'cd apps/api && npx prisma generate' || return
+  step e2e "typecheck" bash -c 'cd apps/api && npm run typecheck'
   step e2e "prisma migrate deploy" env DATABASE_URL="$url" bash -c 'cd apps/api && npx prisma migrate deploy' || return
   step e2e "test:e2e" env DATABASE_URL="$url" FOLLOW_TEST_DATABASE_URL="$url" SEARCH_TEST_DATABASE_URL="$url" \
     bash -c "cd apps/api && npm run test:e2e -- $*"
@@ -185,6 +188,7 @@ run_release() {
 run_comments() {
   echo "comments"
   step comments "no new comments" node .github/scripts/check-comments.mjs
+  step comments "kebab-case file names" node .github/scripts/check-filenames.mjs
 }
 
 MOBILE_TESTS="" API_TESTS="" E2E_TESTS="" INFRA_TESTS=""
