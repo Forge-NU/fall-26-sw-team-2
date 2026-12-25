@@ -51,3 +51,5 @@ Thumbs.db
 .expo-shared/
 *.ipa
 *.apk
+
+.verification/
