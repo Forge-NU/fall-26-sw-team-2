@@ -12,8 +12,10 @@ import { StorageService } from '../storage/storage.service';
 import {
   assertCanEngage,
   assertCanSee,
+  ownerBlocks,
   viewerMembership,
 } from '../trips/trip-rules';
+import { notBlockedWith } from '../common/blocks';
 import type {
   LikeStatusResponse,
   PaginatedResponse,
@@ -82,6 +84,7 @@ export class LikesService {
     const likes = await this.prisma.postLike.findMany({
       where: {
         postId,
+        user: notBlockedWith(viewerId),
         ...LIKERS.after(LIKERS.decode(query.cursor, list)),
       },
       orderBy: LIKERS.orderBy,
@@ -135,6 +138,7 @@ export class LikesService {
             ownerId: true,
             status: true,
             members: viewerMembership(viewerId),
+            owner: { select: ownerBlocks(viewerId) },
           },
         },
       },

@@ -4,12 +4,78 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { BlockStatus, BlockedUsersResponse } from 'shared-types';
+import { Prisma } from '../generated/prisma/client';
+import { lockTripsForUpdate } from '../trips/trip-locks';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { toUserSummary, userSummarySelect } from '../common/user-summary';
 
 // The most blocked accounts Settings lists. Nobody realistically blocks more.
 const MAX_LISTED_BLOCKS = 500;
+
+function involving(userId: string): Prisma.TripWhereInput {
+  return {
+    OR: [
+      { ownerId: userId },
+      { members: { some: { userId } } },
+      { invites: { some: { inviteeId: userId, status: 'pending' } } },
+    ],
+  };
+}
+
+async function separateOnTrips(
+  tx: Prisma.TransactionClient,
+  blockerId: string,
+  blockedId: string,
+) {
+  const where = { AND: [involving(blockerId), involving(blockedId)] };
+  const found = await tx.trip.findMany({ where, select: { id: true } });
+  if (found.length === 0) return;
+  await lockTripsForUpdate(
+    tx,
+    found.map((trip) => trip.id),
+  );
+
+  const trips = await tx.trip.findMany({
+    where,
+    select: {
+      id: true,
+      ownerId: true,
+      members: {
+        where: { userId: { in: [blockerId, blockedId] } },
+        select: { userId: true },
+      },
+    },
+  });
+  const leaving = trips.map((trip) => {
+    const joined = (userId: string) =>
+      trip.ownerId === userId || trip.members.some((m) => m.userId === userId);
+    const blockedGoes =
+      trip.ownerId === blockerId || (joined(blockerId) && !joined(blockedId));
+    return { tripId: trip.id, userId: blockedGoes ? blockedId : blockerId };
+  });
+  if (leaving.length === 0) return;
+
+  await tx.tripMember.deleteMany({ where: { OR: leaving } });
+  const invites = await tx.tripInvite.findMany({
+    where: {
+      status: 'pending',
+      OR: leaving.map(({ tripId, userId }) => ({ tripId, inviteeId: userId })),
+    },
+    select: { id: true },
+  });
+  if (invites.length === 0) return;
+
+  const inviteIds = invites.map((invite) => invite.id);
+  await tx.tripInvite.updateMany({
+    where: { id: { in: inviteIds }, status: 'pending' },
+    data: { status: 'cancelled', respondedAt: new Date() },
+  });
+  await tx.notification.updateMany({
+    where: { inviteId: { in: inviteIds }, readAt: null },
+    data: { readAt: new Date() },
+  });
+}
 
 @Injectable()
 export class BlocksService {
@@ -18,10 +84,6 @@ export class BlocksService {
     private readonly storage: StorageService,
   ) {}
 
-  /**
-   * Blocks a user. Safe to repeat. Drops follows both ways and cancels
-   * pending trip invites between the two, in one transaction.
-   */
   async block(blockerId: string, blockedId: string): Promise<void> {
     if (blockerId === blockedId) {
       throw new BadRequestException('Cannot block yourself');
@@ -46,16 +108,7 @@ export class BlocksService {
           ],
         },
       });
-      await tx.tripInvite.updateMany({
-        where: {
-          status: 'pending',
-          OR: [
-            { inviterId: blockerId, inviteeId: blockedId },
-            { inviterId: blockedId, inviteeId: blockerId },
-          ],
-        },
-        data: { status: 'cancelled' },
-      });
+      await separateOnTrips(tx, blockerId, blockedId);
     });
   }
 

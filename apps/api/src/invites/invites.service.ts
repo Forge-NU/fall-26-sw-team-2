@@ -13,7 +13,7 @@ import { StorageService } from '../storage/storage.service';
 import { lockTripForShare, lockTripForUpdate } from '../trips/trip-locks';
 import { MAX_TRIP_PEOPLE } from '../trips/trip-rules';
 import type { TripInviteResponse, TripInvitesResponse } from 'shared-types';
-import { isBlockedEitherWay } from '../common/blocks';
+import { isBlockedEitherWay, isBlockedWithAny } from '../common/blocks';
 
 const inviteInclude = {
   inviter: { select: userSummarySelect },
@@ -74,6 +74,23 @@ export class InvitesService {
       }
       if (hasPending > 0) {
         throw new ConflictException('They already have a pending invite');
+      }
+      const onTrip = await tx.trip.findUniqueOrThrow({
+        where: { id: tripId },
+        select: {
+          members: { select: { userId: true } },
+          invites: {
+            where: { status: 'pending' },
+            select: { inviteeId: true },
+          },
+        },
+      });
+      const others = [
+        ...onTrip.members.map((m) => m.userId),
+        ...onTrip.invites.map((i) => i.inviteeId),
+      ];
+      if (await isBlockedWithAny(tx, invitee.id, others)) {
+        throw new NotFoundException('User not found');
       }
       // The owner, collaborators and pending invites all count
       if (1 + members + pending >= MAX_TRIP_PEOPLE) {
@@ -241,6 +258,17 @@ export class InvitesService {
       });
       if (count === 0) {
         throw new ConflictException('This invite is no longer pending');
+      }
+
+      if (status === 'accepted') {
+        const trip = await tx.trip.findUniqueOrThrow({
+          where: { id: invite.tripId },
+          select: { ownerId: true, members: { select: { userId: true } } },
+        });
+        const others = [trip.ownerId, ...trip.members.map((m) => m.userId)];
+        if (await isBlockedWithAny(tx, viewerId, others)) {
+          throw new NotFoundException('Invite not found');
+        }
       }
 
       await then?.(tx, invite);

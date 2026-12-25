@@ -17,6 +17,7 @@ import { StorageService } from '../storage/storage.service';
 import {
   assertCanEngage,
   assertCanSee,
+  ownerBlocks,
   viewerMembership,
 } from '../trips/trip-rules';
 import type { CommentResponse, PaginatedResponse } from 'shared-types';
@@ -56,6 +57,7 @@ function tripAccessSelect(viewerId: string) {
         ownerId: true,
         status: true,
         members: viewerMembership(viewerId),
+        owner: { select: ownerBlocks(viewerId) },
       },
     },
   } as const;
@@ -231,6 +233,12 @@ export class CommentsService {
     }
     if (access === 'read') assertCanSee(viewerId, comment.post.trip, 'Comment');
     else assertCanEngage(viewerId, comment.post.trip, 'Comment');
+    await assertNotBlocked(
+      this.prisma,
+      viewerId,
+      comment.post.trip.ownerId,
+      'Comment',
+    );
     return comment;
   }
 

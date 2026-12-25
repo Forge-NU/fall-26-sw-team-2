@@ -28,7 +28,7 @@ Cascades remove rows, not S3 objects. Every delete that removes stories has to d
 ## Visibility
 
 - **Active** (`expires_at > now()`): public, even while its trip is a draft. It shows in the stories bar of its owner and their followers.
-- **Expired and kept:** only on its trip's page, to whoever can see the trip (anyone once published, otherwise the owner and collaborators).
+- **Expired and kept:** only on its trip's page, to whoever can see the trip (anyone without a block either way once published, and always the owner and collaborators).
 - **Expired and not kept:** never returned.
 - **The linked trip** (`trip` on a response): `{ id, title }` only when the viewer can see the trip, so a draft's title never leaves its members. `tripId` is always returned.
 

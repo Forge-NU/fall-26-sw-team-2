@@ -23,6 +23,7 @@ import {
   isPublishedOrOwnTrip,
   resolveToday,
   roleOnTrip,
+  ownerBlocks,
   viewerMembership,
   visibleTripWhere,
 } from './trip-rules';
@@ -60,7 +61,7 @@ export const POST_ORDER = TRIP_POSTS.orderBy;
 // save row and one member row per trip (both are primary keys).
 function tripInclude(viewerId: string) {
   return {
-    owner: { select: userSummarySelect },
+    owner: { select: { ...userSummarySelect, ...ownerBlocks(viewerId) } },
     _count: { select: { posts: true, saves: true } },
     location: { include: locationSaveInclude(viewerId) },
     // Trip photo: the one the owner picked (#163), else the first photo of the
@@ -177,7 +178,10 @@ export class TripsService {
   async getOwnedTrip(userId: string, id: string): Promise<Trip> {
     const trip = await this.prisma.trip.findUnique({
       where: { id },
-      include: { members: viewerMembership(userId) },
+      include: {
+        members: viewerMembership(userId),
+        owner: { select: ownerBlocks(userId) },
+      },
     });
 
     if (!trip || !canViewTrip(userId, trip)) {

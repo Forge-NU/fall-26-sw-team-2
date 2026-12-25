@@ -49,7 +49,7 @@ Foreign keys to `User` and `trips` cascade; foreign keys to `locations` restrict
 | Remove a bucket place | Any place | Places they added | No |
 | Answer an invite | | | Only its invitee |
 
-Blocking someone also cancels pending invites between you, and inviting across a block looks like no such user ([moderation.md](../process/moderation.md)).
+Blocking someone takes one of the two off every trip they share and cancels the pending invite that goes with it. Inviting or joining across a block with anyone on the trip is a 404 ([moderation.md](../process/moderation.md)).
 
 ### Visibility rules in code
 
@@ -62,7 +62,7 @@ Blocking someone also cancels pending invites between you, and inviting across a
 
 - Liking, commenting and saving use `assertCanEngage`: 404 for a trip you can't see, 403 for a draft you collaborate on. Reading comments, replies and likers only uses `assertCanSee`, so collaborators can read what the owner left on their own draft.
 - Something you can't see is a 404, the same as something that doesn't exist. Something you can see but can't change is a 403. Members and buckets are the exception: anyone not on the trip gets 404, even once it's published, so they don't leak.
-- To avoid an extra query, load the viewer's membership with the trip (`viewerMembership`).
+- To avoid an extra query, load the viewer's membership and the owner's blocks with the trip (`viewerMembership`, `ownerBlocks`). A block either way hides a published trip from anyone not on it, and `assertCanEngage` refuses likes and saves across a block.
 
 ## Endpoints
 

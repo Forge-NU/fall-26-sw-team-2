@@ -42,6 +42,23 @@ export async function isBlockedEitherWay(
   return row !== null;
 }
 
+export async function isBlockedWithAny(
+  prisma: Pick<Prisma.TransactionClient, 'block'>,
+  userId: string,
+  otherIds: string[],
+): Promise<boolean> {
+  const row = await prisma.block.findFirst({
+    where: {
+      OR: [
+        { blockerId: userId, blockedId: { in: otherIds } },
+        { blockerId: { in: otherIds }, blockedId: userId },
+      ],
+    },
+    select: { blockerId: true },
+  });
+  return row !== null;
+}
+
 /**
  * Throws a 404 when either person has blocked the other. A 404 rather than a
  * 403, so a blocked person can't tell they were blocked from the response.

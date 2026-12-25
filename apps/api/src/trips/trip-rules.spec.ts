@@ -43,9 +43,15 @@ describe('trip rules', () => {
   });
 
   // `members` is already filtered to the viewer, as viewerMembership does
-  const draft = { ownerId: 'user_a', status: 'draft' as const, members: [] };
+  const draft = {
+    ownerId: 'user_a',
+    status: 'draft' as const,
+    members: [],
+    owner: { blocksMade: [], blocksReceived: [] },
+  };
   const sharedDraft = { ...draft, members: [{ userId: 'user_c' }] };
   const published = { ...draft, status: 'published' as const };
+  const blockedOwner = { blocksMade: [{}], blocksReceived: [] };
 
   describe('canViewTrip', () => {
     it('lets anyone see a published trip', () => {
@@ -56,6 +62,17 @@ describe('trip rules', () => {
       expect(canViewTrip('user_a', draft)).toBe(true);
       expect(canViewTrip('user_c', sharedDraft)).toBe(true);
       expect(canViewTrip('user_b', draft)).toBe(false);
+    });
+  });
+
+  describe('canViewTrip across a block', () => {
+    it('hides a published trip but keeps members on it', () => {
+      expect(canViewTrip('user_b', { ...published, owner: blockedOwner })).toBe(
+        false,
+      );
+      expect(
+        canViewTrip('user_c', { ...sharedDraft, owner: blockedOwner }),
+      ).toBe(true);
     });
   });
 
