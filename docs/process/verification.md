@@ -132,6 +132,9 @@ If the change affects what a screen shows or how it behaves (layout, styles, cop
 
 See [Checking a change in the iOS Simulator](verification-simulator.md) for how: Expo Go with API mocks is the default; a development build is needed when native code or config changed, or to see Google's map. iOS only; leave Android out.
 
+The [feature map](features/README.md) says how to reach each feature, what you
+should see and what tends to go wrong.
+
 What to actually check, not just "it launched":
 
 - Navigate to the changed screen and take a screenshot of the new state.

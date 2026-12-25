@@ -13,6 +13,7 @@ A travel app for finding where to go and what to do from other people's rated it
 | `docs/architecture` | How each feature works. Read the relevant one first, and update it when you change behavior. |
 | `docs/product` | Product decisions |
 | `docs/process` | Setup, verification, UI checklist, deployment |
+| `docs/process/features` | How to reach and check each feature in the running app |
 
 ## Setup
 
