@@ -533,13 +533,13 @@ describe('Saved places HTTP + PostgreSQL', () => {
     ).toBe(false);
   });
   it('rejects malformed or cross-list cursors and invalid page sizes', async () => {
-    for (const query of [
+    const invalid: Record<string, string | number>[] = [
       { cursor: 'bad!' },
       { limit: 0 },
       { limit: 51 },
       { limit: 'abc' },
-    ])
-      await list(saver, query).expect(400);
+    ];
+    for (const query of invalid) await list(saver, query).expect(400);
     const cursor = Buffer.from(
       JSON.stringify({
         list: `saved-posts:${saver.id}`,

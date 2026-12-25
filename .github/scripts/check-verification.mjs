@@ -30,7 +30,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const problems = verificationProblems(process.env.PR_BODY ?? '');
   for (const problem of problems) console.log(`::error::Verification report: ${problem}`);
   if (problems.length) {
-    console.log('Fill in the Verification section of the PR description. Format: docs/process/verification.md, section 6.');
+    console.log('Fill in the Verification section of the PR description. Format: docs/process/verification-report.md.');
     process.exit(1);
   }
   console.log('Verification report has all its headings.');

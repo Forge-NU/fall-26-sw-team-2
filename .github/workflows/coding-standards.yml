@@ -1,0 +1,48 @@
+name: Coding Standards
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  comments:
+    name: No new comments
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Test the check
+        run: node --test .github/scripts/check-comments.test.mjs .github/scripts/check-filenames.test.mjs
+
+      - name: Check the changes
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node .github/scripts/check-comments.mjs "origin/$BASE_REF"
+
+  file-names:
+    name: File names
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Check file names
+        run: node .github/scripts/check-filenames.mjs

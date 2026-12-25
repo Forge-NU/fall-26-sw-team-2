@@ -13,7 +13,7 @@
 - Reference the issue your PR closes: include `Closes #12` (or `Fixes #12`) in the PR description so the ticket auto-closes on merge.
 
 ## Code Review
-- Every PR needs passing CI, including a filled-in [verification report](docs/process/verification.md#6-report). Ask for a review when you want a second pair of eyes.
+- Every PR needs passing CI, including a filled-in [verification report](docs/process/verification-report.md). Ask for a review when you want a second pair of eyes.
 - Reviewers: check for correctness, but also readability — could the next person maintain this?
 
 ## Questions

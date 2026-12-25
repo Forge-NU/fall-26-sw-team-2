@@ -174,7 +174,7 @@ describe('PlacesService', () => {
     });
 
     it('searches countries, regions and cities for an area, most important first', async () => {
-      get.mockImplementation((_path: string, params: { type: string }) =>
+      get.mockImplementation((_path: string, params: Record<string, string>) =>
         Promise.resolve({
           results:
             params.type === 'city'

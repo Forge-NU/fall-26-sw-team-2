@@ -1,7 +1,8 @@
 ## What does this PR do?
 <!-- Under 120 words. One or two sentences on what changes and why, then up to
 five bullets on changed behavior, API or schema. No file-by-file walkthrough:
-long reasoning goes in docs/architecture/ or in comments on the diff. -->
+long reasoning goes in docs/architecture/ or in review comments on the PR, never
+in code comments. -->
 
 ## Review notes
 <!-- Optional, delete if empty. Up to three bullets: where to start, decisions
@@ -15,8 +16,8 @@ migrations. -->
 Closes #
 
 ## Verification
-<!-- How you checked it and how a reviewer can, in the format from section 6 of
-docs/process/verification.md. All five headings are required. Screenshots go
+<!-- How you checked it and how a reviewer can, in the format in
+docs/process/verification-report.md. All five headings are required. Screenshots go
 in here. -->
 <!-- verification:start -->
 <!-- verification:end -->
