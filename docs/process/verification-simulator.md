@@ -1,6 +1,6 @@
 # Checking a change in the iOS Simulator
 
-Part of [verification](verification.md). iOS only. Run Metro and the API with the commands below, from `apps/mobile` and `apps/api`; [mobile-dev-setup.md](mobile-dev-setup.md) covers first-time setup.
+Part of [verification](verification.md). For how to reach each feature, see the [feature map](features/README.md). iOS only. Run Metro and the API with the commands below, from `apps/mobile` and `apps/api`; [mobile-dev-setup.md](mobile-dev-setup.md) covers first-time setup.
 
 ## Expo Go or a development build?
 
