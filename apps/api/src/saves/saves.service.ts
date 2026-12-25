@@ -9,6 +9,7 @@ import { CUSTOM_PROVIDER } from '../locations/custom-locations';
 import {
   TripAccess,
   assertCanEngage,
+  ownerBlocks,
   viewerMembership,
 } from '../trips/trip-rules';
 import type {
@@ -202,6 +203,7 @@ function tripAccessSelect(viewerId: string) {
     ownerId: true,
     status: true,
     members: viewerMembership(viewerId),
+    owner: { select: ownerBlocks(viewerId) },
   } as const;
 }
 

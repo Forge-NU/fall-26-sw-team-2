@@ -30,10 +30,28 @@ export function viewerMembership(viewerId: string) {
   } satisfies Prisma.Trip$membersArgs;
 }
 
+export function ownerBlocks(viewerId: string) {
+  return {
+    blocksMade: {
+      where: { blockedId: viewerId },
+      select: { blockedId: true },
+    },
+    blocksReceived: {
+      where: { blockerId: viewerId },
+      select: { blockerId: true },
+    },
+  } satisfies Prisma.UserSelect;
+}
+
 export type TripAccess = Pick<Trip, 'ownerId' | 'status'> & {
   // From viewerMembership(viewerId)
   members: { userId: string }[];
+  owner: { blocksMade: object[]; blocksReceived: object[] };
 };
+
+function isBlockedByOrFromOwner({ owner }: Pick<TripAccess, 'owner'>) {
+  return owner.blocksMade.length > 0 || owner.blocksReceived.length > 0;
+}
 
 export function visibleTripWhere(viewerId: string): Prisma.TripWhereInput {
   return {
@@ -47,7 +65,8 @@ export function visibleTripWhere(viewerId: string): Prisma.TripWhereInput {
 }
 
 export function canViewTrip(viewerId: string, trip: TripAccess): boolean {
-  return trip.status === 'published' || roleOnTrip(viewerId, trip) !== null;
+  if (roleOnTrip(viewerId, trip) !== null) return true;
+  return trip.status === 'published' && !isBlockedByOrFromOwner(trip);
 }
 
 // tripRole for a trip that's already loaded with viewerMembership
@@ -107,6 +126,9 @@ export function assertCanEngage(
   kind: EngageKind,
 ): asserts trip is TripAccess {
   assertCanSee(viewerId, trip, kind);
+  if (trip.ownerId !== viewerId && isBlockedByOrFromOwner(trip)) {
+    throw new NotFoundException(`${kind} not found`);
+  }
   if (!isPublishedOrOwnTrip(viewerId, trip)) {
     throw new ForbiddenException(
       'Likes, comments and saves open once the trip is published',

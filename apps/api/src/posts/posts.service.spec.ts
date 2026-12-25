@@ -25,6 +25,7 @@ const owner = {
   lastName: 'Owner',
   avatarUrl: null,
 };
+const tripOwner = { ...owner, blocksMade: [], blocksReceived: [] };
 
 function makeTrip(overrides: Record<string, unknown> = {}) {
   return {
@@ -34,6 +35,7 @@ function makeTrip(overrides: Record<string, unknown> = {}) {
     startDate: parseDateOnly('2026-10-12'),
     endDate: parseDateOnly('2026-10-16'),
     members: [],
+    owner: tripOwner,
     ...overrides,
   };
 }
@@ -48,7 +50,7 @@ function makePost(overrides: Record<string, unknown> = {}) {
     visitedOn: parseDateOnly('2026-10-13'),
     createdAt: new Date('2026-10-13T12:00:00Z'),
     updatedAt: new Date('2026-10-13T12:00:00Z'),
-    trip: { ...makeTrip(), owner },
+    trip: { ...makeTrip(), owner: tripOwner },
     location: null,
     _count: { likes: 0, saves: 0, comments: 0 },
     likes: [],
@@ -382,11 +384,11 @@ describe('PostsService', () => {
   describe('findManyForViewer', () => {
     it('loads every id in one query and leaves out posts you cannot see', async () => {
       const visible = makePost({
-        trip: { ...makeTrip(), status: 'published', owner },
+        trip: { ...makeTrip(), status: 'published', owner: tripOwner },
       });
       const inOthersDraft = makePost({
         id: '99999999-9999-4999-8999-999999999999',
-        trip: { ...makeTrip(), status: 'draft', owner },
+        trip: { ...makeTrip(), status: 'draft', owner: tripOwner },
       });
       prisma.post.findMany.mockResolvedValue([visible, inOthersDraft]);
 
@@ -413,7 +415,9 @@ describe('PostsService', () => {
 
     it('returns a post in a published trip to anyone', async () => {
       prisma.post.findUnique.mockResolvedValue(
-        makePost({ trip: { ...makeTrip({ status: 'published' }), owner } }),
+        makePost({
+          trip: { ...makeTrip({ status: 'published' }), owner: tripOwner },
+        }),
       );
       await expect(
         service.findOne('user_other', postId),
@@ -428,7 +432,9 @@ describe('PostsService', () => {
 
     it("returns 403 for a post in someone else's published trip", async () => {
       prisma.post.findUnique.mockResolvedValue(
-        makePost({ trip: { ...makeTrip({ status: 'published' }), owner } }),
+        makePost({
+          trip: { ...makeTrip({ status: 'published' }), owner: tripOwner },
+        }),
       );
       await expect(
         service.update('user_other', postId, { caption: 'Mine' }),

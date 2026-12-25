@@ -54,7 +54,7 @@ export class BlocksService {
             { inviterId: blockedId, inviteeId: blockerId },
           ],
         },
-        data: { status: 'cancelled' },
+        data: { status: 'cancelled', respondedAt: new Date() },
       });
     });
   }

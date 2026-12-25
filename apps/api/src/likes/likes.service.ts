@@ -12,6 +12,7 @@ import { StorageService } from '../storage/storage.service';
 import {
   assertCanEngage,
   assertCanSee,
+  ownerBlocks,
   viewerMembership,
 } from '../trips/trip-rules';
 import type {
@@ -135,6 +136,7 @@ export class LikesService {
             ownerId: true,
             status: true,
             members: viewerMembership(viewerId),
+            owner: { select: ownerBlocks(viewerId) },
           },
         },
       },

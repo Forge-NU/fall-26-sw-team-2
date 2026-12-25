@@ -19,6 +19,7 @@ const owner = {
   lastName: 'Owner',
   avatarUrl: null,
 };
+const tripOwner = { ...owner, blocksMade: [], blocksReceived: [] };
 
 const TRIP_ID = '11111111-1111-4111-8111-111111111111';
 const LISBON_ID = '22222222-2222-4222-8222-222222222222';
@@ -38,7 +39,7 @@ function makeTrip(overrides: Record<string, unknown> = {}) {
     publishedAt: null,
     createdAt: new Date('2026-10-01T00:00:00Z'),
     updatedAt: new Date('2026-10-01T00:00:00Z'),
-    owner,
+    owner: tripOwner,
     _count: { posts: 0, saves: 0 },
     location: null,
     coverMedia: null,

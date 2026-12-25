@@ -30,6 +30,8 @@ const owner = {
   avatarUrl: null,
 };
 
+const noBlocks = { blocksMade: [], blocksReceived: [] };
+
 // Active by default: a draft, with today within its dates
 function makeTrip(overrides: Record<string, unknown> = {}) {
   return {
@@ -39,6 +41,7 @@ function makeTrip(overrides: Record<string, unknown> = {}) {
     startDate: daysFromToday(-1),
     endDate: daysFromToday(1),
     members: [],
+    owner: noBlocks,
     ...overrides,
   };
 }
@@ -504,6 +507,7 @@ describe('StoriesService', () => {
           ownerId,
           status,
           members,
+          owner: noBlocks,
         },
       });
 

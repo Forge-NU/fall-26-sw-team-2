@@ -59,7 +59,7 @@ describe('BlocksService', () => {
           { inviterId: 'bob', inviteeId: 'alice' },
         ],
       },
-      data: { status: 'cancelled' },
+      data: { status: 'cancelled', respondedAt: expect.any(Date) as Date },
     });
   });
 

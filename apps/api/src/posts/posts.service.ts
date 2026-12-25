@@ -19,6 +19,7 @@ import { TRIP_POSTS, TripsService } from '../trips/trips.service';
 import {
   canViewTrip,
   isPublishedOrOwnTrip,
+  ownerBlocks,
   viewerMembership,
   visibleTripWhere,
 } from '../trips/trip-rules';
@@ -53,7 +54,7 @@ function postInclude(viewerId: string) {
         status: true,
         startDate: true,
         endDate: true,
-        owner: { select: userSummarySelect },
+        owner: { select: { ...userSummarySelect, ...ownerBlocks(viewerId) } },
         members: viewerMembership(viewerId),
       },
     },
@@ -397,6 +398,7 @@ export class PostsService {
         ownerId: true,
         status: true,
         members: viewerMembership(viewerId),
+        owner: { select: ownerBlocks(viewerId) },
       },
     });
     if (!trip || !canViewTrip(viewerId, trip)) {

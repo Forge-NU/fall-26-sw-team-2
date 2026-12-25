@@ -26,6 +26,7 @@ import {
   canViewTrip,
   isActiveTrip,
   resolveToday,
+  ownerBlocks,
   viewerMembership,
 } from '../trips/trip-rules';
 import { lockTripForShare } from '../trips/trip-locks';
@@ -49,6 +50,7 @@ function storyInclude(viewerId: string) {
         ownerId: true,
         status: true,
         members: viewerMembership(viewerId),
+        owner: { select: ownerBlocks(viewerId) },
       },
     },
   } satisfies Prisma.StoryInclude;
@@ -116,7 +118,10 @@ export class StoriesService {
           await lockTripForShare(tx, tripId);
           const trip = await tx.trip.findUnique({
             where: { id: tripId },
-            include: { members: viewerMembership(userId) },
+            include: {
+              members: viewerMembership(userId),
+              owner: { select: ownerBlocks(userId) },
+            },
           });
           if (!trip || !canViewTrip(userId, trip)) {
             throw new NotFoundException('Trip not found');
@@ -276,6 +281,7 @@ export class StoriesService {
         ownerId: true,
         status: true,
         members: viewerMembership(viewerId),
+        owner: { select: ownerBlocks(viewerId) },
       },
     });
     if (!trip || !canViewTrip(viewerId, trip)) {

@@ -49,6 +49,12 @@ describe('Report and block (e2e)', () => {
     const ids = [alice.id, bob.id, carol.id];
     await prisma.block.deleteMany({ where: { blockerId: { in: ids } } });
     await prisma.follow.deleteMany({ where: { followerId: { in: ids } } });
+    await prisma.tripInvite.deleteMany({ where: { inviterId: { in: ids } } });
+    await prisma.tripMember.deleteMany({ where: { userId: { in: ids } } });
+    await prisma.postLike.deleteMany({ where: { userId: { in: ids } } });
+    await prisma.postSave.deleteMany({ where: { userId: { in: ids } } });
+    await prisma.tripSave.deleteMany({ where: { userId: { in: ids } } });
+    await prisma.story.deleteMany({ where: { ownerId: { in: ids } } });
     await prisma.comment.deleteMany({ where: { postId: bobPost.id } });
     await prisma.report.deleteMany({ where: { reporterId: { in: ids } } });
   });
@@ -155,6 +161,110 @@ describe('Report and block (e2e)', () => {
       .set(as(alice))
       .expect(200);
     expect((res.body as Items).items).toEqual([]);
+  });
+
+  it('cancels pending trip invites between the two', async () => {
+    const invite = await prisma.tripInvite.create({
+      data: { tripId: bobTrip.id, inviterId: bob.id, inviteeId: alice.id },
+    });
+
+    await http().post(`/api/users/${bob.id}/block`).set(as(alice)).expect(204);
+
+    const after = await prisma.tripInvite.findUniqueOrThrow({
+      where: { id: invite.id },
+    });
+    expect(after.status).toBe('cancelled');
+    expect(after.respondedAt).not.toBeNull();
+    expect(await prisma.block.count({ where: { blockerId: alice.id } })).toBe(
+      1,
+    );
+  });
+
+  it.each(['the viewer', 'the owner'])(
+    "won't open, like or save by id when %s blocked",
+    async (blocker) => {
+      await prisma.story.create({
+        data: {
+          ownerId: bob.id,
+          tripId: bobTrip.id,
+          s3Key: `users/${bob.id}/stories/kept.jpg`,
+          keepOnTrip: true,
+          storyDate: new Date('2026-09-13'),
+        },
+      });
+      const [from, to] = blocker === 'the viewer' ? [alice, bob] : [bob, alice];
+      await http().post(`/api/users/${to.id}/block`).set(as(from)).expect(204);
+
+      const reads = [
+        `/api/trips/${bobTrip.id}`,
+        `/api/trips/${bobTrip.id}/posts`,
+        `/api/trips/${bobTrip.id}/stories`,
+        `/api/posts/${bobPost.id}`,
+        `/api/posts/${bobPost.id}/likes`,
+      ];
+      for (const path of reads) {
+        await http().get(path).set(as(alice)).expect(404);
+        await http().get(path).set(as(carol)).expect(200);
+      }
+
+      const writes = [
+        `/api/posts/${bobPost.id}/like`,
+        `/api/posts/${bobPost.id}/save`,
+        `/api/trips/${bobTrip.id}/save`,
+      ];
+      for (const path of writes) {
+        await http().post(path).set(as(alice)).expect(404);
+        await http().delete(path).set(as(alice)).expect(404);
+      }
+      const mine = { where: { userId: alice.id } };
+      expect(await prisma.postLike.count(mine)).toBe(0);
+      expect(await prisma.postSave.count(mine)).toBe(0);
+      expect(await prisma.tripSave.count(mine)).toBe(0);
+    },
+  );
+
+  it("won't let a blocked collaborator like or save", async () => {
+    await prisma.tripMember.create({
+      data: { tripId: bobTrip.id, userId: alice.id },
+    });
+    await http().post(`/api/users/${alice.id}/block`).set(as(bob)).expect(204);
+
+    await http()
+      .post(`/api/posts/${bobPost.id}/like`)
+      .set(as(alice))
+      .expect(404);
+    await http()
+      .post(`/api/posts/${bobPost.id}/save`)
+      .set(as(alice))
+      .expect(404);
+    await http()
+      .post(`/api/trips/${bobTrip.id}/save`)
+      .set(as(alice))
+      .expect(404);
+  });
+
+  it("closes comment threads by id on a blocked person's post", async () => {
+    const comment = async (user: User) => {
+      const res = await http()
+        .post(`/api/posts/${bobPost.id}/comments`)
+        .set(as(user))
+        .send({ body: 'Nice' })
+        .expect(201);
+      return (res.body as { id: string }).id;
+    };
+    const fromCarol = await comment(carol);
+    const fromAlice = await comment(alice);
+    await http().post(`/api/users/${alice.id}/block`).set(as(bob)).expect(204);
+
+    await http()
+      .get(`/api/comments/${fromCarol}/replies`)
+      .set(as(alice))
+      .expect(404);
+    await http()
+      .delete(`/api/comments/${fromAlice}`)
+      .set(as(alice))
+      .expect(404);
+    expect(await prisma.comment.count({ where: { id: fromAlice } })).toBe(1);
   });
 
   it("won't block yourself or someone who doesn't exist", async () => {
