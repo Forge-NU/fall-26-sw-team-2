@@ -10,7 +10,7 @@ A travel app for finding where to go and what to do from other people's rated it
 | `apps/api` | NestJS API with Prisma and Postgres |
 | `apps/shared-types` | Types both use. A change here affects api and mobile. |
 | `infra` | AWS CDK stacks for staging |
-| `docs/architecture` | How each feature works. Read the relevant one first, and update it when you change behavior. |
+| `docs/architecture` | Why each feature works the way it does, and its rules. Pick the doc from the [index](docs/architecture/README.md), read it first, and update it when you change behavior. |
 | `docs/product` | Product decisions |
 | `docs/process` | Setup, verification, UI checklist, deployment |
 | `docs/process/features` | How to reach and check each feature in the running app |
