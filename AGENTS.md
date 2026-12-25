@@ -23,11 +23,11 @@ Node 24 (`.nvmrc`). Install from the repo root: `npm install`, then `npm run bui
 Work however suits you: no particular agent, skill or workflow is required. What every PR needs:
 
 - Passing checks. Run them locally with `bash scripts/run-checks.sh`.
-- A **verification report** in the format of [verification.md](docs/process/verification.md), showing what was checked, what wasn't, and how someone else can reproduce it.
+- A **verification report** in the format of [verification-report.md](docs/process/verification-report.md), showing what was checked, what wasn't, and how someone else can reproduce it.
 
 ## Rules
 
-- Follow the [coding standards](docs/process/coding-standards.md). No new code comments.
+- No new code comments. CI enforces this and the other [coding standards](docs/process/coding-standards.md); read them only if a check fails.
 - Never say "done" or "fixed" without having run something that would have failed if the change were wrong.
 - Never commit secrets, API keys or `.env` files, and never print their values.
 - Work on a branch, never directly on `main`. Push only when asked.

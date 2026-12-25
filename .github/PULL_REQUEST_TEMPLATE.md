@@ -16,8 +16,8 @@ migrations. -->
 Closes #
 
 ## Verification
-<!-- How you checked it and how a reviewer can, in the format from section 6 of
-docs/process/verification.md. All five headings are required. Screenshots go
+<!-- How you checked it and how a reviewer can, in the format in
+docs/process/verification-report.md. All five headings are required. Screenshots go
 in here. -->
 <!-- verification:start -->
 <!-- verification:end -->
